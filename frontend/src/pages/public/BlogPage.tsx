@@ -18,8 +18,8 @@ export default function BlogPage() {
     placeholderData: keepPreviousData,
   })
 
-  const posts = data?.data ?? []
-  const totalPages = data?.totalPages ?? 1
+  const posts = Array.isArray(data?.data) ? data.data : []
+  const totalPages = typeof data?.totalPages === 'number' ? data.totalPages : 1
 
   return (
     <div>

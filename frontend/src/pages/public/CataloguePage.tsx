@@ -79,9 +79,12 @@ export default function CataloguePage() {
     return () => { document.removeEventListener('mousedown', onClick); document.removeEventListener('keydown', onKey) }
   }, [sortOpen])
 
-  const products = data?.data ?? []
-  const total = data?.total ?? 0
-  const totalPages = data?.totalPages ?? 1
+  // Array.isArray : si l'API ne répond pas (ou renvoie du HTML via le rewrite
+  // SPA quand le backend est absent), data.data n'est pas un tableau → on évite
+  // que .map() plante toute la page.
+  const products = Array.isArray(data?.data) ? data.data : []
+  const total = typeof data?.total === 'number' ? data.total : 0
+  const totalPages = typeof data?.totalPages === 'number' ? data.totalPages : 1
 
   // Filet de sécurité : une page restée dans l'URL au-delà du nombre réel de
   // pages (ex: après un re-seed qui réduit le catalogue) affichait "Aucun

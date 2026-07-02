@@ -16,7 +16,17 @@ api.interceptors.request.use((config) => {
 })
 
 api.interceptors.response.use(
-  (res) => res,
+  (res) => {
+    // Garde-fou : si le backend est absent, le rewrite SPA de Vercel renvoie
+    // le HTML de index.html en 200. On refuse ce cas — sinon des pages qui
+    // attendent du JSON (listes) recevraient une string HTML et planteraient
+    // sur .map()/.slice(). On le traite comme une erreur réseau explicite.
+    const ct = String(res.headers?.['content-type'] ?? '')
+    if (typeof res.data === 'string' && ct.includes('text/html')) {
+      return Promise.reject(new Error('API indisponible (réponse non-JSON)'))
+    }
+    return res
+  },
   async (error) => {
     const original = error.config
     if (error.response?.status === 401 && !original._retry) {

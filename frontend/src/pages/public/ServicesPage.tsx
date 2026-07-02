@@ -19,10 +19,12 @@ const STEPS: [string, string][] = [
 
 export default function ServicesPage() {
   const navigate = useNavigate()
-  const { data: services, isLoading } = useQuery<DecorationService[]>({
+  const { data: servicesRaw, isLoading } = useQuery<DecorationService[]>({
     queryKey: ['services'],
     queryFn: () => api.get<DecorationService[]>('/services').then((r) => r.data),
   })
+  // Protège contre une réponse non-tableau (API absente → HTML via rewrite SPA).
+  const services = Array.isArray(servicesRaw) ? servicesRaw : []
 
   return (
     <div>
@@ -49,7 +51,7 @@ export default function ServicesPage() {
           <div className="eyebrow">Nos offres</div>
           <h2 className="display" style={{ fontSize: 44, margin: '12px 0 32px' }}>Prestations de décoration</h2>
 
-          {isLoading ? <LoadingSpinner /> : !services?.length ? (
+          {isLoading ? <LoadingSpinner /> : !services.length ? (
             <p style={{ color: 'var(--muted)', textAlign: 'center', padding: '40px 0' }}>Les services arrivent bientôt.</p>
           ) : (
             <div className="lun-grid3" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 24 }}>

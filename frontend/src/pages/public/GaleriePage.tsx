@@ -33,7 +33,7 @@ export default function GaleriePage() {
 
   // Construit les vignettes à partir des produits qui ont une image
   const gallery: GalleryItem[] = useMemo(() => {
-    const products: Product[] = productsData?.data ?? []
+    const products: Product[] = Array.isArray(productsData?.data) ? productsData.data : []
     return products
       .filter((p) => p.images?.[0])
       .map((p) => {

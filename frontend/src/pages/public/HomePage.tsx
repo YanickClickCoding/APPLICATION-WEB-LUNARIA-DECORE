@@ -66,7 +66,9 @@ export default function HomePage() {
     queryKey: ['categories'],
     queryFn: () => api.get<Category[]>('/categories').then((r) => r.data),
   })
-  const occasions = (categories ?? []).slice(0, 6)
+  // Array.isArray protège contre une réponse d'API non-tableau (erreur, HTML,
+  // objet) : sinon .slice/.map planterait toute la page (site sans backend).
+  const occasions = (Array.isArray(categories) ? categories : []).slice(0, 6)
 
   // Animations d'entrée + reveal au scroll
   useEffect(() => {
@@ -83,7 +85,7 @@ export default function HomePage() {
     return () => ctx.revert()
   }, [featured])
 
-  const feats: Product[] = (featured ?? []).slice(0, 4)
+  const feats: Product[] = (Array.isArray(featured) ? featured : []).slice(0, 4)
 
   return (
     <div className="lun-home">
