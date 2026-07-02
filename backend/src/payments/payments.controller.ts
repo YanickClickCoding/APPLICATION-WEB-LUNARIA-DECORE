@@ -19,49 +19,42 @@ import type { UserDocument } from '../common/schemas/user.schema';
 export class PaymentsController {
   constructor(private paymentsService: PaymentsService) {}
 
+  // ─── KKiaPay : prépare le paiement, renvoie de quoi ouvrir le widget ──
   @UseGuards(JwtAuthGuard)
-  @Post('mtn-momo/initiate')
-  initiateMtn(@CurrentUser() user: UserDocument, @Body() body: object) {
-    return this.paymentsService.initiateMtnMomo({
+  @Post('kkiapay/initiate')
+  initiateKkiapay(@CurrentUser() user: UserDocument, @Body() body: object) {
+    return this.paymentsService.initiateKkiapay({
       ...body,
       userId: String(user._id),
     } as never);
   }
 
+  // ─── KKiaPay : vérification serveur après retour du widget ───────────
   @UseGuards(JwtAuthGuard)
-  @Post('moov/initiate')
-  initiateMoov(@CurrentUser() user: UserDocument, @Body() body: object) {
-    return this.paymentsService.initiateMoovMoney({
-      ...body,
-      userId: String(user._id),
-    } as never);
-  }
-
-  // Webhooks (publics — appelés par MTN/Moov)
-  @Post('mtn-momo/callback')
-  mtnCallback(
-    @Body()
-    body: {
-      externalId: string;
-      status: string;
-      financialTransactionId?: string;
-    },
+  @Post('kkiapay/verify')
+  verifyKkiapay(
+    @Body() body: { paymentId: string; transactionId: string },
   ) {
-    return this.paymentsService.handleCallback(
-      body.externalId,
-      body.status as 'SUCCESSFUL' | 'FAILED',
-      body.financialTransactionId,
+    return this.paymentsService.verifyKkiapay(
+      body.paymentId,
+      body.transactionId,
     );
   }
 
-  @Post('moov/callback')
-  moovCallback(
-    @Body() body: { reference: string; status: string; transactionId?: string },
+  // ─── Webhook public (appelé par KKiaPay serveur→serveur) ─────────────
+  @Post('kkiapay/webhook')
+  kkiapayWebhook(
+    @Body()
+    body: {
+      transactionId?: string;
+      transaction_id?: string;
+      data?: string;
+      paymentId?: string;
+    },
   ) {
-    return this.paymentsService.handleCallback(
-      body.reference,
-      body.status === 'SUCCESS' ? 'SUCCESSFUL' : 'FAILED',
-      body.transactionId,
+    return this.paymentsService.handleWebhook(
+      body.transactionId || body.transaction_id || '',
+      body.data || body.paymentId,
     );
   }
 
@@ -108,7 +101,8 @@ export class PaymentsController {
 
   @UseGuards(JwtAuthGuard)
   @Get(':id')
-  getOne(@Param('id') id: string) {
-    return this.paymentsService.getById(id);
+  getOne(@Param('id') id: string, @CurrentUser() user: UserDocument) {
+    const userId = user.role === 'ADMIN' ? undefined : String(user._id);
+    return this.paymentsService.getById(id, userId);
   }
 }

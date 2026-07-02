@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
-import { ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
@@ -22,6 +23,7 @@ import { AdminModule } from './admin/admin.module';
 import { PromosModule } from './promos/promos.module';
 import { SuppliersModule } from './suppliers/suppliers.module';
 import { StockModule } from './stock/stock.module';
+import { BlogModule } from './blog/blog.module';
 
 @Module({
   imports: [
@@ -51,8 +53,14 @@ import { StockModule } from './stock/stock.module';
     PromosModule,
     SuppliersModule,
     StockModule,
+    BlogModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    // Rate-limit par défaut (100 req/60s) sur toutes les routes ; les routes
+    // sensibles (auth) resserrent la limite via @Throttle().
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+  ],
 })
 export class AppModule {}

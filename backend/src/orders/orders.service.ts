@@ -6,6 +6,7 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Order, OrderDocument } from '../common/schemas/order.schema';
+import { MessagingGateway } from '../messaging/messaging.gateway';
 
 interface CreateOrderDto {
   userId: string;
@@ -31,6 +32,7 @@ interface CreateOrderDto {
 export class OrdersService {
   constructor(
     @InjectModel(Order.name) private orderModel: Model<OrderDocument>,
+    private gateway: MessagingGateway,
   ) {}
 
   async create(dto: CreateOrderDto) {
@@ -89,7 +91,16 @@ export class OrdersService {
     if (!order) throw new NotFoundException('Commande introuvable');
     order.status = status;
     order.statusHistory.push({ status, date: new Date(), note });
-    return order.save();
+    await order.save();
+
+    // Suivi temps réel : prévenir le client propriétaire de la commande.
+    this.gateway.notifyOrderStatus(String(order.client), {
+      orderId: String(order._id),
+      status,
+      orderNumber: order.orderNumber,
+    });
+
+    return order;
   }
 
   async cancel(id: string, userId: string) {

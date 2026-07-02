@@ -7,6 +7,7 @@ import api from '@/services/api'
 import type { Category } from '@/types'
 import ProductCard from '@/components/product/ProductCard'
 import ProductCardSkeleton from '@/components/product/ProductCardSkeleton'
+import { paginationRange } from '@/utils/pagination'
 
 type SortKey = 'popular' | 'price-asc' | 'price-desc' | 'recent'
 const SORT_OPTIONS: { key: SortKey; label: string }[] = [
@@ -21,6 +22,16 @@ export default function CataloguePage() {
   const [search, setSearch] = useState('')
   const [sortOpen, setSortOpen] = useState(false)
   const sortRef = useRef<HTMLDivElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+
+  // Arrivée depuis le bouton "Rechercher" de la navbar (?focus=search) : place le curseur dans le champ.
+  useEffect(() => {
+    if (searchParams.get('focus') !== 'search') return
+    searchInputRef.current?.focus()
+    const p = new URLSearchParams(searchParams)
+    p.delete('focus')
+    setSearchParams(p, { replace: true })
+  }, [searchParams, setSearchParams])
 
   const page = Number(searchParams.get('page') ?? 1)
   const categoryId = searchParams.get('category') ?? undefined
@@ -72,6 +83,18 @@ export default function CataloguePage() {
   const total = data?.total ?? 0
   const totalPages = data?.totalPages ?? 1
 
+  // Filet de sécurité : une page restée dans l'URL au-delà du nombre réel de
+  // pages (ex: après un re-seed qui réduit le catalogue) affichait "Aucun
+  // produit trouvé" alors que le catalogue n'est pas vide. On se recale sur
+  // la dernière page valide dès qu'on la connaît.
+  useEffect(() => {
+    if (!data || page <= totalPages) return
+    const p = new URLSearchParams(searchParams)
+    p.set('page', String(totalPages))
+    setSearchParams(p, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, page, totalPages])
+
   return (
     <div className="lun-cat-page">
       {/* Bandeau titre */}
@@ -81,7 +104,7 @@ export default function CataloguePage() {
           <h1 className="display lun-cat-h1">La boutique</h1>
           <div className="lun-search">
             <Icon name="search" size={18} color="var(--muted)" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher une ambiance, un produit…" />
+            <input ref={searchInputRef} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher une ambiance, un produit…" />
           </div>
         </div>
       </div>
@@ -128,7 +151,7 @@ export default function CataloguePage() {
       ) : products.length === 0 ? (
         <div className="lun-cat-empty">
           <p>Aucun produit trouvé</p>
-          <button onClick={() => { setSearch(''); setCategory(undefined) }} className="btn btn-ghost btn-sm" style={{ marginTop: 16 }}>Réinitialiser</button>
+          <button onClick={() => { window.location.href = '/catalogue' }} className="btn btn-ghost btn-sm" style={{ marginTop: 16 }}>Réinitialiser</button>
         </div>
       ) : (
         <div className="grid grid-4" style={{ gap: 22, paddingBottom: 40, opacity: isFetching ? 0.6 : 1, transition: 'opacity .2s' }}>
@@ -140,9 +163,11 @@ export default function CataloguePage() {
       {totalPages > 1 && (
         <div className="lun-pager">
           <button onClick={() => setPage(page - 1)} disabled={page <= 1} className="chip" style={{ padding: 10 }}><Icon name="chevl" size={16} /></button>
-          {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
-            <button key={n} onClick={() => setPage(n)} className={`chip ${n === page ? 'chip-active' : ''}`}>{n}</button>
-          ))}
+          {paginationRange(page, totalPages).map((n, i) =>
+            n === '…'
+              ? <span key={`e${i}`} className="lun-pager-ellipsis">…</span>
+              : <button key={n} onClick={() => setPage(n)} className={`chip ${n === page ? 'chip-active' : ''}`}>{n}</button>,
+          )}
           <button onClick={() => setPage(page + 1)} disabled={page >= totalPages} className="chip" style={{ padding: 10 }}><Icon name="chevr" size={16} /></button>
         </div>
       )}

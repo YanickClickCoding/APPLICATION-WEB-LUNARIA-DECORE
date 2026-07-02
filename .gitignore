@@ -29,3 +29,8 @@ coverage/
 # photos sources locales (non versionnées)
 LUNARIA PRODUIT PHOTO/
 
+# notes locales (peuvent contenir des clés/infos sensibles — ne pas versionner)
+KKIAPAY-NOTES.txt
+HEBERGEMENT-COUTS.txt
+Lunara Auth.html
+

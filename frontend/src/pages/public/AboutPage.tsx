@@ -1,8 +1,6 @@
-import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import { SERVICES } from '@/utils/images'
-import { CONTACT } from '@/utils/contact'
 
 const VALUES: [string, string, string][] = [
   ['spark', 'Le souci du détail', 'Chaque bougie, chaque fleur, chaque lumière est placée avec soin. Le diable — et la magie — sont dans les détails.'],
@@ -18,17 +16,8 @@ const STATS: [string, string][] = [
   ['100%', 'à Cotonou & alentours'],
 ]
 
-const FAQ: [string, string][] = [
-  ['Dans quelles zones intervenez-vous ?', 'Nous livrons et installons à Cotonou et ses environs : Calavi, Akpakpa, Fidjrossè, et au-delà sur demande. Précisez votre lieu dans le formulaire de planification pour un devis exact.'],
-  ['Comment se passe la livraison et le retrait ?', 'Notre équipe livre, installe entièrement le décor avant votre événement, puis revient assurer le démontage et le retrait du matériel. La pose et le retrait sont inclus dans nos prestations.'],
-  ['Quels moyens de paiement acceptez-vous ?', 'Nous acceptons MTN MoMo et Moov Money. Le paiement est sécurisé et confirmé en temps réel. Un acompte peut être demandé pour valider la réservation.'],
-  ['Combien de temps à l’avance faut-il réserver ?', 'Idéalement 1 à 2 semaines avant l’événement pour les grandes prestations. Pour les demandes urgentes, contactez-nous : nous faisons notre maximum, devis sous 48h.'],
-  ['Proposez-vous des décorations sur mesure ?', 'Oui, c’est notre cœur de métier. Décrivez votre thème, vos couleurs et votre budget via la planification : nous concevons une proposition personnalisée.'],
-]
-
 export default function AboutPage() {
   const navigate = useNavigate()
-  const [openFaq, setOpenFaq] = useState<number | null>(0)
 
   return (
     <div>
@@ -92,88 +81,6 @@ export default function AboutPage() {
                 <p className="lun-value-desc">{d}</p>
               </div>
             ))}
-          </div>
-        </div>
-      </div>
-
-      {/* FAQ — livraison, retrait, paiement */}
-      <div className="bg-ivory-2 section">
-        <div className="container-tight">
-          <div className="sec-head-center">
-            <div className="eyebrow">Livraison · Paiement · Pratique</div>
-            <h2 className="display sec-title">Questions fréquentes</h2>
-          </div>
-          <div className="lun-faq">
-            {FAQ.map(([q, a], i) => (
-              <div key={q} className={`lun-faq-item ${openFaq === i ? 'is-open' : ''}`}>
-                <button className="lun-faq-q" onClick={() => setOpenFaq(openFaq === i ? null : i)}>
-                  <span>{q}</span>
-                  <Icon name="chevd" size={18} color="var(--coral)" />
-                </button>
-                {openFaq === i && <p className="lun-faq-a">{a}</p>}
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Contact + carte */}
-      <div className="bg-ivory section">
-        <div className="container">
-          <div className="sec-head-center">
-            <div className="eyebrow">Où nous trouver</div>
-            <h2 className="display sec-title">Contact &amp; localisation</h2>
-          </div>
-          <div className="lun-contact">
-            {/* Infos */}
-            <div className="lun-contact-info">
-              <div className="lun-contact-row">
-                <span className="lun-contact-ico"><Icon name="pin" size={20} color="var(--coral)" /></span>
-                <div>
-                  <div className="lun-contact-label">Adresse</div>
-                  <div>{CONTACT.address}</div>
-                  <div className="lun-contact-sub">Zone de service : {CONTACT.serviceArea}</div>
-                </div>
-              </div>
-              <div className="lun-contact-row">
-                <span className="lun-contact-ico"><Icon name="phone" size={20} color="var(--coral)" /></span>
-                <div>
-                  <div className="lun-contact-label">Téléphone</div>
-                  {CONTACT.phones.map((p) => (
-                    <div key={p}><a href={`tel:${p.replace(/\s/g, '')}`} className="lun-contact-link">{p}</a></div>
-                  ))}
-                </div>
-              </div>
-              <div className="lun-contact-row">
-                <span className="lun-contact-ico"><Icon name="mail" size={20} color="var(--coral)" /></span>
-                <div>
-                  <div className="lun-contact-label">Email</div>
-                  <a href={`mailto:${CONTACT.email}`} className="lun-contact-link">{CONTACT.email}</a>
-                </div>
-              </div>
-              <div className="lun-contact-socials">
-                <a href={CONTACT.whatsapp} target="_blank" rel="noopener noreferrer" className="lun-social lun-social-wa" aria-label="WhatsApp">
-                  <Icon name="whatsapp" size={20} color="#fff" /> WhatsApp
-                </a>
-                <a href={CONTACT.facebook} target="_blank" rel="noopener noreferrer" className="lun-social lun-social-fb" aria-label="Facebook">
-                  <Icon name="facebook" size={20} color="#fff" /> Facebook
-                </a>
-                <a href={CONTACT.tiktok} target="_blank" rel="noopener noreferrer" className="lun-social lun-social-tt" aria-label="TikTok">
-                  <Icon name="tiktok" size={20} color="#fff" /> TikTok
-                </a>
-              </div>
-            </div>
-
-            {/* Carte */}
-            <div className="lun-contact-map">
-              <iframe
-                src={CONTACT.mapsEmbed}
-                title="Localisation LUNARIA Décoration"
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-                allowFullScreen
-              />
-            </div>
           </div>
         </div>
       </div>

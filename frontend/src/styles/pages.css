@@ -23,27 +23,18 @@
   background: #25D366; color: #fff; text-decoration: none; font-weight: 700; font-size: 15px;
   box-shadow: 0 8px 24px rgba(37,211,102,.45);
   overflow: hidden; max-width: 60px;
-  transition: max-width .35s var(--ease), box-shadow .2s, transform .2s;
+  opacity: .55; filter: saturate(.6);
+  transition: max-width .35s var(--ease), box-shadow .2s, transform .2s, opacity .25s var(--ease), filter .25s var(--ease);
 }
-.lun-wa-fab:hover { max-width: 280px; transform: translateY(-2px); box-shadow: 0 10px 28px rgba(37,211,102,.55); }
+.lun-wa-fab:hover, .lun-wa-fab:focus-visible {
+  max-width: 280px; transform: translateY(-2px); box-shadow: 0 10px 28px rgba(37,211,102,.55);
+  opacity: 1; filter: none;
+}
 .lun-wa-fab-txt { white-space: nowrap; padding-left: 12px; padding-right: 4px; }
-/* Pulsation douce pour attirer l'œil */
-.lun-wa-fab::before {
-  content: ''; position: absolute; inset: 0; border-radius: inherit;
-  box-shadow: 0 0 0 0 rgba(37,211,102,.5); animation: lun-wa-pulse 2.4s ease-out infinite;
-}
-@keyframes lun-wa-pulse {
-  0% { box-shadow: 0 0 0 0 rgba(37,211,102,.5); }
-  70% { box-shadow: 0 0 0 16px rgba(37,211,102,0); }
-  100% { box-shadow: 0 0 0 0 rgba(37,211,102,0); }
-}
 @media (max-width: 600px) {
   .lun-wa-fab { right: 16px; bottom: 16px; height: 54px; max-width: 54px; }
-  .lun-wa-fab:hover { max-width: 54px; }   /* sur mobile : pastille seule (pas de survol) */
+  .lun-wa-fab:hover, .lun-wa-fab:focus-visible { max-width: 54px; }   /* sur mobile : pastille seule (pas de survol) */
   .lun-wa-fab-txt { display: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .lun-wa-fab::before { animation: none; }
 }
 
 /* ─────────── Logo SVG — ballons & étoiles animés au survol ─────────── */
@@ -342,9 +333,11 @@
 .lun-cat-count { font-size: 13.5px; color: var(--muted); }
 .lun-cat-sort { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; }
 .lun-cat-empty { text-align: center; padding: 80px 0; color: var(--muted); }
-.lun-pager { display: flex; justify-content: center; gap: 8px; padding-bottom: 64px; }
-.lun-pager .chip { min-width: 40px; justify-content: center; }
+.lun-pager { display: flex; justify-content: center; align-items: center; gap: 8px; padding-bottom: 64px; flex-wrap: wrap; }
+.lun-pager .chip { min-width: 40px; justify-content: center; flex-shrink: 0; }
+.lun-pager-ellipsis { color: var(--muted); font-size: 14px; padding: 0 2px; user-select: none; }
 @media (max-width: 980px) { .lun-cat-page { padding: 0 var(--gutter-sm); } }
+@media (max-width: 560px) { .lun-pager { gap: 5px; } .lun-pager .chip { min-width: 34px; padding: 8px 6px; font-size: 13px; } }
 
 /* ═══════════════════ PRODUCT CARD ═══════════════════ */
 .lun-prodcard { overflow: hidden; box-shadow: var(--sh-sm); cursor: pointer; transition: transform .2s, box-shadow .2s; }
@@ -605,16 +598,6 @@
 }
 
 /* — Contact + carte — */
-.lun-contact { display: grid; grid-template-columns: 1fr 1.1fr; gap: 40px; align-items: stretch; }
-.lun-contact-info { display: flex; flex-direction: column; gap: 22px; }
-.lun-contact-row { display: flex; gap: 14px; align-items: flex-start; }
-.lun-contact-ico { flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%; background: var(--coral-soft);
-  display: flex; align-items: center; justify-content: center; }
-.lun-contact-label { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
-.lun-contact-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
-.lun-contact-link { color: var(--ink); text-decoration: none; }
-.lun-contact-link:hover { color: var(--coral); }
-.lun-contact-socials { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
 .lun-contact-cta-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 8px; }
 .lun-social { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: var(--r-pill);
   color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; transition: transform .15s, opacity .15s; }
@@ -624,9 +607,12 @@
 .lun-social-tt { background: #111; }
 .lun-contact-map { border-radius: var(--r-lg); overflow: hidden; min-height: 320px; box-shadow: var(--sh-sm); border: 1px solid var(--line-2); }
 .lun-contact-map iframe { width: 100%; height: 100%; min-height: 320px; border: 0; display: block; }
+/* Pleine largeur : la carte n'a plus de colonne infos à côté (déplacée dans le footer). */
+.lun-contact-map-full { min-height: 460px; }
+.lun-contact-map-full iframe { min-height: 460px; }
 @media (max-width: 860px) {
-  .lun-contact { grid-template-columns: 1fr; }
-  .lun-contact-map { min-height: 280px; }
+  .lun-contact-map-full { min-height: 320px; }
+  .lun-contact-map-full iframe { min-height: 320px; }
 }
 
 /* ═══════════════════ NAVBAR ═══════════════════ */
@@ -705,14 +691,11 @@
 .lun-footer-top { display: flex; justify-content: space-between; gap: 60px; flex-wrap: wrap; }
 .lun-footer-about { max-width: 300px; }
 .lun-footer-desc { margin-top: 18px; font-size: 14px; color: rgba(255,255,255,.6); line-height: 1.7; }
-.lun-footer-pays { display: flex; gap: 10px; margin-top: 22px; }
-.lun-footer-pay { background: rgba(255,255,255,.08); color: #fff; }
-.lun-footer-socials { display: flex; gap: 10px; margin-top: 20px; }
+.lun-footer-socials { display: flex; gap: 10px; margin-top: 4px; }
 .lun-footer-soc { width: 38px; height: 38px; border-radius: 50%; background: rgba(255,255,255,.1);
   display: flex; align-items: center; justify-content: center; text-decoration: none; transition: background .15s, transform .15s; }
 .lun-footer-soc:hover { background: var(--coral); transform: translateY(-2px); }
-.lun-footer-contact { display: flex; flex-direction: column; gap: 6px; margin-top: 18px; }
-.lun-footer-cols { display: flex; gap: 64px; flex-wrap: wrap; }
+.lun-footer-contact { display: flex; flex-direction: column; gap: 6px; }
 .lun-footer-h { color: var(--gold-bright); margin-bottom: 16px; }
 .lun-footer-link { display: block; font-size: 14px; color: rgba(255,255,255,.7); margin-bottom: 11px; text-decoration: none; transition: color .15s; }
 .lun-footer-link:hover { color: #fff; }
@@ -766,6 +749,8 @@
   display: flex; align-items: center; gap: 10px; flex: 1; max-width: 320px;
   background: var(--ivory); border-radius: var(--r-pill); padding: 9px 16px;
 }
+.lun-admin-search-result { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border-radius: var(--r-sm); border: none; background: transparent; cursor: pointer; text-align: left; font-size: 13.5px; color: var(--ink); transition: background .12s; }
+.lun-admin-search-result:hover { background: var(--ivory-2); }
 .lun-admin-main { padding: 32px; flex: 1; overflow-y: auto; }
 
 /* Bouton menu mobile + scrim : masqués sur desktop */

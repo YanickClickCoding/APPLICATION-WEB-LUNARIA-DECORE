@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import { productsService } from '@/services/products.service'
 import api from '@/services/api'
@@ -34,6 +35,7 @@ function fmtMoneyF(n: number) {
 }
 
 export default function AdminProducts() {
+  const [searchParams] = useSearchParams()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [products, setProducts] = useState<Product[]>([])
@@ -42,6 +44,8 @@ export default function AdminProducts() {
   const [categories, setCategories] = useState<Category[]>([])
   // Filtre par id de catégorie ('' = Tous), pour correspondre à ce qu'attend le backend
   const [categoryFilter, setCategoryFilter] = useState<string>('')
+  // Arrivée depuis la recherche globale admin (?q=...) : pré-remplit le filtre texte.
+  const [search, setSearch] = useState(searchParams.get('q') ?? '')
 
   // Tri (aligné sur le catalogue public)
   const [sort, setSort] = useState<SortKey>('recent')
@@ -117,7 +121,7 @@ export default function AdminProducts() {
     setError(null)
     try {
       const categoryParam = categoryFilter || undefined
-      const res = await productsService.getAll({ category: categoryParam, page, limit, sort })
+      const res = await productsService.getAll({ category: categoryParam, search: search || undefined, page, limit, sort })
       // productsService renvoie { data, total, page, limit, totalPages }
       // Axios: res.data est déjà le payload
       const payload = res.data as any
@@ -134,7 +138,7 @@ export default function AdminProducts() {
   useEffect(() => {
     load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, categoryFilter, sort])
+  }, [page, categoryFilter, sort, search])
 
   // Ferme le menu de tri au clic extérieur ou à Échap
   useEffect(() => {
@@ -294,6 +298,11 @@ export default function AdminProducts() {
 
   return (
     <div className="lun-admin-page">
+      <div style={{ position: 'relative', maxWidth: 360, marginBottom: 18 }}>
+        <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', display: 'flex' }}><Icon name="search" size={16} color="var(--muted-2)" /></span>
+        <input className="field" style={{ paddingLeft: 40 }} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher un produit…" />
+      </div>
+
       {/* Onglets catégories — en tête de page, juste sous la barre de recherche */}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 20 }}>
         <button type="button" aria-pressed={categoryFilter === ''}

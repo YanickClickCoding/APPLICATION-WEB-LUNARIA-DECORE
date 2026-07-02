@@ -18,7 +18,7 @@ interface AuthSocket extends Socket {
 }
 
 @WebSocketGateway({
-  cors: { origin: '*', credentials: true },
+  cors: { origin: process.env.FRONTEND_URL || 'http://localhost:5173', credentials: true },
   namespace: '/chat',
 })
 export class MessagingGateway
@@ -173,14 +173,6 @@ export class MessagingGateway
     @MessageBody()
     data: { conversationId: string; content: string; type?: string },
   ) {
-    console.log('[MessagingGateway] send_message', {
-      conversationId: data.conversationId,
-      senderId: client.userId,
-      senderRole: client.userRole,
-      contentPreview: data.content?.slice?.(0, 40),
-      socketId: client.id,
-    });
-
     const { message, conversation } = await this.messagingService.createMessage(
       data.conversationId,
       client.userId!,
@@ -246,6 +238,17 @@ export class MessagingGateway
   @SubscribeMessage('get_support_presence')
   getSupportPresence() {
     return { online: this.adminUsers.size > 0 };
+  }
+
+  /**
+   * Notifie un client que le statut de l'une de ses commandes a changé,
+   * pour un suivi temps réel sans rechargement de page.
+   */
+  notifyOrderStatus(
+    userId: string,
+    data: { orderId: string; status: string; orderNumber?: string },
+  ) {
+    this.notifyUser(userId, 'order_status', data);
   }
 
   // ─── Helpers ──────────────────────────────────────────────────

@@ -11,8 +11,8 @@ export const HERO = {
   main:       U('1519741497674-611481863552', 1920, 1080), // bougies rouges romantiques
   dark:       U('1518621736915-f3b1c41bfd00', 1920, 1080), // salle décorée mariage
   sparkle:    U('1492684223066-81342ee5ff30', 1920, 1080), // lumières dorées festives (bokeh)
-  valentine:  U('1547592180-85f173990554', 1920, 1080),    // pétales roses rouges bougies
-  wedding:    U('1464349095431-e9a21285b5f3', 1920, 1080), // roses et bougies
+  valentine:  '/auth/auth-login.png',  // visuel page de connexion (généré Gemini)
+  wedding:    '/auth/auth-signup.png', // visuel page d'inscription (généré Gemini)
 }
 
 // ─── Catégories ──────────────────────────────────────────────────────────

@@ -1,161 +1,206 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { Model } from 'mongoose';
-import { firstValueFrom } from 'rxjs';
+// Le SDK n'expose pas ses types via package.json → import CommonJS.
+import { kkiapay } from '@kkiapay-org/nodejs-sdk';
 import { Payment, PaymentDocument } from '../common/schemas/payment.schema';
+import { OrdersService } from '../orders/orders.service';
 
 interface InitiateDto {
   userId: string;
   orderId?: string;
   planningId?: string;
-  phone: string;
+  phone?: string;
   amount: number;
   type: 'COMMANDE' | 'ACOMPTE' | 'SOLDE';
+}
+
+/** Forme (partielle) de la réponse de vérification KKiaPay. */
+interface KkiapayVerification {
+  status: string; // 'SUCCESS' attendu en cas de succès
+  amount: number;
+  transactionId?: string;
+  reason?: string | { code?: string };
+  fees?: number;
+  source?: string;
 }
 
 @Injectable()
 export class PaymentsService {
   constructor(
     @InjectModel(Payment.name) private paymentModel: Model<PaymentDocument>,
-    private httpService: HttpService,
     private config: ConfigService,
+    private orders: OrdersService,
   ) {}
 
-  // ─── MTN MoMo ─────────────────────────────────────────────────
-  async initiateMtnMomo(dto: InitiateDto) {
-    const externalRef = `LUN-MTN-${Date.now()}`;
+  /**
+   * Quand un paiement est confirmé, on confirme aussi la commande liée :
+   * on rattache le paiement et on passe la commande à CONFIRME — mais seulement
+   * si elle est encore EN_ATTENTE, pour ne jamais écraser un statut plus avancé
+   * (préparation, livraison…) ni « ressusciter » une commande annulée.
+   */
+  private async confirmLinkedOrder(payment: PaymentDocument) {
+    if (!payment.order) return;
+    const orderId = String(payment.order);
+    try {
+      await this.orders.linkPayment(orderId, String(payment._id));
+      const order = await this.orders.findById(orderId);
+      if (order.status === 'EN_ATTENTE') {
+        await this.orders.updateStatus(
+          orderId,
+          'CONFIRME',
+          'Paiement en ligne confirmé',
+        );
+      }
+    } catch {
+      /* La confirmation du paiement reste valable même si la commande est
+         introuvable : on ne fait pas échouer le paiement pour autant. */
+    }
+  }
+
+  /** Client KKiaPay configuré depuis l'environnement. */
+  private kkiaClient() {
+    return kkiapay({
+      publickey: this.config.get<string>('KKIAPAY_PUBLIC_KEY') as string,
+      privatekey: this.config.get<string>('KKIAPAY_PRIVATE_KEY') as string,
+      secretkey: this.config.get<string>('KKIAPAY_SECRET_KEY') as string,
+      sandbox: this.config.get('KKIAPAY_SANDBOX', 'true') !== 'false',
+    });
+  }
+
+  // ─── 1. Initialisation : crée le paiement en attente ──────────────
+  /**
+   * Prépare un paiement KKiaPay. On NE débite pas ici : le widget côté front
+   * s'en charge. On crée une trace `EN_ATTENTE` et on renvoie au front de quoi
+   * ouvrir le widget (montant, référence interne, clé publique, sandbox).
+   */
+  async initiateKkiapay(dto: InitiateDto) {
+    if (!dto.amount || dto.amount <= 0) {
+      throw new BadRequestException('Montant invalide');
+    }
+    const externalRef = `LUN-KKIA-${Date.now()}`;
     const payment = await this.paymentModel.create({
       client: dto.userId,
       order: dto.orderId,
       planning: dto.planningId,
       amount: dto.amount,
-      method: 'MTN_MOMO',
+      method: 'KKIAPAY',
       type: dto.type,
       phone: dto.phone,
       externalRef,
       paymentNumber: externalRef,
+      status: 'EN_ATTENTE',
     });
-
-    try {
-      const baseUrl = this.config.get<string>('MTN_MOMO_BASE_URL') as string;
-      const subscriptionKey = this.config.get<string>(
-        'MTN_MOMO_SUBSCRIPTION_KEY',
-      ) as string;
-
-      await firstValueFrom(
-        this.httpService.post(
-          `${baseUrl}/collection/v1_0/requesttopay`,
-          {
-            amount: String(dto.amount),
-            currency: 'XOF',
-            externalId: externalRef,
-            payer: {
-              partyIdType: 'MSISDN',
-              partyId: dto.phone.replace('+', ''),
-            },
-            payerMessage: 'Paiement LUNARIA',
-            payeeNote: `Commande ${externalRef}`,
-          },
-          {
-            headers: {
-              'Ocp-Apim-Subscription-Key': subscriptionKey,
-              'X-Reference-Id': externalRef,
-              'X-Target-Environment': this.config.get(
-                'MTN_MOMO_ENVIRONMENT',
-                'sandbox',
-              ),
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${await this.getMtnToken()}`,
-            },
-          },
-        ),
-      );
-
-      payment.status = 'EN_COURS';
-      await payment.save();
-    } catch (err) {
-      // En sandbox ou si API indispo, on simule
-      console.warn('[MTN MoMo] Simulation mode:', (err as Error).message);
-      payment.status = 'EN_COURS';
-      await payment.save();
-    }
 
     return {
       paymentId: String(payment._id),
-      message: 'Vérifiez votre téléphone MTN pour confirmer',
-    };
-  }
-
-  // ─── Moov Money ───────────────────────────────────────────────
-  async initiateMoovMoney(dto: InitiateDto) {
-    const externalRef = `LUN-MOOV-${Date.now()}`;
-    const payment = await this.paymentModel.create({
-      client: dto.userId,
-      order: dto.orderId,
-      planning: dto.planningId,
+      reference: externalRef,
       amount: dto.amount,
-      method: 'MOOV_MONEY',
-      type: dto.type,
-      phone: dto.phone,
-      externalRef,
-      paymentNumber: externalRef,
-    });
-
-    try {
-      const baseUrl = this.config.get('MOOV_MONEY_BASE_URL');
-      await firstValueFrom(
-        this.httpService.post(
-          `${baseUrl}/v1/payment/request`,
-          {
-            amount: dto.amount,
-            currency: 'XOF',
-            phoneNumber: dto.phone,
-            reference: externalRef,
-            description: 'Paiement LUNARIA',
-          },
-          {
-            headers: {
-              Authorization: `Bearer ${this.config.get('MOOV_MONEY_API_KEY')}`,
-              'X-Merchant-Id': this.config.get('MOOV_MONEY_MERCHANT_ID'),
-            },
-          },
-        ),
-      );
-      payment.status = 'EN_COURS';
-      await payment.save();
-    } catch (err) {
-      console.warn('[Moov Money] Simulation mode:', (err as Error).message);
-      payment.status = 'EN_COURS';
-      await payment.save();
-    }
-
-    return {
-      paymentId: String(payment._id),
-      message: 'Vérifiez votre téléphone Moov pour confirmer',
+      publicKey: this.config.get<string>('KKIAPAY_PUBLIC_KEY'),
+      sandbox: this.config.get('KKIAPAY_SANDBOX', 'true') !== 'false',
     };
   }
 
-  // ─── Webhook callback ─────────────────────────────────────────
-  async handleCallback(
-    externalRef: string,
-    status: 'SUCCESSFUL' | 'FAILED',
-    transactionId?: string,
-  ) {
-    const payment = await this.paymentModel.findOne({ externalRef });
-    if (!payment) return;
+  // ─── 2. Vérification serveur (source de vérité anti-fraude) ───────
+  /**
+   * Appelée après que le widget a renvoyé un transactionId. On interroge
+   * KKiaPay pour confirmer le statut ET le montant : on ne se fie jamais au
+   * front. Le montant vérifié doit correspondre au montant attendu en base.
+   */
+  async verifyKkiapay(paymentId: string, transactionId: string) {
+    const payment = await this.paymentModel.findById(paymentId);
+    if (!payment) throw new NotFoundException('Paiement introuvable');
 
-    payment.status = status === 'SUCCESSFUL' ? 'CONFIRME' : 'ECHOUE';
-    if (transactionId) payment.transactionId = transactionId;
-    if (status === 'SUCCESSFUL') payment.paidAt = new Date();
+    // Idempotence : si déjà confirmé, on renvoie l'état courant sans re-vérifier.
+    if (payment.status === 'CONFIRME') return payment;
+
+    let verification: KkiapayVerification;
+    try {
+      verification = (await this.kkiaClient().verify(
+        transactionId,
+      )) as KkiapayVerification;
+    } catch (err) {
+      payment.status = 'ECHOUE';
+      payment.failReason = `Vérification KKiaPay impossible: ${(err as Error).message}`;
+      await payment.save();
+      throw new BadRequestException('Vérification du paiement impossible');
+    }
+
+    const isSuccess =
+      String(verification?.status).toUpperCase() === 'SUCCESS';
+    const amountOk = Number(verification?.amount) === Number(payment.amount);
+
+    if (isSuccess && amountOk) {
+      payment.status = 'CONFIRME';
+      payment.transactionId = transactionId;
+      payment.paidAt = new Date();
+      payment.metadata = verification as unknown as object;
+    } else {
+      payment.status = 'ECHOUE';
+      payment.failReason = !isSuccess
+        ? `Statut KKiaPay: ${verification?.status}`
+        : `Montant incohérent: attendu ${payment.amount}, reçu ${verification?.amount}`;
+    }
     await payment.save();
+
+    if (payment.status !== 'CONFIRME') {
+      throw new BadRequestException(payment.failReason || 'Paiement non confirmé');
+    }
+    await this.confirmLinkedOrder(payment);
     return payment;
   }
 
-  async getById(id: string) {
+  // ─── 3. Webhook KKiaPay (filet de sécurité serveur→serveur) ───────
+  /**
+   * KKiaPay appelle cette route avec un transactionId et le `data` (notre
+   * paymentId/externalRef) transmis à l'ouverture du widget. On retrouve le
+   * paiement de façon non ambiguë via cette référence — jamais en devinant
+   * "le plus récent en attente", ce qui permettrait à un attaquant de faire
+   * confirmer le paiement d'un autre client en rejouant un transactionId.
+   */
+  async handleWebhook(transactionId: string, paymentRef?: string) {
+    if (!transactionId) return { ok: false };
+
+    let target = await this.paymentModel.findOne({ transactionId });
+    if (!target && paymentRef) {
+      target = (await this.paymentModel.findById(paymentRef).catch(() => null))
+        ?? (await this.paymentModel.findOne({ externalRef: paymentRef }));
+    }
+    if (!target) return { ok: false };
+    if (target.status === 'CONFIRME') return { ok: true };
+
+    try {
+      const v = (await this.kkiaClient().verify(
+        transactionId,
+      )) as KkiapayVerification;
+      if (
+        String(v?.status).toUpperCase() === 'SUCCESS' &&
+        Number(v?.amount) === Number(target.amount)
+      ) {
+        target.status = 'CONFIRME';
+        target.transactionId = transactionId;
+        target.paidAt = new Date();
+        target.metadata = v as unknown as object;
+        await target.save();
+        await this.confirmLinkedOrder(target);
+      }
+    } catch {
+      /* on laisse le paiement en attente : la vérif front aura le dernier mot */
+    }
+    return { ok: true };
+  }
+
+  async getById(id: string, userId?: string) {
     const payment = await this.paymentModel.findById(id);
     if (!payment) throw new NotFoundException('Paiement introuvable');
+    if (userId && String(payment.client) !== userId)
+      throw new ForbiddenException('Accès refusé');
     return payment;
   }
 
@@ -185,13 +230,9 @@ export class PaymentsService {
   }
 
   async getAdminStats() {
-    const [byStatus, byMethod, confirmedTotal] = await Promise.all([
+    const [byStatus, confirmedTotal] = await Promise.all([
       this.paymentModel.aggregate([
         { $group: { _id: '$status', count: { $sum: 1 } } },
-      ]),
-      this.paymentModel.aggregate([
-        { $match: { status: 'CONFIRME' } },
-        { $group: { _id: '$method', total: { $sum: '$amount' } } },
       ]),
       this.paymentModel
         .aggregate([
@@ -201,19 +242,13 @@ export class PaymentsService {
         .then((r) => r[0]?.total ?? 0),
     ]);
 
-    const mtnTotal =
-      byMethod.find((m) => m._id === 'MTN_MOMO')?.total ?? 0;
-    const moovTotal =
-      byMethod.find((m) => m._id === 'MOOV_MONEY')?.total ?? 0;
-    const methodSum = mtnTotal + moovTotal || 1;
     const pending =
-      byStatus.find((s) => ['EN_ATTENTE', 'EN_COURS'].includes(s._id))
-        ?.count ?? 0;
+      byStatus
+        .filter((s) => ['EN_ATTENTE', 'EN_COURS'].includes(s._id))
+        .reduce((sum, s) => sum + s.count, 0) ?? 0;
 
     return {
       collected: confirmedTotal,
-      mtnShare: Math.round((mtnTotal / methodSum) * 100),
-      moovShare: Math.round((moovTotal / methodSum) * 100),
       pending,
     };
   }
@@ -223,39 +258,25 @@ export class PaymentsService {
     if (!payment) throw new NotFoundException('Paiement introuvable');
     payment.status = 'CONFIRME';
     payment.paidAt = new Date();
-    return payment.save();
+    await payment.save();
+    await this.confirmLinkedOrder(payment);
+    return payment;
   }
 
   async refund(id: string) {
     const payment = await this.paymentModel.findById(id);
     if (!payment) throw new NotFoundException('Paiement introuvable');
+    // Remboursement réel côté KKiaPay si on a un transactionId
+    if (payment.transactionId) {
+      try {
+        await this.kkiaClient().refund(payment.transactionId);
+      } catch (err) {
+        throw new BadRequestException(
+          `Remboursement KKiaPay refusé: ${(err as Error).message}`,
+        );
+      }
+    }
     payment.status = 'REMBOURSE';
     return payment.save();
-  }
-
-  // ─── MTN Token helper ─────────────────────────────────────────
-  private async getMtnToken(): Promise<string> {
-    try {
-      const { data } = await firstValueFrom(
-        this.httpService.post(
-          `${this.config.get('MTN_MOMO_BASE_URL')}/collection/token/`,
-          {},
-          {
-            auth: {
-              username: this.config.get<string>('MTN_MOMO_API_USER') as string,
-              password: this.config.get<string>('MTN_MOMO_API_KEY') as string,
-            },
-            headers: {
-              'Ocp-Apim-Subscription-Key': this.config.get(
-                'MTN_MOMO_SUBSCRIPTION_KEY',
-              ),
-            },
-          },
-        ),
-      );
-      return data.access_token;
-    } catch {
-      return 'sandbox-token';
-    }
   }
 }

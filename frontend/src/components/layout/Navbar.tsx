@@ -105,7 +105,7 @@ export default function Navbar({ dark = false }: NavbarProps) {
       </nav>
 
       <div className="lun-nav-actions" style={{ color: fg }}>
-        <button onClick={() => navigate('/catalogue')} className="lun-icon-btn" aria-label="Rechercher">
+        <button onClick={() => navigate('/catalogue?focus=search')} className="lun-icon-btn" aria-label="Rechercher">
           <Icon name="search" size={20} color={fg} />
         </button>
         {isAuthenticated && user?.role !== 'ADMIN' && (

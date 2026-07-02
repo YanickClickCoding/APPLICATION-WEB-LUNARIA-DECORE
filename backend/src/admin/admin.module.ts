@@ -15,6 +15,12 @@ import {
   ConversationSchema,
 } from '../common/schemas/conversation.schema';
 import { Delivery, DeliverySchema } from '../common/schemas/delivery.schema';
+import { Product, ProductSchema } from '../common/schemas/product.schema';
+import {
+  DecorationService,
+  DecorationServiceSchema,
+} from '../common/schemas/decoration-service.schema';
+import { BlogPost, BlogPostSchema } from '../common/schemas/blog-post.schema';
 
 @Module({
   imports: [
@@ -25,6 +31,9 @@ import { Delivery, DeliverySchema } from '../common/schemas/delivery.schema';
       { name: DecorationPlanning.name, schema: PlanningSchema },
       { name: Conversation.name, schema: ConversationSchema },
       { name: Delivery.name, schema: DeliverySchema },
+      { name: Product.name, schema: ProductSchema },
+      { name: DecorationService.name, schema: DecorationServiceSchema },
+      { name: BlogPost.name, schema: BlogPostSchema },
     ]),
     AuthModule,
   ],

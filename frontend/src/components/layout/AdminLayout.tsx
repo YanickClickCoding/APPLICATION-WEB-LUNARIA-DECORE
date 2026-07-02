@@ -4,6 +4,7 @@ import { useAuthStore } from '@/stores/useAuthStore'
 import { useChatStore } from '@/stores/useChatStore'
 import Icon from '@/components/ui/Icon'
 import Logo from '@/components/ui/Logo'
+import AdminGlobalSearch from '@/components/layout/AdminGlobalSearch'
 import { clickable } from '@/hooks/useClickable'
 
 interface NavItem { label: string; to: string; icon: string; badge?: boolean }
@@ -36,6 +37,11 @@ const navGroups: NavGroup[] = [
       { label: 'Messages', to: '/admin/messages', icon: 'chat', badge: true },
       { label: 'Clients',  to: '/admin/clients',  icon: 'user' },
       { label: 'Avis',     to: '/admin/avis',     icon: 'star' },
+    ],
+  },
+  {
+    label: 'Contenu', icon: 'edit', items: [
+      { label: 'Blog', to: '/admin/blog', icon: 'edit' },
     ],
   },
 ]
@@ -175,11 +181,7 @@ export default function AdminLayout() {
             <Icon name="menu" size={22} color="var(--ink)" />
           </button>
 
-          <div className="lun-admin-search">
-            <Icon name="search" size={17} color="var(--muted)" />
-            <input type="search" placeholder="Rechercher…" aria-label="Rechercher dans l'administration"
-              style={{ border: 'none', background: 'transparent', outline: 'none', fontSize: 13.5, color: 'var(--ink)', width: '100%' }} />
-          </div>
+          <AdminGlobalSearch />
           <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
             <button onClick={() => navigate('/admin/messages')} aria-label={unreadTotal > 0 ? `Notifications, ${unreadTotal} non lues` : 'Notifications'} style={{ position: 'relative', background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}>
               <Icon name="bell" size={20} color="var(--muted)" />

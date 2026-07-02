@@ -152,7 +152,7 @@ export const useCartStore = create<CartState>()(
           itemCount: calcCount(items),
         }),
 
-      /** Recharge le panier depuis le backend (appelé après connexion/au montage). */
+      /** Recharge le panier depuis le backend (appelé au montage si déjà connecté). */
       hydrateFromServer: async () => {
         if (!isAuthed()) return
         try {

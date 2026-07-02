@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
 import api from '@/services/api'
@@ -136,7 +137,7 @@ function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
             </div>
             {order.payment && (
               <div style={{ background: 'var(--ivory)', borderRadius: 'var(--r-sm)', padding: '12px 14px', fontSize: 13, display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--muted)' }}>{order.payment.method === 'MTN_MOMO' ? 'MTN MoMo' : 'Moov Money'}</span>
+                <span style={{ color: 'var(--muted)' }}>{order.payment.method === 'MTN_MOMO' ? 'MTN MoMo' : order.payment.method === 'MOOV_MONEY' ? 'Moov Money' : 'KKiaPay'}</span>
                 <span style={{ fontWeight: 700, color: order.payment.status === 'CONFIRME' ? '#3ec47a' : 'var(--gold)' }}>
                   {order.payment.status === 'CONFIRME' ? 'Payé' : 'En attente'} · {fmt(order.payment.amount)}
                 </span>
@@ -151,7 +152,10 @@ function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
 
 // ─── Vue Liste ───────────────────────────────────────────────────────────
 export default function AdminOrders() {
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const navigate = useNavigate()
+  // L'id sélectionné vient de l'URL (/admin/commandes/:id) : permet l'accès
+  // direct depuis le dashboard et le bon fonctionnement du bouton « retour ».
+  const { id: selectedId } = useParams<{ id: string }>()
   const [statusFilter, setStatusFilter] = useState('')
 
   const { data, isLoading } = useQuery({
@@ -159,7 +163,7 @@ export default function AdminOrders() {
     queryFn: () => api.get('/orders/admin/all', { params: { page: 1, limit: 50, status: statusFilter || undefined } }).then((r) => r.data),
   })
 
-  if (selectedId) return <OrderDetail id={selectedId} onBack={() => setSelectedId(null)} />
+  if (selectedId) return <OrderDetail id={selectedId} onBack={() => navigate('/admin/commandes')} />
 
   const orders: Order[] = data?.data ?? []
 
@@ -185,7 +189,7 @@ export default function AdminOrders() {
         ) : orders.length === 0 ? (
           <div style={{ padding: '48px 24px', textAlign: 'center', color: 'var(--muted)' }}>Aucune commande {statusFilter ? 'pour ce filtre' : ''}.</div>
         ) : orders.map((o, i) => (
-          <div key={o._id} {...clickable(() => setSelectedId(o._id), `Commande ${o.orderNumber}`)} style={{ display: 'grid', gridTemplateColumns: '150px 1fr 1fr 120px 130px', alignItems: 'center', padding: '14px 24px', borderBottom: i < orders.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14, cursor: 'pointer' }}>
+          <div key={o._id} {...clickable(() => navigate(`/admin/commandes/${o._id}`), `Commande ${o.orderNumber}`)} style={{ display: 'grid', gridTemplateColumns: '150px 1fr 1fr 120px 130px', alignItems: 'center', padding: '14px 24px', borderBottom: i < orders.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14, cursor: 'pointer' }}>
             <span className="mono" style={{ fontSize: 12.5, color: 'var(--muted)' }}>{o.orderNumber}</span>
             <span style={{ fontWeight: 600 }}>{o.client?.firstName} {o.client?.lastName?.[0]}.</span>
             <span style={{ color: 'var(--muted)' }}>{o.items?.[0]?.name}{o.items?.length > 1 ? ` +${o.items.length - 1}` : ''}</span>

@@ -2,19 +2,25 @@ import api from './api'
 import type { AuthTokens, LoginDto, RegisterDto, User } from '@/types'
 
 export const authService = {
+  // Le compte est actif immédiatement ; la sécurisation se fait via la 2FA
+  // (Google Authenticator), proposée juste après l'inscription.
   register: (dto: RegisterDto) =>
     api.post<{ user: User; tokens: AuthTokens }>('/auth/register', dto),
 
   login: (dto: LoginDto) =>
-    api.post<{ user: User; tokens: AuthTokens }>('/auth/login', dto),
-
-  sendOtp: (phone: string) =>
-    api.post('/auth/otp/send', { phone }),
-
-  verifyOtp: (phone: string, code: string) =>
-    api.post<{ user: User; tokens: AuthTokens }>('/auth/otp/verify', { phone, code }),
+    api.post<{ user: User; tokens: AuthTokens } | { requiresTwoFactor: true }>('/auth/login', dto),
 
   me: () => api.get<User>('/auth/me'),
 
   logout: () => api.post('/auth/logout'),
+
+  // ── Double authentification (Google Authenticator / TOTP) ──────────────
+  setupTwoFactor: () =>
+    api.post<{ secret: string; qrCodeDataUrl: string }>('/auth/2fa/setup'),
+
+  confirmTwoFactor: (code: string) =>
+    api.post<{ message: string }>('/auth/2fa/confirm', { code }),
+
+  disableTwoFactor: (code: string) =>
+    api.post<{ message: string }>('/auth/2fa/disable', { code }),
 }

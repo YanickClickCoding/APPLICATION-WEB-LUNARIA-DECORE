@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/stores/useAuthStore'
-import { useChatStore } from '@/stores/useChatStore'
+import { useChatStore, type OrderStatusEvent } from '@/stores/useChatStore'
 import { useToastStore } from '@/stores/useToastStore'
 import api from '@/services/api'
 
@@ -9,10 +10,17 @@ import api from '@/services/api'
  * est authentifié, charge le total de non-lus et affiche un toast à chaque
  * nouveau message reçu (pastille globale dans navbar/sidebar).
  */
+// Libellés de statut pour le toast de suivi temps réel.
+const ORDER_STATUS_LABELS: Record<string, string> = {
+  EN_ATTENTE: 'En attente', CONFIRME: 'Confirmée', EN_PREPARATION: 'En préparation',
+  PRET: 'Prête', EN_LIVRAISON: 'En route', LIVRE: 'Livrée', ANNULE: 'Annulée',
+}
+
 export default function ChatListener() {
   const { isAuthenticated, accessToken } = useAuthStore()
-  const { connect, disconnect, setUnreadTotal, setOnNotif } = useChatStore()
+  const { connect, disconnect, setUnreadTotal, setOnNotif, setOnOrderStatus } = useChatStore()
   const toast = useToastStore()
+  const qc = useQueryClient()
 
   useEffect(() => {
     if (!isAuthenticated || !accessToken) {
@@ -35,7 +43,32 @@ export default function ChatListener() {
       )
     })
 
-    return () => setOnNotif(null)
+    // Suivi temps réel des commandes : l'admin fait évoluer un statut → on
+    // rafraîchit le détail + les listes et on prévient le client par un toast.
+    // L'écoute socket est posée dans le store (fiable) ; ici on ne fait que
+    // brancher la réaction UI.
+    setOnOrderStatus((e: OrderStatusEvent) => {
+      // Mise à jour optimiste immédiate du détail déjà chargé.
+      qc.setQueryData(['order', e.orderId], (prev: unknown) =>
+        prev ? { ...(prev as object), status: e.status } : prev,
+      )
+      qc.invalidateQueries({ queryKey: ['order', e.orderId] })
+      qc.invalidateQueries({ queryKey: ['my-orders'] })
+      // Côté admin (si l'admin a plusieurs onglets ouverts).
+      qc.invalidateQueries({ queryKey: ['admin-order', e.orderId] })
+      qc.invalidateQueries({ queryKey: ['admin-orders'] })
+
+      const label = ORDER_STATUS_LABELS[e.status] ?? e.status
+      toast.info(
+        'Commande mise à jour',
+        `${e.orderNumber ?? 'Votre commande'} · ${label}`,
+      )
+    })
+
+    return () => {
+      setOnNotif(null)
+      setOnOrderStatus(null)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, accessToken])
 

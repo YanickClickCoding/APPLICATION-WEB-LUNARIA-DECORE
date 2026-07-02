@@ -80,7 +80,11 @@
 .lun .btn:disabled:hover { transform: none; }
 .lun .btn-primary { background: var(--festive); color: #fff; box-shadow: 0 6px 18px rgba(255,45,142,.32); }
 .lun .btn-dark    { background: var(--night); color: #fff; }
-.lun .btn-ghost   { background: transparent; color: var(--ink); border: 1.5px solid var(--line); }
+.lun .btn-ghost   {
+  background: transparent; color: var(--ink); border: 1.5px solid var(--line);
+  transition: transform .15s, background-color .25s var(--ease), border-color .25s var(--ease), color .25s var(--ease);
+}
+.lun .btn-ghost:hover { background: var(--night); border-color: var(--night); color: #fff; }
 .lun .btn-gold    { background: var(--gold); color: var(--night); }
 .lun .btn-sm      { padding: 10px 18px; font-size: 13px; }
 .lun .btn-lg      { padding: 17px 34px; font-size: 16px; }

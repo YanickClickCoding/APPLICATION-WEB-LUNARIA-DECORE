@@ -15,7 +15,7 @@ export class UsersService {
     const skip = (page - 1) * limit;
     return this.userModel
       .find({ role: 'CLIENT' })
-      .select('-password -otpCode -otpExpires')
+      .select('-password -twoFactorSecret')
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
@@ -25,7 +25,7 @@ export class UsersService {
   async findById(id: string) {
     const user = await this.userModel
       .findById(id)
-      .select('-password -otpCode -otpExpires');
+      .select('-password -twoFactorSecret');
     if (!user) throw new NotFoundException('Utilisateur introuvable');
     return user;
   }
@@ -33,7 +33,7 @@ export class UsersService {
   async update(id: string, data: Partial<User>) {
     const user = await this.userModel
       .findByIdAndUpdate(id, { $set: data }, { new: true })
-      .select('-password -otpCode -otpExpires');
+      .select('-password -twoFactorSecret');
     if (!user) throw new NotFoundException('Utilisateur introuvable');
     return user;
   }

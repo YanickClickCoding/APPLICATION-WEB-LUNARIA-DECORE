@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
+import PhoneInput from '@/components/ui/PhoneInput'
 import { useCartStore } from '@/stores/useCartStore'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useToastStore } from '@/stores/useToastStore'
@@ -13,7 +14,10 @@ const DELIVERY_TYPES: [string, string, string, number][] = [
   ['box', 'Retrait en boutique', 'RETRAIT_BOUTIQUE', 0],
   ['spark', 'Livraison + installation', 'INSTALLATION_SITE', 12000],
 ]
-const STEPS = ['Livraison', 'Paiement', 'Confirmation']
+// Libellés qui reflètent la saisie côté client : le paiement réel n'a lieu
+// qu'après ces étapes (fenêtre KKiaPay), donc aucune étape ne doit laisser
+// croire que l'argent est déjà passé.
+const STEPS = ['Livraison', 'Moyen de paiement', 'Récapitulatif']
 
 export default function CheckoutPage() {
   const { items, total, clear } = useCartStore()
@@ -23,7 +27,6 @@ export default function CheckoutPage() {
 
   const [step, setStep] = useState(0)
   const [deliveryType, setDeliveryType] = useState('DOMICILE')
-  const [method, setMethod] = useState<'MTN_MOMO' | 'MOOV_MONEY'>('MTN_MOMO')
   const [phone, setPhone] = useState(user?.phone ?? '')
   const [addr, setAddr] = useState({ fullName: `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim(), quartier: '', ville: 'Cotonou', indications: '' })
   const [loading, setLoading] = useState(false)
@@ -56,7 +59,7 @@ export default function CheckoutPage() {
         subtotal: total, deliveryFee: fee, total: grand,
       } as never)
       clear()
-      navigate(`/paiement/new?orderId=${order._id}&method=${method}&phone=${encodeURIComponent(phone)}&amount=${grand}`)
+      navigate(`/paiement/new?orderId=${order._id}&amount=${grand}`)
     } catch {
       toast.error('Erreur', 'Impossible de créer la commande.')
     } finally { setLoading(false) }
@@ -103,7 +106,7 @@ export default function CheckoutPage() {
                   <h2 className="serif" style={{ fontSize: 28, fontWeight: 600, margin: '0 0 18px' }}>Adresse de livraison</h2>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
                     <div><label style={lbl}>Nom complet</label><input className="field" value={addr.fullName} onChange={(e) => set('fullName', e.target.value)} /></div>
-                    <div><label style={lbl}>Téléphone</label><input className="field" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+229 XX XX XX XX" /></div>
+                    <div><label style={lbl}>Téléphone</label><PhoneInput value={phone} onChange={setPhone} /></div>
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
                     <div><label style={lbl}>Quartier</label><input className="field" value={addr.quartier} onChange={(e) => set('quartier', e.target.value)} placeholder="Fidjrossè" /></div>
@@ -119,22 +122,26 @@ export default function CheckoutPage() {
           {step === 1 && (
             <>
               <h2 className="serif" style={{ fontSize: 28, fontWeight: 600, margin: '0 0 18px' }}>Moyen de paiement</h2>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-                {([['MTN_MOMO', 'MTN MoMo', '#ffcc00', '#1a1a2e'], ['MOOV_MONEY', 'Moov Money', '#0a4ea3', '#fff']] as const).map(([val, label, bg, fg]) => {
-                  const on = method === val
-                  return (
-                    <button key={val} onClick={() => setMethod(val)} style={{ textAlign: 'left', border: `2px solid ${on ? 'var(--coral)' : 'var(--line)'}`, borderRadius: 'var(--r-md)', padding: 18, background: on ? 'var(--coral-soft)' : 'var(--paper)', cursor: 'pointer', position: 'relative' }}>
-                      <div style={{ width: 42, height: 42, borderRadius: 10, background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, color: fg, fontSize: 11 }}>{val === 'MTN_MOMO' ? 'MTN' : 'moov'}</div>
-                      <div style={{ fontSize: 15, fontWeight: 700, marginTop: 12 }}>{label}</div>
-                      <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 2 }}>Mobile Money</div>
-                      {on && <span style={{ position: 'absolute', top: 14, right: 14 }}><Icon name="check" size={18} color="var(--coral)" /></span>}
-                    </button>
-                  )
-                })}
+              <div className="card" style={{ padding: 22, display: 'flex', gap: 16, alignItems: 'flex-start' }}>
+                <div style={{ width: 46, height: 46, borderRadius: 12, background: 'var(--coral-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <Icon name="shield" size={22} color="var(--coral)" />
+                </div>
+                <div>
+                  <div style={{ fontSize: 15.5, fontWeight: 700 }}>Paiement sécurisé via KKiaPay</div>
+                  <p style={{ fontSize: 13.5, color: 'var(--muted)', marginTop: 6, lineHeight: 1.5 }}>
+                    À l'étape suivante, une fenêtre sécurisée s'ouvrira. Vous pourrez payer avec
+                    <strong> MTN MoMo</strong>, <strong>Moov Money</strong>, <strong>Celtiis</strong> ou par <strong>carte bancaire</strong>.
+                  </p>
+                  <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+                    {['MTN MoMo', 'Moov Money', 'Carte Visa/Mastercard'].map((m) => (
+                      <span key={m} style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--muted)', border: '1px solid var(--line)', borderRadius: 999, padding: '4px 10px' }}>{m}</span>
+                    ))}
+                  </div>
+                </div>
               </div>
               <div style={{ marginTop: 20 }}>
-                <label style={lbl}>Numéro {method === 'MTN_MOMO' ? 'MTN MoMo' : 'Moov Money'}</label>
-                <input className="field" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+229 XX XX XX XX" style={{ fontWeight: 600, letterSpacing: '.04em' }} />
+                <label style={lbl}>Téléphone de contact</label>
+                <PhoneInput value={phone} onChange={setPhone} />
               </div>
               <div style={{ display: 'flex', gap: 12, marginTop: 28 }}>
                 <button onClick={() => setStep(0)} className="btn btn-ghost btn-lg">Retour</button>
@@ -145,24 +152,39 @@ export default function CheckoutPage() {
 
           {step === 2 && (
             <>
-              <h2 className="serif" style={{ fontSize: 28, fontWeight: 600, margin: '0 0 18px' }}>Confirmation</h2>
+              <h2 className="serif" style={{ fontSize: 28, fontWeight: 600, margin: '0 0 18px' }}>Récapitulatif</h2>
               <div className="card" style={{ padding: 24 }}>
+                {addr.fullName && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 12 }}>
+                    <span style={{ color: 'var(--muted)' }}>Nom</span>
+                    <span style={{ fontWeight: 600 }}>{addr.fullName}</span>
+                  </div>
+                )}
+                {phone && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 12 }}>
+                    <span style={{ color: 'var(--muted)' }}>Téléphone</span>
+                    <span style={{ fontWeight: 600 }}>{phone}</span>
+                  </div>
+                )}
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 12 }}>
                   <span style={{ color: 'var(--muted)' }}>Livraison</span>
                   <span style={{ fontWeight: 600 }}>{DELIVERY_TYPES.find((d) => d[2] === deliveryType)![1]}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 12 }}>
-                  <span style={{ color: 'var(--muted)' }}>Paiement</span>
-                  <span style={{ fontWeight: 600 }}>{method === 'MTN_MOMO' ? 'MTN MoMo' : 'Moov Money'} · {phone}</span>
-                </div>
                 {deliveryType !== 'RETRAIT_BOUTIQUE' && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 12 }}>
                     <span style={{ color: 'var(--muted)' }}>Adresse</span>
-                    <span style={{ fontWeight: 600, textAlign: 'right' }}>{addr.quartier}, {addr.ville}</span>
+                    <span style={{ fontWeight: 600, textAlign: 'right' }}>{[addr.quartier, addr.ville].filter(Boolean).join(', ') || '—'}</span>
                   </div>
                 )}
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
+                  <span style={{ color: 'var(--muted)' }}>Paiement</span>
+                  <span style={{ fontWeight: 600 }}>KKiaPay · MoMo / carte</span>
+                </div>
               </div>
-              <div style={{ display: 'flex', gap: 12, marginTop: 24 }}>
+              <p style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 12, lineHeight: 1.5 }}>
+                En cliquant sur « Payer », une fenêtre sécurisée s'ouvrira pour régler votre commande. Elle reste <strong>en attente</strong> tant que le paiement n'est pas confirmé.
+              </p>
+              <div style={{ display: 'flex', gap: 12, marginTop: 16 }}>
                 <button onClick={() => setStep(1)} className="btn btn-ghost btn-lg">Retour</button>
                 <button onClick={placeOrder} disabled={loading} className="btn btn-primary btn-lg" style={{ flex: 1 }}>
                   {loading ? 'Création…' : `Payer ${fmt(grand)}`}
