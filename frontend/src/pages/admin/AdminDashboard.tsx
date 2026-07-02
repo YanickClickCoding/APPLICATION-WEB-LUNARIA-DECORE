@@ -4,6 +4,7 @@ import Icon from '@/components/ui/Icon'
 import api from '@/services/api'
 import type { Order } from '@/types'
 import { clickable } from '@/hooks/useClickable'
+import RevenueTrendChart from '@/components/admin/RevenueTrendChart'
 
 const fmt = (n: number) => {
   if (n >= 1_000_000) return (n / 1_000_000).toFixed(1).replace('.0', '') + ' M F'
@@ -72,6 +73,8 @@ export default function AdminDashboard() {
           </div>
         ))}
       </div>
+
+      <RevenueTrendChart />
 
       <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
         {/* en cours */}

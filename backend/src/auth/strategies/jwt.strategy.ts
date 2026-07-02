@@ -21,7 +21,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   async validate(payload: { sub: string; role: string }) {
     const user = await this.userModel
       .findById(payload.sub)
-      .select('-password -otpCode -otpExpires');
+      .select('-password -twoFactorSecret');
     if (!user || !user.isActive) throw new UnauthorizedException();
     return user;
   }

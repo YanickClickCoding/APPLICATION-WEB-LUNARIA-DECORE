@@ -22,6 +22,7 @@ const AboutPage      = lazy(() => import('@/pages/public/AboutPage'))
 const ContactPage    = lazy(() => import('@/pages/public/ContactPage'))
 const FaqPage        = lazy(() => import('@/pages/public/FaqPage'))
 const BlogPage       = lazy(() => import('@/pages/public/BlogPage'))
+const BlogPostPage   = lazy(() => import('@/pages/public/BlogPostPage'))
 const AuthPage       = lazy(() => import('@/pages/public/AuthPage'))
 
 // ─── Client pages ───────────────────────────────────────────────
@@ -52,6 +53,7 @@ const AdminMessages   = lazy(() => import('@/pages/admin/AdminMessages'))
 const AdminUsers      = lazy(() => import('@/pages/admin/AdminUsers'))
 const AdminReviews    = lazy(() => import('@/pages/admin/AdminReviews'))
 const AdminPromos     = lazy(() => import('@/pages/admin/AdminPromos'))
+const AdminBlog       = lazy(() => import('@/pages/admin/AdminBlog'))
 
 // ─── Profil & 404 ───────────────────────────────────────────────
 const ProfilePage     = lazy(() => import('@/pages/client/ProfilePage'))
@@ -86,6 +88,7 @@ export default function App() {
           <Route path="/contact"        element={<ContactPage />} />
           <Route path="/faq"            element={<FaqPage />} />
           <Route path="/blog"           element={<BlogPage />} />
+          <Route path="/blog/:slug"     element={<BlogPostPage />} />
           <Route path="/connexion"      element={<AuthPage initialMode="login" />} />
           <Route path="/inscription"    element={<AuthPage initialMode="signup" />} />
         </Route>
@@ -124,6 +127,7 @@ export default function App() {
             <Route path="/admin/profil"         element={<AdminProfile />} />
             <Route path="/admin/services"       element={<AdminServices />} />
             <Route path="/admin/commandes"      element={<AdminOrders />} />
+            <Route path="/admin/commandes/:id"  element={<AdminOrders />} />
             <Route path="/admin/planification"  element={<AdminPlanning />} />
             <Route path="/admin/livraisons"     element={<AdminDelivery />} />
             <Route path="/admin/paiements"      element={<AdminPayments />} />
@@ -131,6 +135,7 @@ export default function App() {
             <Route path="/admin/clients"        element={<AdminUsers />} />
             <Route path="/admin/avis"           element={<AdminReviews />} />
             <Route path="/admin/promotions"     element={<AdminPromos />} />
+            <Route path="/admin/blog"           element={<AdminBlog />} />
           </Route>
         </Route>
 

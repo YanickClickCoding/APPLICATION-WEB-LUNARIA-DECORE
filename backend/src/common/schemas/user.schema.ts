@@ -27,11 +27,14 @@ export class User {
     commune: string;
     indications?: string;
   };
-  @Prop({ default: false }) isVerified: boolean;
+  @Prop({ default: true }) isVerified: boolean;
   @Prop({ default: true }) isActive: boolean;
-  @Prop() otpCode: string;
-  @Prop() otpExpires: Date;
   @Prop([String]) favorites: string[];
+
+  // 2FA par application d'authentification (Google Authenticator, TOTP — RFC 6238).
+  // twoFactorSecret n'est posé qu'après confirmation (scan + code validé) ; sinon activation incomplète.
+  @Prop({ default: false }) twoFactorEnabled: boolean;
+  @Prop() twoFactorSecret: string;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

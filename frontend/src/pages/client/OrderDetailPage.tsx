@@ -1,4 +1,4 @@
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
 import { ordersService } from '@/services/orders.service'
@@ -20,6 +20,7 @@ export default function OrderDetailPage() {
   const { id } = useParams<{ id: string }>()
   const qc = useQueryClient()
   const toast = useToastStore()
+  const navigate = useNavigate()
 
   const { data: order, isLoading } = useQuery<Order>({
     queryKey: ['order', id],
@@ -39,6 +40,9 @@ export default function OrderDetailPage() {
   const cancelled = order.status === 'ANNULE'
   const currentStep = STEPS.findIndex((s) => s.key === order.status)
   const canCancel = ['EN_ATTENTE', 'CONFIRME'].includes(order.status)
+  // Une commande créée mais dont le paiement n'a pas encore été confirmé
+  // (abandon de la fenêtre KKiaPay, échec…) reste EN_ATTENTE sans paiement CONFIRME.
+  const paymentPending = !cancelled && order.status === 'EN_ATTENTE' && order.payment?.status !== 'CONFIRME'
 
   return (
     <div style={{ maxWidth: 860, margin: '0 auto', padding: '40px 24px 64px' }}>
@@ -54,11 +58,27 @@ export default function OrderDetailPage() {
         <div className="display" style={{ fontSize: 32, color: 'var(--coral)' }}>{fmt(order.total)}</div>
       </div>
 
+      {/* Paiement en attente : la commande existe mais n'est pas encore réglée */}
+      {paymentPending && (
+        <div style={{ background: 'var(--gold-soft)', border: '1px solid var(--gold)', borderRadius: 'var(--r-md)', padding: 18, marginTop: 24, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+          <Icon name="shield" size={22} color="var(--gold)" />
+          <div style={{ flex: 1, minWidth: 180 }}>
+            <div style={{ fontWeight: 700, fontSize: 15 }}>Paiement en attente</div>
+            <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 2 }}>Cette commande n'est pas encore réglée. Finalisez le paiement pour qu'elle soit prise en charge.</div>
+          </div>
+          <button onClick={() => navigate(`/paiement/new?orderId=${order._id}&amount=${order.total}`)} className="btn btn-primary">
+            Payer {fmt(order.total)}
+          </button>
+        </div>
+      )}
+
       {/* Progression */}
       {!cancelled ? (
         <div className="card" style={{ padding: 28, marginTop: 24, boxShadow: 'var(--sh-sm)' }}>
           {STEPS.map((s, i) => {
-            const done = i <= currentStep
+            // Tant que le paiement n'est pas confirmé, aucune étape n'est validée
+            // (on ne coche pas « Commande reçue » sur une commande non payée).
+            const done = !paymentPending && i <= currentStep
             return (
               <div key={s.key} style={{ display: 'flex', gap: 16, paddingBottom: i < STEPS.length - 1 ? 24 : 0, position: 'relative' }}>
                 {i < STEPS.length - 1 && <div style={{ position: 'absolute', left: 13, top: 28, bottom: 0, width: 2, background: done ? 'var(--coral)' : 'var(--line)' }} />}

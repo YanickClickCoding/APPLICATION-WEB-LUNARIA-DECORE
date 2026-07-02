@@ -12,6 +12,7 @@ export interface User {
   isActive?: boolean
   favorites: string[]
   createdAt: string
+  twoFactorEnabled?: boolean
 }
 
 export interface Address {
@@ -31,6 +32,7 @@ export interface LoginDto {
   email?: string
   phone?: string
   password: string
+  twoFactorCode?: string
 }
 
 export interface RegisterDto {
@@ -184,7 +186,7 @@ export interface DecorationPlanning {
 }
 
 // ─── PAYMENT ───────────────────────────────────────────────────────────────
-export type PaymentMethod = 'MTN_MOMO' | 'MOOV_MONEY'
+export type PaymentMethod = 'KKIAPAY' | 'MTN_MOMO' | 'MOOV_MONEY'
 export type PaymentStatus = 'EN_ATTENTE' | 'EN_COURS' | 'CONFIRME' | 'ECHOUE' | 'REMBOURSE'
 
 export interface Payment {
@@ -251,6 +253,20 @@ export interface Review {
   comment: string
   images?: string[]
   status: 'EN_ATTENTE' | 'APPROUVE' | 'REFUSE'
+  createdAt: string
+}
+
+// ─── BLOG ──────────────────────────────────────────────────────────────────
+export interface BlogPost {
+  _id: string
+  title: string
+  slug: string
+  excerpt?: string
+  content: string
+  coverImage?: string
+  tags: string[]
+  isPublished: boolean
+  publishedAt?: string
   createdAt: string
 }
 

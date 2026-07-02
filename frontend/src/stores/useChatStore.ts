@@ -7,6 +7,12 @@ interface ChatNotif {
   from: 'agent' | 'client'
 }
 
+export interface OrderStatusEvent {
+  orderId: string
+  status: string
+  orderNumber?: string
+}
+
 interface ChatState {
   socket: Socket | null
   unreadTotal: number
@@ -20,6 +26,9 @@ interface ChatState {
   setActiveConversation: (id: string | null) => void
   onNotif: ((n: ChatNotif) => void) | null
   setOnNotif: (cb: ((n: ChatNotif) => void) | null) => void
+  /** Callback appelé quand le statut d'une commande change (temps réel). */
+  onOrderStatus: ((e: OrderStatusEvent) => void) | null
+  setOnOrderStatus: (cb: ((e: OrderStatusEvent) => void) | null) => void
 }
 
 export const useChatStore = create<ChatState>((set, get) => ({
@@ -27,6 +36,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   unreadTotal: 0,
   activeConversation: null,
   onNotif: null,
+  onOrderStatus: null,
 
   connect: (token) => {
     if (get().socket) return
@@ -49,6 +59,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
       get().onNotif?.(notif)
     })
 
+    // Suivi temps réel des commandes : attaché ici (sur l'instance socket réelle)
+    // pour être fiable quelle que soit la séquence de montage des composants.
+    socket.on('order_status', (e: OrderStatusEvent) => {
+      get().onOrderStatus?.(e)
+    })
+
     set({ socket })
   },
 
@@ -62,4 +78,5 @@ export const useChatStore = create<ChatState>((set, get) => ({
   resetUnread: () => set({ unreadTotal: 0 }),
   setActiveConversation: (id) => set({ activeConversation: id }),
   setOnNotif: (cb) => set({ onNotif: cb }),
+  setOnOrderStatus: (cb) => set({ onOrderStatus: cb }),
 }))

@@ -23,7 +23,7 @@ interface AdminPayment extends Payment {
   order?: { orderNumber: string }
   createdAt: string
 }
-interface PayStats { collected: number; mtnShare: number; moovShare: number; pending: number }
+interface PayStats { collected: number; pending: number }
 
 function fmtDate(d?: string) {
   return d ? new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' }) : '—'
@@ -58,8 +58,6 @@ export default function AdminPayments() {
 
   const kpis: [string, string, string][] = [
     ['Encaissé', fmt(stats?.collected ?? 0), 'var(--coral)'],
-    ['MTN MoMo', `${stats?.mtnShare ?? 0}%`, '#ffcc00'],
-    ['Moov Money', `${stats?.moovShare ?? 0}%`, '#0a4ea3'],
     ['En attente', `${stats?.pending ?? 0} paiement${(stats?.pending ?? 0) > 1 ? 's' : ''}`, 'var(--gold)'],
   ]
 
@@ -68,7 +66,7 @@ export default function AdminPayments() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 22, gap: 14, flexWrap: 'wrap' }}>
         <div>
           <h1 className="display" style={{ fontSize: 36, margin: '0 0 6px' }}>Paiements</h1>
-          <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>Mobile Money · MTN MoMo & Moov Money</div>
+          <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>Via KKiaPay · MoMo, Moov & carte bancaire</div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {FILTERS.map(([v, l]) => (
@@ -99,7 +97,7 @@ export default function AdminPayments() {
             <span style={{ color: 'var(--muted)' }}>{fmtDate(p.createdAt)}</span>
             <span className="mono" style={{ fontSize: 12.5, color: 'var(--muted)' }}>{p.order?.orderNumber ?? '—'}</span>
             <span style={{ fontWeight: 600 }}>{p.client ? `${p.client.firstName} ${p.client.lastName?.[0] ?? ''}.` : '—'}</span>
-            <span>{p.method === 'MTN_MOMO' ? 'MTN MoMo' : 'Moov Money'}</span>
+            <span>{p.method === 'MTN_MOMO' ? 'MTN MoMo' : p.method === 'MOOV_MONEY' ? 'Moov Money' : 'KKiaPay'}</span>
             <span style={{ color: 'var(--muted)' }}>{TYPE_LABELS[p.type] ?? p.type}</span>
             <span style={{ fontWeight: 700 }}>{fmt(p.amount)}</span>
             <span className="tag" style={{ background: 'var(--ivory-2)', color: STATUS_COLORS[p.status] ?? 'var(--muted)', fontWeight: 700, justifySelf: 'start' }}>● {STATUS_LABELS[p.status] ?? p.status}</span>

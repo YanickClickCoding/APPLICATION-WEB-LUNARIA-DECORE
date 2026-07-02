@@ -1,50 +1,88 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams, useNavigate, Link } from 'react-router-dom'
 import Logo from '@/components/ui/Logo'
 import Icon from '@/components/ui/Icon'
 import { paymentsService } from '@/services/payments.service'
-import type { PaymentMethod } from '@/types'
+import { useAuthStore } from '@/stores/useAuthStore'
+import { loadKkiapay, type KkiapaySuccessResponse } from '@/lib/kkiapay'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
-type UI = 'pending' | 'processing' | 'success' | 'failed'
+type UI = 'processing' | 'widget' | 'verifying' | 'success' | 'failed'
 
 export default function PaymentPage() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
+  const { user } = useAuthStore()
   const orderId = params.get('orderId') ?? undefined
-  const method = (params.get('method') ?? 'MTN_MOMO') as PaymentMethod
-  const phone = params.get('phone') ?? ''
   const amount = Number(params.get('amount') ?? 0)
 
   const [status, setStatus] = useState<UI>('processing')
   const [error, setError] = useState('')
+  // paymentId du paiement créé côté serveur, pour la vérification finale.
+  const paymentIdRef = useRef<string | null>(null)
+  // Évite d'attacher plusieurs fois le listener de succès.
+  const listenerSet = useRef(false)
 
-  useEffect(() => { initiate() }, [])
+  useEffect(() => {
+    start()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
-  const initiate = async () => {
-    setStatus('processing'); setError('')
+  const start = async () => {
+    setStatus('processing')
+    setError('')
     try {
-      const svc = method === 'MTN_MOMO' ? paymentsService.initiateMtnMomo : paymentsService.initiateMovMoney
-      const { data } = await svc({ orderId, phone, amount, type: 'COMMANDE' })
-      setStatus('pending')
-      poll(data.paymentId)
-    } catch { setStatus('failed'); setError('Impossible d\'initier le paiement.') }
+      // 1. Prépare le paiement côté serveur (trace EN_ATTENTE + clé publique)
+      const { data: init } = await paymentsService.initiateKkiapay({
+        orderId,
+        amount,
+        type: 'COMMANDE',
+      })
+      paymentIdRef.current = init.paymentId
+
+      // 2. Charge le widget et attache le listener de succès (une seule fois)
+      await loadKkiapay()
+      if (!listenerSet.current) {
+        listenerSet.current = true
+        window.addSuccessListener?.(onWidgetSuccess)
+      }
+
+      // 3. Ouvre le widget KKiaPay (l'utilisateur choisit MoMo / carte dedans)
+      setStatus('widget')
+      window.openKkiapayWidget?.({
+        amount: init.amount,
+        key: init.publicKey,
+        sandbox: init.sandbox,
+        position: 'center',
+        theme: '#ef6a4f',
+        phone: user?.phone,
+        name: `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim() || undefined,
+        email: user?.email,
+        data: init.paymentId,
+      })
+    } catch {
+      setStatus('failed')
+      setError("Impossible d'initier le paiement.")
+    }
   }
 
-  const poll = (pid: string) => {
-    let n = 0
-    const iv = setInterval(async () => {
-      n++
-      try {
-        const { data } = await paymentsService.getStatus(pid)
-        if (data.status === 'CONFIRME') { clearInterval(iv); setStatus('success') }
-        else if (data.status === 'ECHOUE') { clearInterval(iv); setStatus('failed'); setError('Paiement refusé ou annulé.') }
-        else if (n >= 24) { clearInterval(iv); setStatus('failed'); setError('Délai dépassé.') }
-      } catch { if (n >= 24) clearInterval(iv) }
-    }, 5000)
+  const onWidgetSuccess = async (res: KkiapaySuccessResponse) => {
+    const paymentId = paymentIdRef.current
+    if (!paymentId || !res?.transactionId) {
+      setStatus('failed')
+      setError('Transaction incomplète.')
+      return
+    }
+    // 4. Vérification serveur : seul le backend décide du succès réel
+    setStatus('verifying')
+    try {
+      await paymentsService.verifyKkiapay(paymentId, res.transactionId)
+      setStatus('success')
+    } catch {
+      setStatus('failed')
+      setError('Le paiement n\'a pas pu être confirmé. Si vous avez été débité, contactez-nous.')
+    }
   }
-
-  const opLabel = method === 'MTN_MOMO' ? 'MTN MoMo' : 'Moov Money'
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--surface-dark)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, position: 'relative', overflow: 'hidden' }}>
@@ -58,25 +96,29 @@ export default function PaymentPage() {
 
         <div className="eyebrow" style={{ marginTop: 26 }}>Paiement sécurisé</div>
         <div className="display" style={{ fontSize: 52, margin: '8px 0 4px' }}>{fmt(amount)}</div>
-        <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>{opLabel} · {phone}</div>
+        <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>Mobile Money ou carte bancaire · via KKiaPay</div>
 
         <div style={{ marginTop: 30, minHeight: 160 }}>
           {status === 'processing' && (
             <div style={{ textAlign: 'center', padding: '20px 0' }}>
               <div style={{ width: 40, height: 40, border: '3px solid var(--line)', borderTopColor: 'var(--coral)', borderRadius: '50%', margin: '0 auto', animation: 'lun-spin .7s linear infinite' }} />
-              <p style={{ color: 'var(--muted)', marginTop: 16 }}>Connexion à {opLabel}…</p>
+              <p style={{ color: 'var(--muted)', marginTop: 16 }}>Préparation du paiement…</p>
             </div>
           )}
-          {status === 'pending' && (
+          {status === 'widget' && (
             <div style={{ textAlign: 'center', padding: '12px 0' }}>
               <div style={{ width: 64, height: 64, borderRadius: '50%', background: 'var(--coral-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' }}>
-                <Icon name="phone" size={26} color="var(--coral)" />
+                <Icon name="card" size={26} color="var(--coral)" />
               </div>
-              <p style={{ fontWeight: 700, marginTop: 16 }}>Confirmez sur votre téléphone</p>
-              <p style={{ color: 'var(--muted)', fontSize: 13.5, marginTop: 4 }}>Entrez votre code PIN {opLabel} pour valider le paiement.</p>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 14, fontSize: 12, color: 'var(--muted-2)' }}>
-                <div style={{ width: 14, height: 14, border: '2px solid var(--line)', borderTopColor: 'var(--coral)', borderRadius: '50%', animation: 'lun-spin .7s linear infinite' }} /> En attente de confirmation…
-              </div>
+              <p style={{ fontWeight: 700, marginTop: 16 }}>Finalisez dans la fenêtre de paiement</p>
+              <p style={{ color: 'var(--muted)', fontSize: 13.5, marginTop: 4 }}>Choisissez MTN MoMo, Moov Money ou votre carte, puis validez.</p>
+              <button onClick={start} className="btn btn-ghost" style={{ marginTop: 18 }}>Rouvrir la fenêtre</button>
+            </div>
+          )}
+          {status === 'verifying' && (
+            <div style={{ textAlign: 'center', padding: '20px 0' }}>
+              <div style={{ width: 40, height: 40, border: '3px solid var(--line)', borderTopColor: 'var(--coral)', borderRadius: '50%', margin: '0 auto', animation: 'lun-spin .7s linear infinite' }} />
+              <p style={{ color: 'var(--muted)', marginTop: 16 }}>Confirmation du paiement…</p>
             </div>
           )}
           {status === 'success' && (
@@ -97,7 +139,7 @@ export default function PaymentPage() {
               <p style={{ fontWeight: 700, marginTop: 16, color: 'var(--coral-deep)' }}>Paiement échoué</p>
               <p style={{ color: 'var(--muted)', fontSize: 13.5, marginTop: 4 }}>{error}</p>
               <div style={{ display: 'flex', gap: 12, marginTop: 20 }}>
-                <button onClick={initiate} className="btn btn-primary" style={{ flex: 1 }}>Réessayer</button>
+                <button onClick={start} className="btn btn-primary" style={{ flex: 1 }}>Réessayer</button>
                 <Link to="/commande" className="btn btn-ghost" style={{ flex: 1 }}>Changer</Link>
               </div>
             </div>
@@ -105,7 +147,7 @@ export default function PaymentPage() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 16, fontSize: 12, color: 'var(--muted)' }}>
-          <Icon name="shield" size={15} color="var(--gold)" /> Transaction sécurisée via {opLabel}
+          <Icon name="shield" size={15} color="var(--gold)" /> Transaction sécurisée via KKiaPay
         </div>
       </div>
       <style>{`@keyframes lun-spin { to { transform: rotate(360deg); } }`}</style>

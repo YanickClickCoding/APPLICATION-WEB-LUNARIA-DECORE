@@ -74,8 +74,8 @@ const UserSchema = new mongoose.Schema(
     isVerified: Boolean,
     isActive: Boolean,
     favorites: [String],
-    otpCode: String,
-    otpExpires: Date,
+    twoFactorEnabled: Boolean,
+    twoFactorSecret: String,
   },
   { timestamps: true },
 );

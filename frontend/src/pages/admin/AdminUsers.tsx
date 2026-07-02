@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
 import api from '@/services/api'
@@ -62,7 +63,9 @@ export default function AdminUsers() {
   const qc = useQueryClient()
   const toast = useToastStore()
   const [showForm, setShowForm] = useState(false)
-  const [search, setSearch] = useState('')
+  const [searchParams] = useSearchParams()
+  // Arrivée depuis la recherche globale admin (?q=...) : pré-remplit le filtre.
+  const [search, setSearch] = useState(searchParams.get('q') ?? '')
 
   const { data, isLoading } = useQuery<User[]>({
     queryKey: ['admin-users'],

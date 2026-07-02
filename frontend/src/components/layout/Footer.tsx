@@ -1,61 +1,53 @@
-import { Link } from 'react-router-dom'
 import Logo from '@/components/ui/Logo'
 import Icon from '@/components/ui/Icon'
 import { CONTACT } from '@/utils/contact'
 
-const COLS: [string, { label: string; to: string }[]][] = [
-  ['Boutique', [
-    { label: 'Romantique', to: '/catalogue?category=romantique' },
-    { label: 'Évènement', to: '/catalogue?category=evenement' },
-    { label: 'Anniversaire', to: '/catalogue?category=anniversaire' },
-    { label: 'Déco chambre', to: '/catalogue?category=deco-chambre' },
-  ]],
-  ['Services', [
-    { label: 'Décoration sur mesure', to: '/services' },
-    { label: 'Installation sur site', to: '/services' },
-    { label: 'Devis gratuit', to: '/compte/planification' },
-    { label: 'Galerie', to: '/galerie' },
-  ]],
-  ['Aide', [
-    { label: 'Suivi de commande', to: '/compte/commandes' },
-    { label: 'Livraison & retrait', to: '/faq' },
-    { label: 'FAQ', to: '/faq' },
-    { label: 'Nous contacter', to: '/contact' },
-  ]],
+const SOCIALS: { name: 'whatsapp' | 'facebook' | 'tiktok'; label: string; href: string }[] = [
+  { name: 'whatsapp', label: 'WhatsApp', href: CONTACT.whatsapp },
+  { name: 'facebook', label: 'Facebook', href: CONTACT.facebook },
+  { name: 'tiktok', label: 'TikTok', href: CONTACT.tiktok },
 ]
 
 export default function Footer() {
   return (
     <footer className="lun-footer">
       <div className="lun-footer-top">
+        {/* À propos */}
         <div className="lun-footer-about">
           <Logo color="#fff" mark="var(--gold-bright)" />
           <p className="lun-footer-desc">
             L'art de sublimer vos moments. Décorations romantiques et festives, livrées et installées à Cotonou.
           </p>
-          <div className="lun-footer-pays">
-            <span className="tag lun-footer-pay">MTN MoMo</span>
-            <span className="tag lun-footer-pay">Moov Money</span>
-          </div>
-          <div className="lun-footer-socials">
-            <a href={CONTACT.whatsapp} target="_blank" rel="noopener noreferrer" className="lun-footer-soc" aria-label="WhatsApp"><Icon name="whatsapp" size={18} color="#fff" /></a>
-            <a href={CONTACT.facebook} target="_blank" rel="noopener noreferrer" className="lun-footer-soc" aria-label="Facebook"><Icon name="facebook" size={18} color="#fff" /></a>
-            <a href={CONTACT.tiktok} target="_blank" rel="noopener noreferrer" className="lun-footer-soc" aria-label="TikTok"><Icon name="tiktok" size={18} color="#fff" /></a>
-          </div>
-          <div className="lun-footer-contact">
-            <a href={`tel:${CONTACT.phones[0].replace(/\s/g, '')}`} className="lun-footer-link">{CONTACT.phones[0]}</a>
-            <a href={`mailto:${CONTACT.email}`} className="lun-footer-link">{CONTACT.email}</a>
-          </div>
         </div>
-        <div className="lun-footer-cols">
-          {COLS.map(([h, items]) => (
-            <div key={h}>
-              <div className="eyebrow lun-footer-h">{h}</div>
-              {items.map((it) => (
-                <Link key={it.label} to={it.to} className="lun-footer-link">{it.label}</Link>
+
+        {/* Contact */}
+        <div>
+          <div className="eyebrow lun-footer-h">Contact</div>
+          <div className="lun-footer-contact">
+            <a href={`mailto:${CONTACT.email}`} className="lun-footer-link">Email : {CONTACT.email}</a>
+            <div className="lun-footer-link" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <Icon name="phone" size={16} color="var(--gold-bright)" />
+              {CONTACT.phones.map((phone, i) => (
+                <span key={phone} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  {i > 0 && <span style={{ opacity: 0.4 }}>/</span>}
+                  <a href={`tel:${phone.replace(/\s/g, '')}`} style={{ color: 'inherit', textDecoration: 'none' }}>{phone}</a>
+                </span>
               ))}
             </div>
-          ))}
+            <span className="lun-footer-link" style={{ marginBottom: 0 }}>Adresse : Cotonou, Bénin</span>
+          </div>
+        </div>
+
+        {/* Suivez-nous */}
+        <div>
+          <div className="eyebrow lun-footer-h">Suivez-nous</div>
+          <div className="lun-footer-socials">
+            {SOCIALS.map((s) => (
+              <a key={s.name} href={s.href} target="_blank" rel="noopener noreferrer" className="lun-footer-soc" aria-label={s.label}>
+                <Icon name={s.name} size={18} color="#fff" />
+              </a>
+            ))}
+          </div>
         </div>
       </div>
       <div className="lun-footer-rule" />

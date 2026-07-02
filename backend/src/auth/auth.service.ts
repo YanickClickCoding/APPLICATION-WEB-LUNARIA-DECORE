@@ -9,9 +9,13 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { Model } from 'mongoose';
 import * as bcrypt from 'bcryptjs';
+import { authenticator } from 'otplib';
+import * as QRCode from 'qrcode';
 import { User, UserDocument } from '../common/schemas/user.schema';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+
+const TOTP_ISSUER = 'LUNARIA';
 
 @Injectable()
 export class AuthService {
@@ -21,19 +25,34 @@ export class AuthService {
     private config: ConfigService,
   ) {}
 
+  /** Normalise un email pour le rendre insensible à la casse/espaces. */
+  private normalizeEmail(email?: string) {
+    return email?.trim().toLowerCase();
+  }
+
   async register(dto: RegisterDto) {
+    const email = this.normalizeEmail(dto.email);
     const exists = await this.userModel.findOne({
-      $or: [...(dto.email ? [{ email: dto.email }] : []), { phone: dto.phone }],
+      $or: [...(email ? [{ email }] : []), { phone: dto.phone }],
     });
     if (exists) throw new ConflictException('Email ou téléphone déjà utilisé');
 
     const hashed = await bcrypt.hash(dto.password, 10);
-    const user = await this.userModel.create({ ...dto, password: hashed });
+    const user = await this.userModel.create({
+      ...dto,
+      ...(email ? { email } : {}),
+      password: hashed,
+      isVerified: true,
+    });
+
+    // Compte actif immédiatement ; la sécurisation se fait via la double
+    // authentification (Google Authenticator), proposée juste après l'inscription.
     return this.buildResponse(user);
   }
 
   async login(dto: LoginDto) {
-    const filter = dto.email ? { email: dto.email } : { phone: dto.phone };
+    const email = this.normalizeEmail(dto.email);
+    const filter = email ? { email } : { phone: dto.phone };
     const user = await this.userModel.findOne(filter);
     if (!user) throw new UnauthorizedException('Identifiants incorrects');
     if (!user.isActive) throw new UnauthorizedException('Compte désactivé');
@@ -41,45 +60,59 @@ export class AuthService {
     const valid = await bcrypt.compare(dto.password, user.password);
     if (!valid) throw new UnauthorizedException('Identifiants incorrects');
 
+    if (user.twoFactorEnabled) {
+      if (!dto.twoFactorCode) {
+        return { requiresTwoFactor: true };
+      }
+      const validCode = authenticator.check(dto.twoFactorCode, user.twoFactorSecret);
+      if (!validCode) throw new UnauthorizedException('Code d\'authentification invalide');
+    }
+
     return this.buildResponse(user);
   }
 
-  async sendOtp(phone: string) {
-    let user = await this.userModel.findOne({ phone });
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    const expires = new Date(Date.now() + 10 * 60 * 1000);
+  /** Étape 1 : génère un secret TOTP (pas encore activé) et son QR code à scanner. */
+  async setupTwoFactor(userId: string) {
+    const user = await this.userModel.findById(userId);
+    if (!user) throw new UnauthorizedException();
+    if (user.twoFactorEnabled)
+      throw new BadRequestException('La double authentification est déjà activée');
 
-    if (!user) {
-      user = await this.userModel.create({
-        phone,
-        firstName: 'Utilisateur',
-        lastName: '',
-        otpCode: code,
-        otpExpires: expires,
-      });
-    } else {
-      user.otpCode = code;
-      user.otpExpires = expires;
-      await user.save();
-    }
-
-    // TODO: SMS réel via gateway
-    console.log(`[OTP] ${phone} → ${code}`);
-    return { message: 'Code OTP envoyé' };
-  }
-
-  async verifyOtp(phone: string, code: string) {
-    const user = await this.userModel.findOne({ phone });
-    if (!user || user.otpCode !== code)
-      throw new BadRequestException('Code invalide');
-    if (!user.otpExpires || user.otpExpires < new Date()) {
-      throw new BadRequestException('Code expiré');
-    }
-    user.isVerified = true;
-    (user as unknown as Record<string, unknown>).otpCode = undefined;
-    (user as unknown as Record<string, unknown>).otpExpires = undefined;
+    const secret = authenticator.generateSecret();
+    user.twoFactorSecret = secret;
     await user.save();
-    return this.buildResponse(user);
+
+    const label = user.email || user.phone;
+    const otpauth = authenticator.keyuri(label, TOTP_ISSUER, secret);
+    const qrCodeDataUrl = await QRCode.toDataURL(otpauth);
+    return { secret, qrCodeDataUrl };
+  }
+
+  /** Étape 2 : confirme le code généré par l'app pour activer réellement la 2FA. */
+  async confirmTwoFactor(userId: string, code: string) {
+    const user = await this.userModel.findById(userId);
+    if (!user || !user.twoFactorSecret)
+      throw new BadRequestException('Aucune configuration en cours — relancez l\'activation');
+    if (!authenticator.check(code, user.twoFactorSecret))
+      throw new BadRequestException('Code invalide');
+
+    user.twoFactorEnabled = true;
+    await user.save();
+    return { message: 'Double authentification activée' };
+  }
+
+  /** Désactive la 2FA (exige un code valide pour éviter un vol de session = désactivation). */
+  async disableTwoFactor(userId: string, code: string) {
+    const user = await this.userModel.findById(userId);
+    if (!user || !user.twoFactorEnabled)
+      throw new BadRequestException('Double authentification non activée');
+    if (!authenticator.check(code, user.twoFactorSecret))
+      throw new BadRequestException('Code invalide');
+
+    user.twoFactorEnabled = false;
+    (user as unknown as Record<string, unknown>).twoFactorSecret = undefined;
+    await user.save();
+    return { message: 'Double authentification désactivée' };
   }
 
   async refresh(refreshToken: string) {
@@ -118,8 +151,7 @@ export class AuthService {
   private buildResponse(user: UserDocument) {
     const userObj = user.toObject() as Record<string, unknown>;
     delete userObj.password;
-    delete userObj.otpCode;
-    delete userObj.otpExpires;
+    delete userObj.twoFactorSecret;
     return {
       user: userObj,
       tokens: {

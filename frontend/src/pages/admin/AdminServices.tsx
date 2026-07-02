@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
 import api from '@/services/api'
@@ -88,7 +89,10 @@ function ServiceForm({ service, categories, onClose }: { service?: DecorationSer
 export default function AdminServices() {
   const qc = useQueryClient()
   const toast = useToastStore()
+  const [searchParams] = useSearchParams()
   const [editing, setEditing] = useState<DecorationService | null | 'new'>(null)
+  // Arrivée depuis la recherche globale admin (?q=...) : pré-remplit le filtre.
+  const [search, setSearch] = useState(searchParams.get('q') ?? '')
 
   const { data: services, isLoading } = useQuery<DecorationService[]>({
     queryKey: ['admin-services'],
@@ -104,7 +108,9 @@ export default function AdminServices() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-services'] }); toast.success('Service archivé') },
   })
 
-  const rows = services ?? []
+  const rows = (services ?? []).filter((s) =>
+    !search || s.name.toLowerCase().includes(search.toLowerCase()),
+  )
 
   return (
     <div>
@@ -116,6 +122,11 @@ export default function AdminServices() {
         <button onClick={() => setEditing('new')} className="btn btn-primary">
           <Icon name="plus" size={17} color="#fff" /> Nouveau service
         </button>
+      </div>
+
+      <div style={{ position: 'relative', maxWidth: 360, marginBottom: 18 }}>
+        <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', display: 'flex' }}><Icon name="search" size={16} color="var(--muted-2)" /></span>
+        <input className="field" style={{ paddingLeft: 40 }} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher un service…" />
       </div>
 
       {isLoading ? (

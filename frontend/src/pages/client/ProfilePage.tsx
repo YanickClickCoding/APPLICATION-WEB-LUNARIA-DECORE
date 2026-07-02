@@ -4,6 +4,7 @@ import Icon from '@/components/ui/Icon'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { AccountSidebar } from './AccountPage'
+import { authService } from '@/services/auth.service'
 import api from '@/services/api'
 
 export default function ProfilePage() {
@@ -22,6 +23,38 @@ export default function ProfilePage() {
     }),
     onSuccess: (r) => { setUser(r.data as never); toast.success('Profil mis à jour') },
     onError: () => toast.error('Erreur', 'Enregistrement impossible.'),
+  })
+
+  // ── Double authentification (Google Authenticator) ──────────────────
+  const [twoFaStep, setTwoFaStep] = useState<'idle' | 'setup' | 'disable'>('idle')
+  const [qrCodeDataUrl, setQrCodeDataUrl] = useState('')
+  const [twoFaCode, setTwoFaCode] = useState('')
+  const [twoFaError, setTwoFaError] = useState('')
+
+  const startSetup = useMutation({
+    mutationFn: () => authService.setupTwoFactor(),
+    onSuccess: (r) => { setQrCodeDataUrl(r.data.qrCodeDataUrl); setTwoFaStep('setup'); setTwoFaError('') },
+    onError: () => toast.error('Erreur', 'Impossible de démarrer la configuration.'),
+  })
+
+  const confirmSetup = useMutation({
+    mutationFn: () => authService.confirmTwoFactor(twoFaCode),
+    onSuccess: () => {
+      setUser({ ...user, twoFactorEnabled: true } as never)
+      toast.success('Double authentification activée')
+      setTwoFaStep('idle'); setTwoFaCode(''); setQrCodeDataUrl('')
+    },
+    onError: (err: unknown) => setTwoFaError((err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Code invalide.'),
+  })
+
+  const disable2fa = useMutation({
+    mutationFn: () => authService.disableTwoFactor(twoFaCode),
+    onSuccess: () => {
+      setUser({ ...user, twoFactorEnabled: false } as never)
+      toast.success('Double authentification désactivée')
+      setTwoFaStep('idle'); setTwoFaCode('')
+    },
+    onError: (err: unknown) => setTwoFaError((err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Code invalide.'),
   })
 
   const lbl = { fontSize: 12.5, fontWeight: 600 as const, color: 'var(--muted)', marginBottom: 6, display: 'block' }
@@ -56,6 +89,66 @@ export default function ProfilePage() {
             {save.isPending ? 'Enregistrement…' : 'Enregistrer les modifications'}
           </button>
         </form>
+
+        <div className="card" style={{ padding: 24, marginTop: 20 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}><Icon name="shield" size={16} color="var(--coral)" /><h2 className="serif" style={{ fontSize: 20, fontWeight: 600 }}>Sécurité</h2></div>
+
+          {twoFaStep === 'idle' && (
+            <>
+              <p style={{ fontSize: 14, color: 'var(--muted)', marginBottom: 16 }}>
+                {user?.twoFactorEnabled
+                  ? 'La double authentification est activée sur votre compte via une application comme Google Authenticator.'
+                  : 'Ajoutez une couche de sécurité supplémentaire avec une application d\'authentification (Google Authenticator, Authy…).'}
+              </p>
+              {user?.twoFactorEnabled ? (
+                <button type="button" onClick={() => { setTwoFaStep('disable'); setTwoFaError('') }} className="btn btn-ghost btn-sm">Désactiver</button>
+              ) : (
+                <button type="button" onClick={() => startSetup.mutate()} disabled={startSetup.isPending} className="btn btn-dark btn-sm">
+                  {startSetup.isPending ? 'Génération…' : 'Activer la double authentification'}
+                </button>
+              )}
+            </>
+          )}
+
+          {twoFaStep === 'setup' && (
+            <div>
+              <p style={{ fontSize: 14, color: 'var(--muted)', marginBottom: 14 }}>
+                Scannez ce QR code avec Google Authenticator (ou une app compatible), puis entrez le code à 6 chiffres généré.
+              </p>
+              {qrCodeDataUrl && <img src={qrCodeDataUrl} alt="QR code de configuration" style={{ width: 180, height: 180, marginBottom: 14 }} />}
+              <div style={{ maxWidth: 200, marginBottom: 12 }}>
+                <label style={lbl}>Code à 6 chiffres</label>
+                <input type="text" inputMode="numeric" maxLength={6} value={twoFaCode} onChange={(e) => setTwoFaCode(e.target.value)} className="field" placeholder="123456" />
+              </div>
+              {twoFaError && <p role="alert" style={{ color: 'var(--coral)', fontSize: 13.5, marginBottom: 12 }}>{twoFaError}</p>}
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button type="button" onClick={() => confirmSetup.mutate()} disabled={confirmSetup.isPending || twoFaCode.length !== 6} className="btn btn-primary btn-sm">
+                  {confirmSetup.isPending ? 'Vérification…' : 'Confirmer'}
+                </button>
+                <button type="button" onClick={() => { setTwoFaStep('idle'); setTwoFaCode(''); setQrCodeDataUrl('') }} className="btn btn-ghost btn-sm">Annuler</button>
+              </div>
+            </div>
+          )}
+
+          {twoFaStep === 'disable' && (
+            <div>
+              <p style={{ fontSize: 14, color: 'var(--muted)', marginBottom: 14 }}>
+                Entrez un code de votre application d'authentification pour confirmer la désactivation.
+              </p>
+              <div style={{ maxWidth: 200, marginBottom: 12 }}>
+                <label style={lbl}>Code à 6 chiffres</label>
+                <input type="text" inputMode="numeric" maxLength={6} value={twoFaCode} onChange={(e) => setTwoFaCode(e.target.value)} className="field" placeholder="123456" />
+              </div>
+              {twoFaError && <p role="alert" style={{ color: 'var(--coral)', fontSize: 13.5, marginBottom: 12 }}>{twoFaError}</p>}
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button type="button" onClick={() => disable2fa.mutate()} disabled={disable2fa.isPending || twoFaCode.length !== 6} className="btn btn-ghost btn-sm" style={{ color: 'var(--coral)' }}>
+                  {disable2fa.isPending ? 'Désactivation…' : 'Confirmer la désactivation'}
+                </button>
+                <button type="button" onClick={() => { setTwoFaStep('idle'); setTwoFaCode('') }} className="btn btn-ghost btn-sm">Annuler</button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   )
