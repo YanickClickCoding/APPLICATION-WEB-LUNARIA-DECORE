@@ -22,8 +22,14 @@ async function bootstrap() {
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
+  // Origines autorisées : plusieurs URLs séparées par des virgules dans FRONTEND_URL
+  // (ex. "https://lunaria.vercel.app,https://www.lunaria.bj"). Fallback dev local.
+  const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:5173')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
   app.enableCors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+    origin: allowedOrigins,
     credentials: true,
   });
 
@@ -44,8 +50,9 @@ async function bootstrap() {
 
   app.setGlobalPrefix('api');
 
+  // 0.0.0.0 requis par Railway/Render (écoute sur toutes les interfaces, pas seulement localhost).
   const port = process.env.PORT || 3000;
-  await app.listen(port);
-  console.log(`🚀 LUNARIA API démarrée sur http://localhost:${port}/api`);
+  await app.listen(port, '0.0.0.0');
+  console.log(`🚀 LUNARIA API démarrée sur le port ${port} (préfixe /api)`);
 }
 bootstrap();

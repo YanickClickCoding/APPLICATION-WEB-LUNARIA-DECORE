@@ -1,21 +1,20 @@
 import { Link } from 'react-router-dom'
-import LogoMark from './LogoMark'
 
 interface LogoProps {
+  /** Conservés pour compatibilité d'appel — non utilisés avec le logo image. */
   color?: string
-  /** Conservé pour compatibilité d'appel — non utilisé avec le logo SVG */
   mark?: string
   size?: number
   to?: string
 }
 
+/** Logo LUNARIA original (ballons + texte manuscrit), fond transparent. */
 export default function Logo({ size = 22, to = '/' }: LogoProps) {
   return (
     <Link to={to} className="lun-logo" aria-label="LUNARIA — Accueil"
-      style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0, textDecoration: 'none' }}>
-      <LogoMark className="lun-logo-mark" size={size * 1.5} />
-      <img src="/logo-text.png" alt="LUNARIA" className="lun-logo-text"
-        style={{ width: size * 4.6, height: 'auto', display: 'block', marginTop: -3 }} />
+      style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
+      <img src="/logo.png" alt="LUNARIA" className="lun-logo-img"
+        style={{ height: size * 3.4, width: 'auto', display: 'block' }} />
     </Link>
   )
 }

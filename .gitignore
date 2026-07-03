@@ -8,6 +8,8 @@ build/
 # env
 .env
 .env.*
+# ...mais on versionne les modèles (placeholders uniquement, pas de secrets)
+!.env.example
 
 # misc
 .DS_Store

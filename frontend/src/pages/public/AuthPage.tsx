@@ -10,7 +10,7 @@ import { HERO } from '@/utils/images'
 
 type Mode = 'login' | 'signup'
 
-const lbl = { fontSize: 12.5, fontWeight: 600 as const, color: 'var(--muted)', display: 'block', marginBottom: 6 }
+const lbl = { fontSize: 13, fontWeight: 700 as const, color: 'var(--ink)', display: 'block', marginBottom: 6 }
 
 export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode }) {
   const [mode, setMode] = useState<Mode>(initialMode)
@@ -104,38 +104,28 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
     : { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -8 }, transition: { duration: 0.22, ease: 'easeOut' as const } }
 
   return (
-    <div style={{ height: 'calc(100dvh - 76px)', display: 'flex', overflow: 'hidden' }} className="lun-auth">
-      {/* Visuel gauche — crossfade selon le mode */}
-      <div className="lun-auth-visual" style={{ flex: 1, position: 'relative', overflow: 'hidden', background: 'linear-gradient(165deg, #B0735C 0%, #7c4a3a 55%, #3C1E18 100%)' }}>
+    <div style={{ minHeight: 'calc(100dvh - 76px)', position: 'relative', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '40px 20px', overflow: 'hidden' }} className="lun-auth">
+      {/* Image en arrière-plan plein écran — crossfade selon le mode */}
+      <div aria-hidden style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: 'linear-gradient(165deg, #B0735C 0%, #7c4a3a 55%, #3C1E18 100%)' }}>
         <AnimatePresence mode="wait">
           <motion.img
             key={panel.img}
             src={panel.img} alt=""
-            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: .55 }}
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
             initial={reduce ? undefined : { opacity: 0 }}
-            animate={reduce ? undefined : { opacity: .55 }}
+            animate={reduce ? undefined : { opacity: 1 }}
             exit={reduce ? undefined : { opacity: 0 }}
-            transition={{ duration: 0.4 }}
+            transition={{ duration: 0.5 }}
           />
         </AnimatePresence>
-        {/* Trame diagonale fine — texture premium par-dessus la photo */}
-        <div aria-hidden style={{ position: 'absolute', inset: 0, backgroundImage: 'repeating-linear-gradient(135deg, rgba(255,255,255,.05) 0 2px, transparent 2px 26px)', pointerEvents: 'none' }} />
-        <div style={{ position: 'absolute', inset: 0, padding: 56, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', background: 'linear-gradient(165deg, rgba(60,30,24,.20) 0%, rgba(60,30,24,.05) 35%, rgba(50,24,20,.72) 100%)' }}>
-          <Link to="/" aria-label="Retour à l'accueil LUNARIA" style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 10 }}>
-          </Link>
-          <AnimatePresence mode="wait">
-            <motion.div key={mode} {...anim}>
-              <h2 className="display" style={{ fontSize: 44, color: '#fff', lineHeight: 1.05 }}>{panel.title}</h2>
-              <p style={{ color: 'rgba(255,255,255,.7)', marginTop: 14, maxWidth: 360 }}>{panel.desc}</p>
-            </motion.div>
-          </AnimatePresence>
-        </div>
+        {/* Voile sombre pour garder le formulaire lisible par-dessus la photo */}
+        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(165deg, rgba(40,18,14,.45) 0%, rgba(40,18,14,.60) 100%)' }} />
       </div>
 
-      {/* Formulaire */}
-      <div style={{ flex: 1, height: '100%', overflowY: 'auto', display: 'flex', justifyContent: 'center', padding: '24px 32px', background: 'var(--ivory)' }}>
-        <div style={{ width: '100%', maxWidth: isLogin ? 400 : 420, margin: 'auto 0' }}>
-          <div className="lun-auth-logo" style={{ display: 'none', justifyContent: 'center', marginBottom: 24 }}><Link to="/" aria-label="Retour à l'accueil LUNARIA"><Logo /></Link></div>
+      {/* Formulaire — carte centrée par-dessus l'image */}
+      <div className="lun-auth-card" style={{ position: 'relative', width: '100%', maxWidth: isLogin ? 420 : 440, maxHeight: 'calc(100dvh - 116px)', overflowY: 'auto', background: 'rgba(255,255,255,.38)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,.35)', borderRadius: 'var(--r-lg, 20px)', boxShadow: '0 24px 60px rgba(20,10,16,.45)', padding: '32px 34px' }}>
+        <div style={{ width: '100%', margin: '0 auto' }}>
+          <div className="lun-auth-logo" style={{ display: 'flex', justifyContent: 'center', marginBottom: 20 }}><Link to="/" aria-label="Retour à l'accueil LUNARIA"><Logo /></Link></div>
 
           {signupPhase !== 'setup2fa' && (
             /* Bascule Connexion / Inscription */
@@ -255,7 +245,7 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
         </div>
       </div>
 
-      <style>{`.lun-auth .btn-primary{background:var(--night) !important;box-shadow:0 8px 20px rgba(43,20,36,.24) !important;}.lun-auth .btn-primary:hover{filter:brightness(.93);}@media (max-width: 860px) { .lun-auth-visual { display: none !important; } .lun-auth-logo { display: flex !important; } }`}</style>
+      <style>{`.lun-auth .btn-primary{background:var(--night) !important;box-shadow:0 8px 20px rgba(43,20,36,.24) !important;}.lun-auth .btn-primary:hover{filter:brightness(.93);}@media (max-width: 520px) { .lun-auth-card { padding: 24px 20px !important; border-radius: 16px !important; } }`}</style>
     </div>
   )
 }
