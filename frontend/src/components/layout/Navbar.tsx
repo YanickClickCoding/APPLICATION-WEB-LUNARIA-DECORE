@@ -132,7 +132,7 @@ export default function Navbar({ dark = false }: NavbarProps) {
         {isAuthenticated ? (
           <div className="lun-nav-hide" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             {user?.role === 'ADMIN' && (
-              <button onClick={() => navigate('/admin')} className="btn btn-sm btn-ghost" style={{ borderColor: onDark ? 'var(--line-dark)' : 'var(--line)', color: fg }}>
+              <button onClick={() => navigate('/admin')} className="btn btn-sm btn-ghost lun-nav-admin" style={{ borderColor: onDark ? 'var(--line-dark)' : 'var(--line)', ['--nav-fg' as string]: fg }}>
                 Admin
               </button>
             )}

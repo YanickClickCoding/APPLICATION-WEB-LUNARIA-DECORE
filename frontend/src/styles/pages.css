@@ -12,8 +12,8 @@
 }
 
 /* ─────────── Boutons additionnels ─────────── */
-.btn-glass { background: rgba(255,255,255,.12); color: #fff; backdrop-filter: blur(4px); }
-.btn-glass:hover { background: rgba(255,255,255,.2); }
+.btn-glass { background: rgba(255,255,255,.12); color: #fff; backdrop-filter: blur(4px); transition: background-color .25s var(--ease), color .25s var(--ease); }
+.btn-glass:hover { background: var(--night); color: #fff; }
 
 /* ─────────── Bouton WhatsApp flottant ─────────── */
 .lun-wa-fab {
@@ -665,6 +665,17 @@
 }
 .lun-nav-dropitem:hover { background: var(--ivory-2); }
 .lun-nav-actions { display: flex; align-items: center; gap: 20px; }
+/* Bouton Admin de la navbar : couleur au repos = fond de page (--nav-fg),
+   mais au survol on laisse le hover ghost (fond nuit + texte blanc) reprendre la main. */
+.lun-nav-admin { color: var(--nav-fg); }
+.lun-nav-admin:hover { color: #fff; }
+/* Boutons-icônes discrets (poubelle/supprimer) : gris au repos, blanc au survol
+   (sur le fond nuit du hover ghost). L'icône hérite via currentColor. */
+.lun-btn-icon { color: var(--muted); }
+.lun-btn-icon:hover { color: #fff; }
+/* Action destructive en bouton ghost (Annuler) : coral au repos, blanc au survol. */
+.lun-btn-danger { color: var(--coral); }
+.lun-btn-danger:hover { color: #fff; }
 .lun-icon-btn { background: none; border: none; cursor: pointer; display: flex; position: relative; }
 .lun-badge { position: absolute; top: -6px; right: -8px; background: var(--gold-bright); color: var(--night); font-size: 10px;
   font-weight: 800; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; display: flex;
@@ -687,7 +698,7 @@
 }
 
 /* ═══════════════════ FOOTER ═══════════════════ */
-.lun-footer { background: #2b1424; color: #fff; padding: 64px var(--gutter) 36px; }
+.lun-footer { background: var(--surface-dark); color: #fff; padding: 64px var(--gutter) 36px; }
 .lun-footer-top { display: flex; justify-content: space-between; gap: 60px; flex-wrap: wrap; }
 .lun-footer-about { max-width: 300px; }
 .lun-footer-desc { margin-top: 18px; font-size: 14px; color: rgba(255,255,255,.6); line-height: 1.7; }

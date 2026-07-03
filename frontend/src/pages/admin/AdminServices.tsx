@@ -159,7 +159,7 @@ export default function AdminServices() {
                     <Icon name="edit" size={13} /> Modifier
                   </button>
                   <button onClick={() => { if (confirm('Archiver ce service ?')) archive.mutate(s._id) }}
-                    className="btn btn-ghost btn-sm" style={{ width: 42, color: 'var(--muted)' }} title="Archiver">
+                    className="btn btn-ghost btn-sm lun-btn-icon" style={{ width: 42 }} title="Archiver">
                     <Icon name="trash" size={13} />
                   </button>
                 </div>

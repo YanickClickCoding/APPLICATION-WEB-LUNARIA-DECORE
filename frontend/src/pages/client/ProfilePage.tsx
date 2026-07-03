@@ -141,7 +141,7 @@ export default function ProfilePage() {
               </div>
               {twoFaError && <p role="alert" style={{ color: 'var(--coral)', fontSize: 13.5, marginBottom: 12 }}>{twoFaError}</p>}
               <div style={{ display: 'flex', gap: 10 }}>
-                <button type="button" onClick={() => disable2fa.mutate()} disabled={disable2fa.isPending || twoFaCode.length !== 6} className="btn btn-ghost btn-sm" style={{ color: 'var(--coral)' }}>
+                <button type="button" onClick={() => disable2fa.mutate()} disabled={disable2fa.isPending || twoFaCode.length !== 6} className="btn btn-ghost btn-sm lun-btn-danger">
                   {disable2fa.isPending ? 'Désactivation…' : 'Confirmer la désactivation'}
                 </button>
                 <button type="button" onClick={() => { setTwoFaStep('idle'); setTwoFaCode('') }} className="btn btn-ghost btn-sm">Annuler</button>

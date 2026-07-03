@@ -156,7 +156,7 @@ export default function AdminPromos() {
                   {p.isActive ? 'Désactiver' : 'Activer'}
                 </button>
                 <button onClick={() => { if (confirm('Supprimer ce code ?')) remove.mutate(p._id) }}
-                  className="btn btn-ghost btn-sm" style={{ width: 42, color: 'var(--muted)' }} title="Supprimer">
+                  className="btn btn-ghost btn-sm lun-btn-icon" style={{ width: 42 }} title="Supprimer">
                   <Icon name="trash" size={13} />
                 </button>
               </div>

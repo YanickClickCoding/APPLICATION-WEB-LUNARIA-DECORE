@@ -68,7 +68,7 @@ function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
           {order.status !== 'ANNULE' && order.status !== 'LIVRE' && (
-            <button onClick={() => { if (confirm('Annuler cette commande ?')) updateStatus.mutate('ANNULE') }} className="btn btn-ghost btn-sm" style={{ color: 'var(--coral)' }}>Annuler</button>
+            <button onClick={() => { if (confirm('Annuler cette commande ?')) updateStatus.mutate('ANNULE') }} className="btn btn-ghost btn-sm lun-btn-danger">Annuler</button>
           )}
           {nextStatus && (
             <button onClick={() => updateStatus.mutate(nextStatus)} disabled={updateStatus.isPending} className="btn btn-dark btn-sm">

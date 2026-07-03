@@ -123,7 +123,7 @@ export default function OrderDetailPage() {
 
       {canCancel && (
         <button onClick={() => { if (confirm('Annuler cette commande ?')) cancel.mutate() }} disabled={cancel.isPending}
-          className="btn btn-ghost" style={{ width: '100%', marginTop: 20, borderColor: 'var(--coral)', color: 'var(--coral)' }}>
+          className="btn btn-ghost lun-btn-danger" style={{ width: '100%', marginTop: 20, borderColor: 'var(--coral)' }}>
           Annuler la commande
         </button>
       )}

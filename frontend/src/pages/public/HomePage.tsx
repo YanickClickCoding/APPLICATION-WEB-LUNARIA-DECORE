@@ -7,12 +7,13 @@ import Icon from '@/components/ui/Icon'
 import Moon from '@/components/ui/Moon'
 import Stars from '@/components/ui/Stars'
 import WhatsAppFab from '@/components/ui/WhatsAppFab'
+import ImageCarousel from '@/components/ui/ImageCarousel'
 import ProductCard from '@/components/product/ProductCard'
 import { productsService } from '@/services/products.service'
 import api from '@/services/api'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useFavorites } from '@/hooks/useFavorites'
-import { CATEGORIES, SERVICES, AVATARS } from '@/utils/images'
+import { CATEGORIES, AVATARS, GALLERY } from '@/utils/images'
 import type { Product, Category } from '@/types'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -49,6 +50,9 @@ const TESTIMONIALS: [string, string, string, string][] = [
   ['« Devis en 24h, paiement Moov ultra simple, équipe adorable. Je recommande. »', 'Florine A.', 'Anniversaire · Cotonou', AVATARS[4]],
   ['« La Saint-Valentin de mes rêves. Tout était parfait jusqu\'aux bougies. »', 'Kévin D.', 'Saint-Valentin · Akpakpa', AVATARS[1]],
 ]
+
+// Sélection de réalisations grand format pour le carrousel de la bande « sur mesure ».
+const BAND_GALLERY = GALLERY.slice(0, 6).map((g) => g.src)
 
 export default function HomePage() {
   const navigate = useNavigate()
@@ -198,13 +202,13 @@ export default function HomePage() {
       </div>
 
       {/* ═══ BANDE SERVICE SUR MESURE ═══ */}
-      <div className="bg-night-2 section reveal-sec">
+      <div className="bg-ivory section reveal-sec">
         <div className="container lun-band-inner">
-          <div className="lun-band-img"><img src={SERVICES.mariageJardin} alt="Réalisation grand format" /></div>
+          <ImageCarousel className="lun-band-img" alt="Réalisation LUNARIA" images={BAND_GALLERY} />
           <div className="lun-band-copy">
-            <div className="eyebrow" style={{ color: 'var(--gold-bright)' }}>Décoration clé-en-main</div>
-            <h2 className="display lun-band-title">Un projet sur mesure&nbsp;? <em className="it" style={{ color: 'var(--gold-bright)' }}>Parlons-en.</em></h2>
-            <p className="lead lead-light" style={{ marginTop: 18 }}>
+            <div className="eyebrow" style={{ color: 'var(--gold)' }}>Décoration clé-en-main</div>
+            <h2 className="display lun-band-title">Un projet sur mesure&nbsp;? <em className="it" style={{ color: 'var(--gold)' }}>Parlons-en.</em></h2>
+            <p className="lead" style={{ marginTop: 18 }}>
               Décrivez votre événement — date, lieu, budget, inspirations. Notre équipe revient vers vous avec une offre personnalisée sous 48h.
             </p>
             <button onClick={() => navigate('/compte/planification')} className="btn btn-gold btn-lg" style={{ marginTop: 30 }}>
