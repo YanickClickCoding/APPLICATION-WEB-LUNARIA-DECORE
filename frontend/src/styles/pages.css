@@ -37,41 +37,10 @@
   .lun-wa-fab-txt { display: none; }
 }
 
-/* ─────────── Logo SVG — ballons & étoiles animés au survol ─────────── */
-/* Plafonne la hauteur du logo pour qu'il ne déborde jamais de la navbar fine */
-.lun-nav .lun-logo { max-height: 58px; justify-content: center; }
-.lun-logo-mark { display: block; overflow: visible; }
-.lun-logo-text { transition: transform .3s var(--ease); }
-.lun-logo:hover .lun-logo-text { transform: translateY(-1px); }
-
-/* Chaque ballon pivote depuis le bas (point d'attache de la ficelle) */
-.lm-balloon { transform-box: fill-box; transform-origin: 50% 95%; }
-.lm-star    { transform-box: fill-box; transform-origin: 50% 50%; }
-.lm-balloon, .lm-star, .lm-strings { transition: transform .3s var(--ease); }
-
-@keyframes lm-float {
-  0%   { transform: translateY(0) rotate(0deg); }
-  25%  { transform: translateY(-3px) rotate(-3deg); }
-  50%  { transform: translateY(-5px) rotate(0deg); }
-  75%  { transform: translateY(-3px) rotate(3deg); }
-  100% { transform: translateY(0) rotate(0deg); }
-}
-@keyframes lm-twinkle {
-  0%, 100% { transform: scale(1) rotate(0deg); opacity: 1; }
-  50%      { transform: scale(1.35) rotate(18deg); opacity: .85; }
-}
-
-/* Au survol : ballons flottent en décalé, étoiles scintillent */
-.lun-logo:hover .lm-balloon-pink  { animation: lm-float 1.6s ease-in-out infinite; }
-.lun-logo:hover .lm-balloon-green { animation: lm-float 1.9s ease-in-out infinite .15s; }
-.lun-logo:hover .lm-balloon-blue  { animation: lm-float 1.7s ease-in-out infinite .3s; }
-.lun-logo:hover .lm-star-left     { animation: lm-twinkle 1.3s ease-in-out infinite; }
-.lun-logo:hover .lm-star-right    { animation: lm-twinkle 1.3s ease-in-out infinite .45s; }
-
-@media (prefers-reduced-motion: reduce) {
-  .lun-logo:hover .lm-balloon,
-  .lun-logo:hover .lm-star { animation: none; }
-}
+/* ─────────── Logo LUNARIA (image originale, fond transparent) ─────────── */
+/* Logo agrandi pour que « Lunaria » soit bien lisible dans la navbar */
+.lun-nav .lun-logo-img { max-height: 72px; }
+.lun-nav.is-scrolled .lun-logo-img { max-height: 60px; transition: max-height .3s; }
 
 /* ═══════════════════ HOME — HERO ═══════════════════ */
 .lun-hero {
@@ -98,13 +67,6 @@
 .lun-stat-num { font-size: 34px; color: var(--gold-bright); }
 .lun-stat-lbl { font-size: 12.5px; color: rgba(255,255,255,.55); margin-top: 2px; }
 
-.lun-hero-badge {
-  display: inline-flex; align-items: center; gap: 12px; margin-top: 32px;
-  background: rgba(43,20,36,.4); color: #fff; border: 1px solid rgba(239,168,56,.4);
-  border-radius: var(--r-pill); padding: 12px 20px; backdrop-filter: blur(8px);
-}
-.lun-hero-badge-t { font-size: 13px; font-weight: 700; }
-.lun-hero-badge-s { font-size: 11.5px; color: rgba(255,255,255,.6); }
 
 /* ═══════════════════ HOME — RÉASSURANCE ═══════════════════ */
 .lun-trust-wrap { position: relative; z-index: 10; margin-top: -36px; max-width: var(--maxw); margin-left: auto; margin-right: auto; padding: 0 var(--gutter); }

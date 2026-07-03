@@ -4,7 +4,6 @@ import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useQuery } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
-import Moon from '@/components/ui/Moon'
 import Stars from '@/components/ui/Stars'
 import WhatsAppFab from '@/components/ui/WhatsAppFab'
 import ImageCarousel from '@/components/ui/ImageCarousel'
@@ -110,13 +109,6 @@ export default function HomePage() {
             <div className="hero-anim lun-hero-cta">
               <button onClick={() => navigate('/catalogue')} className="btn btn-primary btn-lg">Explorer la boutique <Icon name="arrow" size={18} color="#fff" /></button>
               <button onClick={() => navigate('/compte/planification')} className="btn btn-lg btn-glass">Demander un devis</button>
-            </div>
-            <div className="hero-anim lun-hero-badge">
-              <Moon size={26} color="var(--gold-bright)" />
-              <div>
-                <div className="lun-hero-badge-t">Installation incluse</div>
-                <div className="lun-hero-badge-s">par notre équipe</div>
-              </div>
             </div>
             <div className="hero-anim lun-hero-stats">
               {[['1 200+', 'événements décorés'], ['4.9/5', 'satisfaction client'], ['48h', 'devis & installation']].map(([a, b]) => (
