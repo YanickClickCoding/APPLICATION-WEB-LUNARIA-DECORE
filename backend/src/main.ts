@@ -29,7 +29,16 @@ async function bootstrap() {
     .map((o) => o.trim())
     .filter(Boolean);
   app.enableCors({
-    origin: allowedOrigins,
+    // Fonction plutôt qu'une liste figée : Vercel génère une URL différente à chaque
+    // déploiement (previews *.vercel.app). On autorise les origines listées ET toute
+    // preview *.vercel.app pour ne pas avoir à re-déclarer l'URL à chaque redeploy.
+    origin: (origin, callback) => {
+      // Requêtes sans origine (curl, health checks, apps mobiles) : autorisées.
+      if (!origin) return callback(null, true);
+      const ok =
+        allowedOrigins.includes(origin) || /\.vercel\.app$/.test(origin);
+      callback(ok ? null : new Error(`Origine non autorisée par CORS: ${origin}`), ok);
+    },
     credentials: true,
   });
 
