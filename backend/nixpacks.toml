@@ -5,7 +5,10 @@
 # `npm install` complète le lock au lieu de refuser.
 
 [phases.install]
-cmds = ["npm install --no-audit --no-fund"]
+# --include=dev : NODE_ENV=production (defini dans les variables Railway) ferait
+# sauter les devDependencies a npm install, or @nestjs/cli (qui fournit `nest`)
+# y est => `nest build` echouerait avec "nest: not found". On force donc les devDeps.
+cmds = ["npm install --include=dev --no-audit --no-fund"]
 
 [phases.build]
 cmds = ["npm run build"]
