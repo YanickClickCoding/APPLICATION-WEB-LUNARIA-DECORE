@@ -1,0 +1,11 @@
+# Config Nixpacks pour Railway.
+# On force `npm install` (et non `npm ci`) car le package-lock.json est généré
+# sous Windows : il ne contient pas toujours les binaires natifs optionnels Linux
+# (@emnapi/*, *-linux-*) que `npm ci` exige à l'identique → npm ci échoue sur Railway.
+# `npm install` complète le lock au lieu de refuser.
+
+[phases.install]
+cmds = ["npm install --no-audit --no-fund"]
+
+[phases.build]
+cmds = ["npm run build"]
