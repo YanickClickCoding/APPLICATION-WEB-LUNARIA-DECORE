@@ -12,9 +12,13 @@ export function useSocket() {
     if (!accessToken) return
 
     if (!socketInstance) {
-      socketInstance = io(`${import.meta.env.VITE_SOCKET_URL}/chat`, {
+      // Priorité : VITE_SOCKET_URL (override explicite) puis VITE_API_URL (l'API
+      // Railway sert aussi le WebSocket), sinon même origine (dev proxifié par Vite).
+      const base =
+        import.meta.env.VITE_SOCKET_URL || import.meta.env.VITE_API_URL || ''
+      socketInstance = io(`${base}/chat`, {
         auth: { token: accessToken },
-        transports: ['websocket'],
+        transports: ['websocket', 'polling'],
       })
     }
 

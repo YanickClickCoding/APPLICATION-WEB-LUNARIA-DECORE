@@ -43,7 +43,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
     // En dev, on se connecte à la MÊME origine que la page (proxifiée par Vite
     // vers le backend) : ça marche depuis le PC comme depuis un téléphone.
     // VITE_SOCKET_URL ne sert que d'override explicite (ex. prod multi-domaine).
-    const base = import.meta.env.VITE_SOCKET_URL || ''
+    const base =
+      import.meta.env.VITE_SOCKET_URL || import.meta.env.VITE_API_URL || ''
     const socket = io(`${base}/chat`, {
       auth: { token },
       // websocket d'abord, mais on garde le polling en repli (utile derrière proxy)

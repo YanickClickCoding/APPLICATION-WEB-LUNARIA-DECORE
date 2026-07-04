@@ -17,8 +17,23 @@ interface AuthSocket extends Socket {
   userRole?: string;
 }
 
+// Même logique CORS que l'API REST (main.ts) : origines listées dans FRONTEND_URL
+// + toute preview *.vercel.app. Sans ça le WebSocket est rejeté depuis Vercel.
+const socketAllowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:5173')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
 @WebSocketGateway({
-  cors: { origin: process.env.FRONTEND_URL || 'http://localhost:5173', credentials: true },
+  cors: {
+    origin: (origin: string | undefined, cb: (err: Error | null, ok?: boolean) => void) => {
+      if (!origin) return cb(null, true);
+      const ok =
+        socketAllowedOrigins.includes(origin) || /\.vercel\.app$/.test(origin);
+      cb(ok ? null : new Error(`Origine WebSocket non autorisée: ${origin}`), ok);
+    },
+    credentials: true,
+  },
   namespace: '/chat',
 })
 export class MessagingGateway
