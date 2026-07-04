@@ -10,6 +10,23 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  build: {
+    // Découpe les grosses dépendances en chunks séparés (mis en cache par le
+    // navigateur et rechargés seulement s'ils changent) → 1er chargement plus léger.
+    // Vite 8 = Rolldown : on utilise output.advancedChunks (et non manualChunks).
+    rolldownOptions: {
+      output: {
+        advancedChunks: {
+          groups: [
+            { name: 'react-vendor', test: /node_modules\/(react|react-dom|react-router|react-router-dom)\// },
+            { name: 'motion', test: /node_modules\/framer-motion\// },
+            { name: 'charts', test: /node_modules\/(recharts|d3-|victory-)/ },
+          ],
+        },
+      },
+    },
+    chunkSizeWarningLimit: 600,
+  },
   server: {
     // DEV UNIQUEMENT : expose le serveur sur le réseau local (Wi-Fi) pour
     // tester depuis un téléphone via l'URL « Network » affichée au démarrage.
