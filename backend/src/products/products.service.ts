@@ -47,10 +47,13 @@ export class ProductsService {
       search,
       minPrice,
       maxPrice,
-      page = 1,
-      limit = 12,
       sort = 'popular',
     } = filter;
+    // Les query params arrivent en string ("0", "1"...) : on normalise en entiers
+    // sûrs. Sans ça, page=0 donnait skip((0-1)*12)=skip(-12) → MongoDB renvoyait 500.
+    // Le front pagine à partir de 0 ; on ramène tout à une base 1 côté skip.
+    const page = Math.max(1, Number(filter.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(filter.limit) || 12));
     const query: Record<string, unknown> = {
       isArchived: false,
       isAvailable: true,
