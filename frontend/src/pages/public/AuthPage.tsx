@@ -30,6 +30,8 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
   // Juste après l'inscription : configuration obligatoire de la double authentification.
   const [signupPhase, setSignupPhase] = useState<'form' | 'setup2fa'>('form')
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState('')
+  const [secretKey, setSecretKey] = useState('')
+  const [secretCopied, setSecretCopied] = useState(false)
   const [setupCode, setSetupCode] = useState('')
 
   const [showPwd, setShowPwd] = useState(false)
@@ -41,6 +43,8 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
     setError('')
     setShowPwd(false)
     setSignupPhase('form')
+    setSecretKey('')
+    setSecretCopied(false)
     setTwoFactorRequired(false)
     setTwoFactorCode('')
     // garde l'URL cohérente avec le mode affiché, sans recharger la page
@@ -78,6 +82,7 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
       setAuth(data.user, data.tokens.accessToken, data.tokens.refreshToken)
       const setup = await authService.setupTwoFactor()
       setQrCodeDataUrl(setup.data.qrCodeDataUrl)
+      setSecretKey(setup.data.secret)
       setSignupPhase('setup2fa')
     } catch (err: unknown) {
       setError((err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Erreur lors de l\'inscription')
@@ -193,6 +198,34 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
                     Scannez ce QR code avec Google Authenticator (ou une app compatible), puis entrez le code à 6 chiffres généré pour activer la double authentification.
                   </p>
                   {qrCodeDataUrl && <img src={qrCodeDataUrl} alt="QR code de configuration" style={{ width: 180, height: 180, marginBottom: 18 }} />}
+
+                  {/* Saisie manuelle : si l'utilisateur ne peut pas scanner (même appareil,
+                      caméra HS…), il copie cette clé et la colle dans « Saisir une clé de configuration ». */}
+                  {secretKey && (
+                    <div style={{ marginBottom: 18 }}>
+                      <label style={lbl}>Vous ne pouvez pas scanner ? Clé de configuration</label>
+                      <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
+                        <code style={{ flex: 1, display: 'flex', alignItems: 'center', background: 'var(--ivory-2)', border: '1px solid var(--line, rgba(0,0,0,.12))', borderRadius: 10, padding: '10px 12px', fontSize: 14, letterSpacing: 1, fontFamily: 'monospace', wordBreak: 'break-all', color: 'var(--ink)' }}>
+                          {secretKey}
+                        </code>
+                        <button type="button"
+                          onClick={async () => {
+                            try {
+                              await navigator.clipboard.writeText(secretKey)
+                              setSecretCopied(true)
+                              setTimeout(() => setSecretCopied(false), 2000)
+                            } catch { /* clipboard indisponible : l'utilisateur copie à la main */ }
+                          }}
+                          className="btn"
+                          style={{ whiteSpace: 'nowrap', padding: '0 14px', border: '1px solid var(--night)', color: 'var(--night)', background: 'transparent', borderRadius: 10, fontWeight: 600, fontSize: 13 }}>
+                          {secretCopied ? '✓ Copié' : 'Copier'}
+                        </button>
+                      </div>
+                      <p style={{ fontSize: 12, color: 'var(--muted-2)', marginTop: 6 }}>
+                        Dans l'app, choisissez « Saisir une clé de configuration », collez cette clé, type « Basé sur le temps ».
+                      </p>
+                    </div>
+                  )}
 
                   <form onSubmit={handleConfirmSetup} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                     <div>
