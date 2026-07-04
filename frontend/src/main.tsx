@@ -13,27 +13,58 @@ const queryClient = new QueryClient({
   },
 })
 
-// Error Boundary — affiche l'erreur au lieu d'une page blanche
+// Erreur de chunk manquant : survient quand un onglet ouvert sur une ANCIENNE
+// version demande un fichier lazy supprimé par un nouveau déploiement. Le fix
+// est simplement de recharger sur la nouvelle version.
+function isStaleChunkError(error: Error): boolean {
+  const msg = `${error?.message ?? ''}`
+  return (
+    /dynamically imported module/i.test(msg) ||
+    /Failed to fetch/i.test(msg) ||
+    /Loading chunk .* failed/i.test(msg) ||
+    /Importing a module script failed/i.test(msg)
+  )
+}
+
+// Error Boundary — évite la page blanche ; message générique en prod.
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null }
   static getDerivedStateFromError(error: Error) { return { error } }
+
+  componentDidCatch(error: Error) {
+    // Chunk périmé après un déploiement : on recharge une seule fois,
+    // automatiquement (un garde-fou en sessionStorage évite la boucle infinie).
+    if (isStaleChunkError(error) && !sessionStorage.getItem('lun-reloaded')) {
+      sessionStorage.setItem('lun-reloaded', '1')
+      window.location.reload()
+    }
+  }
+
   render() {
     if (this.state.error) {
+      const err = this.state.error as Error
+      const isDev = import.meta.env.DEV
       return (
-        <div style={{ background: '#0D0618', color: '#f5f0eb', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem', fontFamily: 'monospace' }}>
-          <div style={{ maxWidth: '700px', width: '100%' }}>
-            <h1 style={{ color: '#C9A96E', fontSize: '1.5rem', marginBottom: '1rem' }}>⚠ Erreur LUNARIA</h1>
-            <pre style={{ background: '#160D2B', padding: '1.5rem', borderRadius: '12px', border: '1px solid rgba(201,169,110,0.2)', overflow: 'auto', fontSize: '0.8rem', color: '#ff6b6b', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
-              {(this.state.error as Error).message}
-              {'\n\n'}
-              {(this.state.error as Error).stack}
-            </pre>
+        <div style={{ background: '#0D0618', color: '#f5f0eb', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem', fontFamily: 'system-ui, sans-serif' }}>
+          <div style={{ maxWidth: '520px', width: '100%', textAlign: 'center' }}>
+            <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>✨</div>
+            <h1 style={{ color: '#C9A96E', fontSize: '1.4rem', marginBottom: '0.75rem' }}>Un instant…</h1>
+            <p style={{ color: 'rgba(245,240,235,0.75)', lineHeight: 1.6, marginBottom: '1.5rem' }}>
+              Une erreur inattendue est survenue. Rechargez la page pour continuer.
+              Si le problème persiste, réessayez dans un moment.
+            </p>
             <button
-              onClick={() => window.location.reload()}
-              style={{ marginTop: '1rem', padding: '0.75rem 1.5rem', background: '#C9A96E', color: '#0D0618', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}
+              onClick={() => { sessionStorage.removeItem('lun-reloaded'); window.location.reload() }}
+              style={{ padding: '0.8rem 2rem', background: '#C9A96E', color: '#0D0618', border: 'none', borderRadius: '999px', cursor: 'pointer', fontWeight: 700, fontSize: '0.95rem' }}
             >
-              Recharger
+              Recharger la page
             </button>
+            {/* Détails techniques : uniquement en développement, jamais en prod. */}
+            {isDev && (
+              <pre style={{ marginTop: '1.5rem', background: '#160D2B', padding: '1rem', borderRadius: '12px', textAlign: 'left', overflow: 'auto', fontSize: '0.75rem', color: '#ff6b6b', whiteSpace: 'pre-wrap', wordBreak: 'break-all', fontFamily: 'monospace' }}>
+                {err.message}{'\n\n'}{err.stack}
+              </pre>
+            )}
           </div>
         </div>
       )
