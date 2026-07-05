@@ -47,8 +47,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
       import.meta.env.VITE_SOCKET_URL || import.meta.env.VITE_API_URL || ''
     const socket = io(`${base}/chat`, {
       auth: { token },
-      // websocket d'abord, mais on garde le polling en repli (utile derrière proxy)
-      transports: ['websocket', 'polling'],
+      // Polling d'abord PUIS upgrade WebSocket : c'est le mode le plus robuste
+      // derrière un proxy (Railway/Vercel). Forcer 'websocket' en premier peut
+      // échouer silencieusement sur certains réseaux → pas de temps réel du tout.
+      transports: ['polling', 'websocket'],
       // Reconnexion automatique agressive : indispensable au « temps réel » après
       // une coupure réseau, une mise en veille ou un proxy qui ferme la connexion.
       reconnection: true,
@@ -57,13 +59,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
       reconnectionDelayMax: 5000,
     })
 
-    // En dev, on trace l'état de connexion pour diagnostiquer un éventuel
-    // « pas de temps réel » (URL/CORS/token). Muet en prod.
-    if (import.meta.env.DEV) {
-      socket.on('connect', () => console.info('[chat] socket connecté', socket.id))
-      socket.on('connect_error', (e) => console.warn('[chat] connexion échouée:', e.message))
-      socket.on('disconnect', (r) => console.info('[chat] socket déconnecté:', r))
-    }
+    // Trace l'état de connexion (dev ET prod) pour diagnostiquer facilement un
+    // « pas de temps réel » (URL/CORS/token/proxy) depuis la console du navigateur.
+    socket.on('connect', () => console.info('[chat] socket connecté', socket.id))
+    socket.on('connect_error', (e) => console.warn('[chat] connexion échouée:', e.message))
+    socket.on('disconnect', (r) => console.info('[chat] socket déconnecté:', r))
 
     // Notification globale (pastille) — reçue même hors de la fenêtre de chat
     socket.on('message_notification', (notif: ChatNotif) => {
