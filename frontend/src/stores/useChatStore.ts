@@ -46,7 +46,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const base =
       import.meta.env.VITE_SOCKET_URL || import.meta.env.VITE_API_URL || ''
     const socket = io(`${base}/chat`, {
-      auth: { token },
+      // auth EN FONCTION (et non objet figé) : socket.io l'appelle à CHAQUE
+      // (re)connexion → on renvoie toujours le token À JOUR depuis localStorage.
+      // Le token d'accès expire (~15 min) ; s'il est figé, le serveur finit par
+      // le rejeter (« io server disconnect ») et le client boucle en se
+      // reconnectant avec le même token périmé. Lire localStorage à chaque essai
+      // (après un refresh REST) casse cette boucle.
+      auth: (cb) => cb({ token: localStorage.getItem('accessToken') || token }),
       // POLLING UNIQUEMENT (pas d'upgrade WebSocket). Derrière le proxy Railway,
       // l'upgrade wss échoue (« WebSocket is closed before connection established »,
       // HTTP 400) ET fait tomber toute la session (io server disconnect) → aucun
@@ -62,11 +68,50 @@ export const useChatStore = create<ChatState>((set, get) => ({
       reconnectionDelayMax: 5000,
     })
 
+    // Rafraîchit le token d'accès via le refresh token, puis reconnecte le socket
+    // avec le nouveau token. Appelé quand le serveur nous déconnecte (token périmé).
+    let refreshing = false
+    const refreshTokenAndReconnect = async () => {
+      if (refreshing) return
+      refreshing = true
+      try {
+        const refreshToken = localStorage.getItem('refreshToken')
+        if (!refreshToken) return
+        const base2 = `${import.meta.env.VITE_API_URL ?? ''}/api`
+        const res = await fetch(`${base2}/auth/refresh`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refreshToken }),
+        })
+        if (!res.ok) return
+        const data = await res.json()
+        if (data?.accessToken) {
+          localStorage.setItem('accessToken', data.accessToken)
+          // La prochaine tentative de reconnexion (auth en fonction) prendra ce token.
+          if (!socket.connected) socket.connect()
+        }
+      } catch {
+        /* on laisse la reconnexion auto retenter */
+      } finally {
+        refreshing = false
+      }
+    }
+
     // Trace l'état de connexion (dev ET prod) pour diagnostiquer facilement un
     // « pas de temps réel » (URL/CORS/token/proxy) depuis la console du navigateur.
     socket.on('connect', () => console.info('[chat] socket connecté', socket.id))
-    socket.on('connect_error', (e) => console.warn('[chat] connexion échouée:', e.message))
-    socket.on('disconnect', (r) => console.info('[chat] socket déconnecté:', r))
+    socket.on('connect_error', (e) => {
+      console.warn('[chat] connexion échouée:', e.message)
+      // Souvent = token périmé/refusé → on tente un refresh avant de reboucler.
+      refreshTokenAndReconnect()
+    })
+    socket.on('disconnect', (r) => {
+      console.info('[chat] socket déconnecté:', r)
+      // « io server disconnect » = le serveur a coupé (typiquement token périmé).
+      // socket.io ne reconnecte PAS tout seul dans ce cas → on rafraîchit le token
+      // et on relance la connexion nous-mêmes.
+      if (r === 'io server disconnect') refreshTokenAndReconnect()
+    })
 
     // Notification globale (pastille) — reçue même hors de la fenêtre de chat
     socket.on('message_notification', (notif: ChatNotif) => {
