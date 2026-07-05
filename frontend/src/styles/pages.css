@@ -42,6 +42,18 @@
 .lun-nav .lun-logo-img { max-height: 72px; }
 .lun-nav.is-scrolled .lun-logo-img { max-height: 60px; transition: max-height .3s; }
 
+/* Mobile : logo plus compact pour laisser de la place à la navbar */
+@media (max-width: 768px) {
+  .lun-logo-img,
+  .lun-nav .lun-logo-img,
+  .lun-nav.is-scrolled .lun-logo-img { max-height: 46px; }
+}
+@media (max-width: 420px) {
+  .lun-logo-img,
+  .lun-nav .lun-logo-img,
+  .lun-nav.is-scrolled .lun-logo-img { max-height: 40px; }
+}
+
 /* ═══════════════════ HOME — HERO ═══════════════════ */
 .lun-hero {
   position: relative; overflow: hidden; color: #fff;
