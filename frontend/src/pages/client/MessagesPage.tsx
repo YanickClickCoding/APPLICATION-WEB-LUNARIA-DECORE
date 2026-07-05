@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import api from '@/services/api'
 import { useAuthStore } from '@/stores/useAuthStore'
@@ -8,6 +9,7 @@ import type { Conversation, Message } from '@/types'
 const time = (d: string) => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 
 export default function MessagesPage() {
+  const navigate = useNavigate()
   const { user } = useAuthStore()
   const { socket, setActiveConversation, resetUnread } = useChatStore()
   const [conv, setConv] = useState<Conversation | null>(null)
@@ -66,31 +68,54 @@ export default function MessagesPage() {
     const onTyping = (d: { role?: string }) => {
       if (d.role === 'ADMIN') { setTyping(true); setTimeout(() => setTyping(false), 2500) }
     }
-    // L'agent a lu → on recharge pour refléter readBy ("Vu")
-    const onSeen = () => {
-      api.get<{ data: Message[] }>(`/conversations/${conv._id}/messages`).then((r) => setMessages(r.data.data)).catch(() => {})
+    // Recharge le fil depuis le serveur (fusionne avec les messages optimistes en attente)
+    const reloadMessages = () => {
+      api.get<{ data: Message[] }>(`/conversations/${conv._id}/messages`)
+        .then((r) => {
+          setMessages((prev) => {
+            const pendingTemp = prev.filter((m) => String(m._id).startsWith('temp-'))
+            const server = r.data.data
+            // on garde les messages optimistes que le serveur ne connaît pas encore
+            const stillPending = pendingTemp.filter(
+              (t) => !server.some((s) => s.content === t.content && String(s.sender?._id) === String(t.sender?._id)),
+            )
+            return [...server, ...stillPending]
+          })
+        })
+        .catch(() => {})
     }
+    // L'agent a lu → on recharge pour refléter readBy ("Vu")
+    const onSeen = () => reloadMessages()
     // Présence du support (au moins un admin en ligne)
     const onSupport = (d: { online: boolean }) => setSupportOnline(!!d?.online)
-    // Re-rejoint la room + redemande la présence à chaque (re)connexion
+    // Re-rejoint la room + redemande la présence + RESYNC du fil à chaque (re)connexion.
+    // Ce resync est la clé du « temps réel » : si le socket s'était déconnecté
+    // (veille, réseau, onglet en arrière-plan), les messages ratés arrivent ici
+    // sans avoir à rafraîchir la page manuellement.
     const onConnect = () => {
       socket.emit('join_conversation', { conversationId: conv._id })
       socket.emit('get_support_presence', (d: { online: boolean }) => setSupportOnline(!!d?.online))
+      reloadMessages()
     }
     // Demande initiale de présence
     socket.emit('get_support_presence', (d: { online: boolean }) => setSupportOnline(!!d?.online))
+
+    // Retour au premier plan (onglet réactivé) → on resynchronise le fil.
+    const onVisible = () => { if (document.visibilityState === 'visible') { if (!socket.connected) socket.connect(); reloadMessages() } }
 
     socket.on('connect', onConnect)
     socket.on('support_presence', onSupport)
     socket.on('new_message', onNew)
     socket.on('user_typing', onTyping)
     socket.on('message_seen', onSeen)
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
       socket.off('connect', onConnect)
       socket.off('support_presence', onSupport)
       socket.off('new_message', onNew)
       socket.off('user_typing', onTyping)
       socket.off('message_seen', onSeen)
+      document.removeEventListener('visibilitychange', onVisible)
     }
   }, [socket, conv])
 
@@ -164,6 +189,10 @@ export default function MessagesPage() {
   return (
     <div style={{ maxWidth: 860, margin: '0 auto', padding: '40px 24px 56px' }}>
       <div style={{ marginBottom: 18 }}>
+        <button type="button" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted)', font: 'inherit', fontSize: 14, fontWeight: 600, padding: 0, marginBottom: 12 }}>
+          <Icon name="chevl" size={16} /> Retour
+        </button>
         <div className="eyebrow">Messagerie</div>
         <h1 className="display" style={{ fontSize: 40, margin: '8px 0 0' }}>Discuter avec LUNARIA</h1>
       </div>

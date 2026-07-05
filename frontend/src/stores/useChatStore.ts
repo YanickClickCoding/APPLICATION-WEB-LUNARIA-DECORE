@@ -49,7 +49,21 @@ export const useChatStore = create<ChatState>((set, get) => ({
       auth: { token },
       // websocket d'abord, mais on garde le polling en repli (utile derrière proxy)
       transports: ['websocket', 'polling'],
+      // Reconnexion automatique agressive : indispensable au « temps réel » après
+      // une coupure réseau, une mise en veille ou un proxy qui ferme la connexion.
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 800,
+      reconnectionDelayMax: 5000,
     })
+
+    // En dev, on trace l'état de connexion pour diagnostiquer un éventuel
+    // « pas de temps réel » (URL/CORS/token). Muet en prod.
+    if (import.meta.env.DEV) {
+      socket.on('connect', () => console.info('[chat] socket connecté', socket.id))
+      socket.on('connect_error', (e) => console.warn('[chat] connexion échouée:', e.message))
+      socket.on('disconnect', (r) => console.info('[chat] socket déconnecté:', r))
+    }
 
     // Notification globale (pastille) — reçue même hors de la fenêtre de chat
     socket.on('message_notification', (notif: ChatNotif) => {

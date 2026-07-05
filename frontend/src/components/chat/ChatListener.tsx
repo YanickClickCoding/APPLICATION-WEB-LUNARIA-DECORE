@@ -30,10 +30,20 @@ export default function ChatListener() {
 
     connect(accessToken)
 
-    // Charger le compteur initial de non-lus
-    api.get<{ total: number }>('/conversations/unread')
-      .then((r) => setUnreadTotal(r.data.total))
-      .catch(() => {})
+    // Charge (ou recharge) le compteur global de non-lus depuis le serveur.
+    const refreshUnread = () =>
+      api.get<{ total: number }>('/conversations/unread')
+        .then((r) => setUnreadTotal(r.data.total))
+        .catch(() => {})
+
+    // Compteur initial
+    refreshUnread()
+
+    // Auto-réparation de la pastille : au retour de l'onglet au premier plan, on
+    // resynchronise le total (au cas où un event de notif aurait été raté pendant
+    // une coupure réseau / mise en veille).
+    const onVisible = () => { if (document.visibilityState === 'visible') refreshUnread() }
+    document.addEventListener('visibilitychange', onVisible)
 
     // Toast à chaque notif entrante
     setOnNotif((notif) => {
@@ -68,6 +78,7 @@ export default function ChatListener() {
     return () => {
       setOnNotif(null)
       setOnOrderStatus(null)
+      document.removeEventListener('visibilitychange', onVisible)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, accessToken])

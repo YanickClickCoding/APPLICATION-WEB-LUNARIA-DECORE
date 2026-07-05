@@ -116,17 +116,32 @@ export default function AdminMessages() {
       }
     }
 
+    // Resynchronise le fil de la conv ouverte + la liste (après coupure réseau,
+    // reconnexion, ou retour de l'onglet au premier plan). C'est ce qui évite de
+    // devoir rafraîchir / changer de menu pour voir les nouveaux messages.
+    const resync = () => {
+      loadConvs()
+      if (activeIdRef.current) {
+        api.get<{ data: Message[] }>(`/conversations/${activeIdRef.current}/messages`)
+          .then((r) => { setMessages(r.data.data); scrollDown() })
+          .catch(() => {})
+      }
+    }
+
     // À chaque (re)connexion du socket, on rejoint la room de la conv ouverte
     // pour continuer à recevoir new_message après une coupure réseau / reconnexion.
     const onConnect = () => {
-      if (active) socket.emit('join_conversation', { conversationId: active._id })
+      if (activeIdRef.current) socket.emit('join_conversation', { conversationId: activeIdRef.current })
+      resync()
     }
+    const onVisible = () => { if (document.visibilityState === 'visible') { if (!socket.connected) socket.connect(); resync() } }
 
     socket.on('connect', onConnect)
     socket.on('user_presence', onPresence)
     socket.on('new_message', onNew)
     socket.on('message_notification', onNotif)
     socket.on('message_seen', onMessageSeen)
+    document.addEventListener('visibilitychange', onVisible)
 
     return () => {
       socket.off('connect', onConnect)
@@ -134,6 +149,7 @@ export default function AdminMessages() {
       socket.off('new_message', onNew)
       socket.off('message_notification', onNotif)
       socket.off('message_seen', onMessageSeen)
+      document.removeEventListener('visibilitychange', onVisible)
     }
   }, [socket, active])
 
