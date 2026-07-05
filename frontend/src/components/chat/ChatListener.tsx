@@ -1,9 +1,11 @@
 import { useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useChatStore, type OrderStatusEvent } from '@/stores/useChatStore'
 import { useToastStore } from '@/stores/useToastStore'
 import api from '@/services/api'
+import { playNotificationSound, showSystemNotification, ensureNotificationPermission } from '@/utils/notify'
 
 /**
  * Monté au niveau racine : connecte le socket de chat quand l'utilisateur
@@ -17,7 +19,8 @@ const ORDER_STATUS_LABELS: Record<string, string> = {
 }
 
 export default function ChatListener() {
-  const { isAuthenticated, accessToken } = useAuthStore()
+  const navigate = useNavigate()
+  const { isAuthenticated, accessToken, user } = useAuthStore()
   const { connect, disconnect, setUnreadTotal, setOnNotif, setOnOrderStatus } = useChatStore()
   const toast = useToastStore()
   const qc = useQueryClient()
@@ -45,12 +48,22 @@ export default function ChatListener() {
     const onVisible = () => { if (document.visibilityState === 'visible') refreshUnread() }
     document.addEventListener('visibilitychange', onVisible)
 
-    // Toast à chaque notif entrante
+    // Demande la permission des notifications système (comme WhatsApp).
+    ensureNotificationPermission()
+
+    // À chaque notif entrante : toast + son + notification système + pastille.
     setOnNotif((notif) => {
-      toast.info(
-        notif.from === 'agent' ? 'Nouveau message de LUNARIA' : 'Nouveau message client',
-        notif.preview,
-      )
+      const title = notif.from === 'agent' ? 'Nouveau message de LUNARIA' : 'Nouveau message client'
+      // 1) Toast in-app
+      toast.info(title, notif.preview)
+      // 2) Son de notification
+      playNotificationSound()
+      // 3) Notification système (visible même onglet en arrière-plan). Au clic,
+      //    on ouvre la messagerie (admin ou client selon le rôle).
+      const target = user?.role === 'ADMIN' ? '/admin/messages' : '/compte/messages'
+      showSystemNotification(title, notif.preview, () => navigate(target))
+      // 4) Pastille : on recale sur la vérité serveur (plus fiable qu'un simple +1).
+      refreshUnread()
     })
 
     // Suivi temps réel des commandes : l'admin fait évoluer un statut → on

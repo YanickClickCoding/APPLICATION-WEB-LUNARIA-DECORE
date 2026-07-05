@@ -46,7 +46,13 @@ export default function AdminMessages() {
       })
       .catch(() => {})
 
-  useEffect(() => { loadConvs(); resetUnread() }, [])
+  useEffect(() => {
+    loadConvs(); resetUnread()
+    // En quittant la page Messages, on oublie la conversation active : sinon un
+    // nouveau message dans cette conv ne serait pas compté dans la pastille (le
+    // store ignore l'incrément quand on est « dans » la conversation active).
+    return () => { setActiveConversation(null) }
+  }, [])
 
   // Présence initiale : récupère la liste des utilisateurs déjà connectés
   useEffect(() => {
