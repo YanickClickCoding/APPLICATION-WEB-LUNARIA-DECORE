@@ -3,6 +3,38 @@
    (classes extraites des styles inline)
    ============================================================ */
 
+/* ─────────── Bottom nav mobile (façon app) — masquée sur desktop ─────────── */
+.lun-bottomnav { display: none; }
+@media (max-width: 760px) {
+  /* Réserve la hauteur de la bottom nav pour que rien ne soit masqué dessous. */
+  .lun-public-shell { padding-bottom: calc(58px + env(safe-area-inset-bottom, 0)); }
+  .lun-bottomnav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 55;
+    display: flex; justify-content: space-around; align-items: stretch;
+    background: var(--paper);
+    border-top: 1px solid var(--line-2);
+    box-shadow: 0 -4px 20px rgba(43,20,36,.06);
+    /* respecte la zone de gestes iOS (safe-area) */
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+  .lun-bottomnav-item {
+    flex: 1 1 0; min-width: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 3px; padding: 9px 2px 8px; text-decoration: none;
+    color: var(--muted); font-weight: 600;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .lun-bottomnav-item[data-active="true"] { color: var(--coral); }
+  .lun-bottomnav-ico { position: relative; display: flex; }
+  .lun-bottomnav-label { line-height: 1; font-size: 10.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lun-bottomnav-badge {
+    position: absolute; top: -6px; right: -9px;
+    background: var(--coral); color: #fff; font-size: 10px; font-weight: 800;
+    min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+  }
+}
+
 /* ─── Interface ADMIN : grands titres en Montserrat (gras, condensé) ─── */
 .lun .display,
 .lun-admin-page .display {
@@ -32,7 +64,8 @@
 }
 .lun-wa-fab-txt { white-space: nowrap; padding-left: 12px; padding-right: 4px; }
 @media (max-width: 600px) {
-  .lun-wa-fab { right: 16px; bottom: 16px; height: 54px; max-width: 54px; }
+  /* Remonté au-dessus de la bottom nav (58px) + safe-area. */
+  .lun-wa-fab { right: 16px; bottom: calc(74px + env(safe-area-inset-bottom, 0)); height: 54px; max-width: 54px; }
   .lun-wa-fab:hover, .lun-wa-fab:focus-visible { max-width: 54px; }   /* sur mobile : pastille seule (pas de survol) */
   .lun-wa-fab-txt { display: none; }
 }
@@ -179,8 +212,28 @@
   max-width: 280px;
 }
 @media (max-width: 760px) {
-  .lun-timeline { grid-template-columns: 1fr; gap: 36px; }
+  /* Carrousel horizontal : chaque étape prend ~80% de l'écran, scroll-snap +
+     défilement auto (voir HomePage.tsx). */
+  .lun-timeline {
+    display: flex;
+    grid-template-columns: none;
+    gap: 20px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 4px 4px 12px;
+    margin-left: calc(var(--gutter) * -1);
+    margin-right: calc(var(--gutter) * -1);
+    padding-left: var(--gutter);
+    padding-right: var(--gutter);
+  }
+  .lun-timeline::-webkit-scrollbar { display: none; }
   .lun-timeline-line { display: none; }
+  .lun-tl-step {
+    flex: 0 0 80%;
+    scroll-snap-align: center;
+  }
 }
 
 /* ═══════════════════ HOME — BANDE SUR MESURE ═══════════════════ */

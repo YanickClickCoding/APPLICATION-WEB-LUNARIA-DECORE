@@ -225,5 +225,8 @@ select.field { appearance: none; -webkit-appearance: none; cursor: pointer;
 }
 @media (max-width: 560px) {
   .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+  /* Les catégories restent en 2 colonnes sur mobile (tuiles compactes). */
+  .lun-cat-grid { grid-template-columns: 1fr 1fr !important; gap: 14px; }
+  .lun-cat-tile { height: 150px; }
   :root { --sec-y: 52px; }
 }

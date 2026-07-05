@@ -28,6 +28,7 @@ const PATHS: Record<string, string> = {
   edit:    'M4 16l9.5-9.5 4 4L8 20H4v-4zM12.5 5.5l2-2 4 4-2 2',
   trash:   'M4 6h16M9 6V4h6v2M6 6l1 14h10l1-14',
   grid:    'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  home:    'M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5',
   box:     'M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zM4 7.5l8 4.5 8-4.5M12 12v9',
   card:    'M3 6h18v12H3zM3 10h18',
   phone:   'M7 3h10v18H7zM10 18h4',

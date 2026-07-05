@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Icon from '@/components/ui/Icon'
 import api from '@/services/api'
+import { productsService } from '@/services/products.service'
 import type { Category } from '@/types'
 
 export default function AdminCategories() {
@@ -10,7 +11,8 @@ export default function AdminCategories() {
 
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<Category | null>(null)
-  const [form, setForm] = useState({ name: '', description: '', order: '0', isActive: true })
+  const [form, setForm] = useState({ name: '', description: '', order: '0', isActive: true, image: '' })
+  const [uploading, setUploading] = useState(false)
 
   const load = async () => {
     setLoading(true)
@@ -29,18 +31,33 @@ export default function AdminCategories() {
 
   const openCreate = () => {
     setEditing(null)
-    setForm({ name: '', description: '', order: String(categories.length), isActive: true })
+    setForm({ name: '', description: '', order: String(categories.length), isActive: true, image: '' })
     setModalOpen(true)
   }
 
   const openEdit = (c: Category) => {
     setEditing(c)
-    setForm({ name: c.name, description: c.description ?? '', order: String(c.order ?? 0), isActive: c.isActive ?? true })
+    setForm({ name: c.name, description: c.description ?? '', order: String(c.order ?? 0), isActive: c.isActive ?? true, image: c.image ?? '' })
     setModalOpen(true)
   }
 
+  const handleUpload = async (file: File | undefined) => {
+    if (!file) return
+    setUploading(true)
+    setError(null)
+    try {
+      const { data } = await productsService.uploadImages([file])
+      const url = data.urls?.[0]
+      if (url) setForm((f) => ({ ...f, image: url }))
+    } catch (e: any) {
+      setError(e?.response?.data?.message ?? 'Échec du téléversement. Vérifiez la configuration Cloudinary.')
+    } finally {
+      setUploading(false)
+    }
+  }
+
   const onSave = async () => {
-    const payload = { name: form.name.trim(), description: form.description.trim(), order: Number(form.order) || 0, isActive: form.isActive }
+    const payload = { name: form.name.trim(), description: form.description.trim(), order: Number(form.order) || 0, isActive: form.isActive, image: form.image || undefined }
     setLoading(true)
     setError(null)
     try {
@@ -133,6 +150,26 @@ export default function AdminCategories() {
                 Description <span style={{ fontWeight: 400, color: 'var(--muted-2)', fontSize: 12 }}>(facultatif)</span>
                 <textarea value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} className="field" rows={3} style={{ resize: 'vertical' }} />
               </label>
+
+              {/* Image de la catégorie (upload Cloudinary) */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, fontWeight: 600 }}>
+                <span>Image de la catégorie <span style={{ fontWeight: 400, color: 'var(--muted-2)', fontSize: 12 }}>(facultatif)</span></span>
+                {form.image ? (
+                  <div style={{ position: 'relative', width: '100%', aspectRatio: '16/9', borderRadius: 'var(--r-md)', overflow: 'hidden', border: '1px solid var(--line-2)' }}>
+                    <img src={form.image} alt="Aperçu" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    <button type="button" onClick={() => setForm((f) => ({ ...f, image: '' }))} aria-label="Retirer l'image"
+                      style={{ position: 'absolute', top: 8, right: 8, width: 30, height: 30, borderRadius: '50%', border: 'none', cursor: 'pointer', background: 'rgba(43,20,36,.72)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon name="close" size={16} color="#fff" />
+                    </button>
+                  </div>
+                ) : (
+                  <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, padding: '20px', border: '1.5px dashed var(--line)', borderRadius: 'var(--r-md)', cursor: uploading ? 'wait' : 'pointer', color: 'var(--muted)', fontWeight: 500 }}>
+                    <Icon name="plus" size={18} color="var(--coral)" />
+                    {uploading ? 'Téléversement…' : 'Choisir une image'}
+                    <input type="file" accept="image/*" disabled={uploading} onChange={(e) => handleUpload(e.target.files?.[0])} style={{ display: 'none' }} />
+                  </label>
+                )}
+              </div>
               <div style={{ display: 'flex', gap: 14, alignItems: 'flex-end' }}>
                 <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600, width: 120 }}>
                   Ordre

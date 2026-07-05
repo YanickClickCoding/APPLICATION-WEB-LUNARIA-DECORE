@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
@@ -88,6 +88,37 @@ export default function HomePage() {
     return () => ctx.revert()
   }, [featured])
 
+  // Défilement automatique de la timeline « Comment ça marche » sur mobile
+  // (là où elle est en scroll horizontal). Pause au toucher/scroll manuel.
+  const timelineRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = timelineRef.current
+    if (!el) return
+    const isMobile = () => window.matchMedia('(max-width: 760px)').matches
+    if (!isMobile()) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+    let paused = false
+    const pause = () => { paused = true }
+    el.addEventListener('touchstart', pause, { passive: true })
+    el.addEventListener('pointerdown', pause)
+
+    const id = setInterval(() => {
+      if (paused || !isMobile()) return
+      const step = el.querySelector<HTMLElement>('.lun-tl-step')
+      if (!step) return
+      const cardW = step.offsetWidth + 20 // largeur carte + gap
+      const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 10
+      el.scrollTo({ left: atEnd ? 0 : el.scrollLeft + cardW, behavior: 'smooth' })
+    }, 3000)
+
+    return () => {
+      clearInterval(id)
+      el.removeEventListener('touchstart', pause)
+      el.removeEventListener('pointerdown', pause)
+    }
+  }, [])
+
   const feats: Product[] = (Array.isArray(featured) ? featured : []).slice(0, 4)
 
   return (
@@ -148,7 +179,7 @@ export default function HomePage() {
           <div className="grid grid-3 lun-cat-grid">
             {occasions.map((c) => (
               <Link key={c._id} to={`/catalogue?category=${c._id}`} className="tile lun-cat-tile">
-                <img src={catImage(c.slug)} alt={c.name} />
+                <img src={c.image || catImage(c.slug)} alt={c.name} />
                 <div className="tile-overlay"><span className="tile-label">{c.name}</span></div>
               </Link>
             ))}
@@ -177,7 +208,7 @@ export default function HomePage() {
             <div className="eyebrow">Simple, du devis au jour J</div>
             <h2 className="display sec-title">Comment ça marche</h2>
           </div>
-          <div className="lun-timeline">
+          <div className="lun-timeline" ref={timelineRef}>
             <div className="lun-timeline-line" aria-hidden="true" />
             {STEPS.map(([ic, t, d], i) => (
               <div key={t} className="lun-tl-step">
