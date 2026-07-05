@@ -5,6 +5,7 @@ import Icon from '@/components/ui/Icon'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useCartStore } from '@/stores/useCartStore'
 import { useChatStore } from '@/stores/useChatStore'
+import NotificationBell from '@/components/notifications/NotificationBell'
 
 interface NavChild { label: string; to: string }
 interface NavItem { label: string; to?: string; children?: NavChild[] }
@@ -119,6 +120,9 @@ export default function Navbar({ dark = false }: NavbarProps) {
             <Icon name="chat" size={20} color={fg} />
             {unreadTotal > 0 && <span className="lun-badge">{unreadTotal}</span>}
           </button>
+        )}
+        {isAuthenticated && user?.role !== 'ADMIN' && (
+          <div className="lun-nav-hide"><NotificationBell iconColor={fg} /></div>
         )}
         {user?.role !== 'ADMIN' && (
           <button onClick={openCart} className="lun-icon-btn" aria-label="Panier">

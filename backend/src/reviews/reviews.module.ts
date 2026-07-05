@@ -4,11 +4,13 @@ import { ReviewsController } from './reviews.controller';
 import { ReviewsService } from './reviews.service';
 import { Review, ReviewSchema } from '../common/schemas/review.schema';
 import { AuthModule } from '../auth/auth.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
     MongooseModule.forFeature([{ name: Review.name, schema: ReviewSchema }]),
     AuthModule,
+    NotificationsModule,
   ],
   controllers: [ReviewsController],
   providers: [ReviewsService],

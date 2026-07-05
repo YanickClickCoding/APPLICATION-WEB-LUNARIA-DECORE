@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/useAuthStore'
 import { useChatStore, type OrderStatusEvent } from '@/stores/useChatStore'
 import { useToastStore } from '@/stores/useToastStore'
 import api from '@/services/api'
+import { useNotificationsStore } from '@/stores/useNotificationsStore'
 import { playNotificationSound, showSystemNotification, ensureNotificationPermission } from '@/utils/notify'
 
 /**
@@ -21,13 +22,17 @@ const ORDER_STATUS_LABELS: Record<string, string> = {
 export default function ChatListener() {
   const navigate = useNavigate()
   const { isAuthenticated, accessToken, user } = useAuthStore()
-  const { connect, disconnect, setUnreadTotal, setOnNotif, setOnOrderStatus } = useChatStore()
+  const { connect, disconnect, setUnreadTotal, setOnNotif, setOnOrderStatus, setOnAppNotif } = useChatStore()
   const toast = useToastStore()
   const qc = useQueryClient()
+  const refreshNotifs = useNotificationsStore((s) => s.refresh)
+  const prependNotif = useNotificationsStore((s) => s.prepend)
+  const resetNotifs = useNotificationsStore((s) => s.reset)
 
   useEffect(() => {
     if (!isAuthenticated || !accessToken) {
       disconnect()
+      resetNotifs()
       return
     }
 
@@ -42,10 +47,12 @@ export default function ChatListener() {
     // Compteur initial
     refreshUnread()
 
-    // Auto-réparation de la pastille : au retour de l'onglet au premier plan, on
-    // resynchronise le total (au cas où un event de notif aurait été raté pendant
-    // une coupure réseau / mise en veille).
-    const onVisible = () => { if (document.visibilityState === 'visible') refreshUnread() }
+    // Centre de notifications (événements métier) : chargement initial.
+    refreshNotifs()
+
+    // Auto-réparation des pastilles : au retour de l'onglet au premier plan, on
+    // resynchronise le total messages ET le centre de notifications.
+    const onVisible = () => { if (document.visibilityState === 'visible') { refreshUnread(); refreshNotifs() } }
     document.addEventListener('visibilitychange', onVisible)
 
     // Demande la permission des notifications système (comme WhatsApp).
@@ -64,6 +71,15 @@ export default function ChatListener() {
       showSystemNotification(title, notif.preview, () => navigate(target))
       // 4) Pastille : on recale sur la vérité serveur (plus fiable qu'un simple +1).
       refreshUnread()
+    })
+
+    // Notification d'événement métier reçue en temps réel (commande, paiement,
+    // planification, avis, nouveau client…) → centre de notifs + toast + son.
+    setOnAppNotif((n) => {
+      prependNotif(n)
+      toast.info(n.title, n.body)
+      playNotificationSound()
+      showSystemNotification(n.title, n.body, () => navigate(n.link || '/'))
     })
 
     // Suivi temps réel des commandes : l'admin fait évoluer un statut → on
@@ -91,6 +107,7 @@ export default function ChatListener() {
     return () => {
       setOnNotif(null)
       setOnOrderStatus(null)
+      setOnAppNotif(null)
       document.removeEventListener('visibilitychange', onVisible)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

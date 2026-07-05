@@ -13,6 +13,18 @@ export interface OrderStatusEvent {
   orderNumber?: string
 }
 
+/** Notification d'événement métier (commande, paiement, avis…), poussée via socket. */
+export interface AppNotification {
+  _id: string
+  type: string
+  title: string
+  body: string
+  link?: string
+  data?: Record<string, unknown>
+  isRead: boolean
+  createdAt: string
+}
+
 interface ChatState {
   socket: Socket | null
   unreadTotal: number
@@ -29,6 +41,9 @@ interface ChatState {
   /** Callback appelé quand le statut d'une commande change (temps réel). */
   onOrderStatus: ((e: OrderStatusEvent) => void) | null
   setOnOrderStatus: (cb: ((e: OrderStatusEvent) => void) | null) => void
+  /** Callback appelé à chaque notification d'événement métier (temps réel). */
+  onAppNotif: ((n: AppNotification) => void) | null
+  setOnAppNotif: (cb: ((n: AppNotification) => void) | null) => void
 }
 
 export const useChatStore = create<ChatState>((set, get) => ({
@@ -37,6 +52,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   activeConversation: null,
   onNotif: null,
   onOrderStatus: null,
+  onAppNotif: null,
 
   connect: (token) => {
     if (get().socket) return
@@ -128,6 +144,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
       get().onOrderStatus?.(e)
     })
 
+    // Notifications d'événements métier (commande, paiement, planification,
+    // avis…) poussées par le backend via notifyUser(userId, 'notification', …).
+    socket.on('notification', (n: AppNotification) => {
+      get().onAppNotif?.(n)
+    })
+
     set({ socket })
   },
 
@@ -142,4 +164,5 @@ export const useChatStore = create<ChatState>((set, get) => ({
   setActiveConversation: (id) => set({ activeConversation: id }),
   setOnNotif: (cb) => set({ onNotif: cb }),
   setOnOrderStatus: (cb) => set({ onOrderStatus: cb }),
+  setOnAppNotif: (cb) => set({ onAppNotif: cb }),
 }))

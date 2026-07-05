@@ -10,22 +10,38 @@ import {
   DecorationPlanning,
   PlanningDocument,
 } from '../common/schemas/planning.schema';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class PlanningService {
   constructor(
     @InjectModel(DecorationPlanning.name)
     private planningModel: Model<PlanningDocument>,
+    private notifications: NotificationsService,
   ) {}
 
   async create(userId: string, data: object) {
     const planningNumber = `PLAN-${new Date().getFullYear()}-${String(Date.now()).slice(-5)}`;
-    return this.planningModel.create({
+    const planning = await this.planningModel.create({
       ...data,
       client: userId,
       planningNumber,
       statusHistory: [{ status: 'EN_ATTENTE', date: new Date() }],
     });
+
+    // Notifie les admins : nouvelle demande de planification / devis.
+    const eventType = (data as { eventType?: string }).eventType;
+    this.notifications
+      .createForAdmins({
+        type: 'NOUVELLE_PLANIFICATION',
+        title: 'Nouvelle demande de planification',
+        body: `${planningNumber}${eventType ? ` · ${eventType}` : ''}`,
+        link: '/admin/planning',
+        data: { planningId: String(planning._id), planningNumber },
+      })
+      .catch(() => {});
+
+    return planning;
   }
 
   async findByClient(userId: string, page = 1, limit = 10) {

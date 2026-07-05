@@ -329,6 +329,8 @@
 .lun-search:focus-within { border-color: var(--coral); box-shadow: 0 0 0 3px rgba(255,45,142,.14); }
 .lun-search input { border: none; outline: none; background: transparent; font-size: 14px; flex: 1; font-family: var(--sans); color: var(--ink); }
 .lun-chips { display: flex; gap: 10px; padding-bottom: 8px; flex-wrap: wrap; }
+.lun-chip-more { display: inline-flex; align-items: center; gap: 6px; font: inherit; cursor: pointer;
+  border-style: dashed; color: var(--coral-deep); font-weight: 600; }
 
 /* Sélecteur de catégorie déroulant — visible uniquement sur mobile */
 .lun-cat-select { display: none; position: relative; }

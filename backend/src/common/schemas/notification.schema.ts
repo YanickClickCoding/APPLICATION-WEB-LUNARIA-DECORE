@@ -9,6 +9,7 @@ export class Notification {
   user: Types.ObjectId;
   @Prop({
     enum: [
+      // ── Événements destinés au CLIENT ──
       'COMMANDE_CONFIRMEE',
       'COMMANDE_LIVREE',
       'PAIEMENT_CONFIRME',
@@ -17,12 +18,21 @@ export class Notification {
       'PLANNING_CONFIRME',
       'NOUVEAU_MESSAGE',
       'LIVRAISON_EN_ROUTE',
+      // ── Événements destinés à l'ADMIN ──
+      'NOUVELLE_COMMANDE',
+      'NOUVEAU_PAIEMENT',
+      'NOUVELLE_PLANIFICATION',
+      'NOUVEL_AVIS',
+      'NOUVEAU_CLIENT',
     ],
   })
   type: string;
   @Prop({ required: true }) title: string;
   @Prop({ required: true }) body: string;
   @Prop({ type: Object }) data: object;
+  // Lien interne vers la ressource concernée (ex: /admin/orders) pour le clic
+  // depuis le centre de notifications.
+  @Prop() link: string;
   @Prop({ default: false }) isRead: boolean;
   @Prop() readAt: Date;
 }

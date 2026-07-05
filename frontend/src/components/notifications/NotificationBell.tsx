@@ -1,0 +1,115 @@
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import Icon from '@/components/ui/Icon'
+import { useNotificationsStore } from '@/stores/useNotificationsStore'
+import type { AppNotification } from '@/stores/useChatStore'
+
+// Icône + couleur par type d'événement.
+const TYPE_META: Record<string, { icon: string; color: string }> = {
+  NOUVELLE_COMMANDE: { icon: 'cart', color: '#ff2d8e' },
+  NOUVEAU_PAIEMENT: { icon: 'card', color: '#2c9c5e' },
+  NOUVELLE_PLANIFICATION: { icon: 'cal', color: '#7b61ff' },
+  NOUVEL_AVIS: { icon: 'star', color: '#f5a623' },
+  NOUVEAU_CLIENT: { icon: 'user', color: '#2b9fd6' },
+  PAIEMENT_CONFIRME: { icon: 'card', color: '#2c9c5e' },
+  COMMANDE_CONFIRMEE: { icon: 'cart', color: '#2c9c5e' },
+  COMMANDE_LIVREE: { icon: 'truck', color: '#2c9c5e' },
+  LIVRAISON_EN_ROUTE: { icon: 'truck', color: '#7b61ff' },
+  PLANNING_CONFIRME: { icon: 'cal', color: '#2c9c5e' },
+  DEVIS_RECU: { icon: 'cal', color: '#7b61ff' },
+}
+
+const timeAgo = (d: string) => {
+  const diff = Date.now() - new Date(d).getTime()
+  const m = Math.floor(diff / 60000)
+  if (m < 1) return "à l'instant"
+  if (m < 60) return `il y a ${m} min`
+  const h = Math.floor(m / 60)
+  if (h < 24) return `il y a ${h} h`
+  const j = Math.floor(h / 24)
+  return `il y a ${j} j`
+}
+
+interface Props {
+  /** Couleur de l'icône cloche (adaptée au fond admin sombre vs clair). */
+  iconColor?: string
+}
+
+export default function NotificationBell({ iconColor = 'var(--ink)' }: Props) {
+  const navigate = useNavigate()
+  const { items, unread, refresh, markAllRead, markRead, remove } = useNotificationsStore()
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    if (items.length === 0) refresh()
+    const onClick = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false) }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', onClick)
+    document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('mousedown', onClick); document.removeEventListener('keydown', onKey) }
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onItemClick = (n: AppNotification) => {
+    if (!n.isRead) markRead(n._id)
+    if (n.link) { setOpen(false); navigate(n.link) }
+  }
+
+  return (
+    <div ref={ref} style={{ position: 'relative' }}>
+      <button type="button" onClick={() => setOpen((v) => !v)}
+        aria-label={unread > 0 ? `Notifications, ${unread} non lues` : 'Notifications'}
+        aria-haspopup="true" aria-expanded={open}
+        style={{ position: 'relative', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', padding: 4 }}>
+        <Icon name="bell" size={22} color={iconColor} />
+        {unread > 0 && (
+          <span style={{ position: 'absolute', top: -2, right: -2, background: 'var(--coral)', color: '#fff', fontSize: 10, fontWeight: 700, minWidth: 17, height: 17, borderRadius: 9, padding: '0 4px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            {unread > 9 ? '9+' : unread}
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <div role="menu" style={{ position: 'absolute', top: 'calc(100% + 10px)', right: 0, zIndex: 200, width: 360, maxWidth: '90vw', maxHeight: '70vh', display: 'flex', flexDirection: 'column', background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-md)', boxShadow: 'var(--sh-lg)', overflow: 'hidden' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderBottom: '1px solid var(--line-2)' }}>
+            <strong style={{ fontSize: 15, color: 'var(--ink)' }}>Notifications</strong>
+            {unread > 0 && (
+              <button type="button" onClick={() => markAllRead()} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--coral)', fontSize: 12.5, fontWeight: 600 }}>
+                Tout marquer lu
+              </button>
+            )}
+          </div>
+
+          <div style={{ overflowY: 'auto' }}>
+            {items.length === 0 && (
+              <div style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--muted-2)', fontSize: 13.5 }}>
+                Aucune notification pour le moment.
+              </div>
+            )}
+            {items.map((n) => {
+              const meta = TYPE_META[n.type] ?? { icon: 'bell', color: 'var(--muted)' }
+              return (
+                <div key={n._id} onClick={() => onItemClick(n)}
+                  style={{ display: 'flex', gap: 12, padding: '12px 16px', borderBottom: '1px solid var(--line-2)', cursor: n.link ? 'pointer' : 'default', background: n.isRead ? 'transparent' : 'var(--coral-soft)' }}>
+                  <div style={{ width: 34, height: 34, flexShrink: 0, borderRadius: '50%', background: 'var(--ivory-2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <Icon name={meta.icon} size={17} color={meta.color} />
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--ink)' }}>{n.title}</div>
+                    <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 1, wordBreak: 'break-word' }}>{n.body}</div>
+                    <div style={{ fontSize: 11, color: 'var(--muted-2)', marginTop: 3 }}>{timeAgo(n.createdAt)}</div>
+                  </div>
+                  <button type="button" aria-label="Supprimer la notification" onClick={(e) => { e.stopPropagation(); remove(n._id) }}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted-2)', display: 'flex', alignSelf: 'flex-start', padding: 2 }}>
+                    <Icon name="close" size={14} />
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

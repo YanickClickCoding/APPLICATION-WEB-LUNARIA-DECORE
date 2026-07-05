@@ -5,12 +5,14 @@ import { PaymentsService } from './payments.service';
 import { Payment, PaymentSchema } from '../common/schemas/payment.schema';
 import { AuthModule } from '../auth/auth.module';
 import { OrdersModule } from '../orders/orders.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
     MongooseModule.forFeature([{ name: Payment.name, schema: PaymentSchema }]),
     AuthModule,
     OrdersModule,
+    NotificationsModule,
   ],
   controllers: [PaymentsController],
   providers: [PaymentsService],

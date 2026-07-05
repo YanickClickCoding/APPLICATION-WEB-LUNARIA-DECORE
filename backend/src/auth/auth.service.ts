@@ -14,6 +14,7 @@ import * as QRCode from 'qrcode';
 import { User, UserDocument } from '../common/schemas/user.schema';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { AdminEventsService } from '../notifications/admin-events.service';
 
 const TOTP_ISSUER = 'LUNARIA';
 
@@ -23,6 +24,8 @@ export class AuthService {
     @InjectModel(User.name) private userModel: Model<UserDocument>,
     private jwtService: JwtService,
     private config: ConfigService,
+    // Service léger (sans socket ni cycle) pour notifier les admins.
+    private adminEvents: AdminEventsService,
   ) {}
 
   /** Normalise un email pour le rendre insensible à la casse/espaces. */
@@ -44,6 +47,17 @@ export class AuthService {
       password: hashed,
       isVerified: true,
     });
+
+    // Notifie les admins : nouveau client inscrit.
+    this.adminEvents
+      .notifyAdmins({
+        type: 'NOUVEAU_CLIENT',
+        title: 'Nouveau client',
+        body: `${dto.firstName} ${dto.lastName} vient de s'inscrire.`,
+        link: '/admin/clients',
+        data: { userId: String(user._id) },
+      })
+      .catch(() => {});
 
     // Compte actif immédiatement ; la sécurisation se fait via la double
     // authentification (Google Authenticator), proposée juste après l'inscription.

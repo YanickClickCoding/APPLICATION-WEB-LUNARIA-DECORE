@@ -11,6 +11,7 @@ import { Model } from 'mongoose';
 import { kkiapay } from '@kkiapay-org/nodejs-sdk';
 import { Payment, PaymentDocument } from '../common/schemas/payment.schema';
 import { OrdersService } from '../orders/orders.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 interface InitiateDto {
   userId: string;
@@ -37,7 +38,38 @@ export class PaymentsService {
     @InjectModel(Payment.name) private paymentModel: Model<PaymentDocument>,
     private config: ConfigService,
     private orders: OrdersService,
+    private notifications: NotificationsService,
   ) {}
+
+  /**
+   * Notifie (une seule fois) l'admin d'un paiement reçu et le client que son
+   * paiement est confirmé. Tolérant aux erreurs : ne bloque jamais le paiement.
+   */
+  private async notifyPaymentConfirmed(payment: PaymentDocument) {
+    const amount = Number(payment.amount).toLocaleString('fr-FR');
+    // Admin : nouveau paiement reçu
+    this.notifications
+      .createForAdmins({
+        type: 'NOUVEAU_PAIEMENT',
+        title: 'Paiement reçu',
+        body: `${amount} FCFA · ${payment.type ?? 'Paiement'} confirmé`,
+        link: '/admin/payments',
+        data: { paymentId: String(payment._id), orderId: String(payment.order ?? '') },
+      })
+      .catch(() => {});
+    // Client : son paiement est confirmé
+    if (payment.client) {
+      this.notifications
+        .createForUser(String(payment.client), {
+          type: 'PAIEMENT_CONFIRME',
+          title: 'Paiement confirmé',
+          body: `Votre paiement de ${amount} FCFA a bien été reçu. Merci !`,
+          link: '/compte/commandes',
+          data: { paymentId: String(payment._id), orderId: String(payment.order ?? '') },
+        })
+        .catch(() => {});
+    }
+  }
 
   /**
    * Quand un paiement est confirmé, on confirme aussi la commande liée :
@@ -153,6 +185,7 @@ export class PaymentsService {
       throw new BadRequestException(payment.failReason || 'Paiement non confirmé');
     }
     await this.confirmLinkedOrder(payment);
+    await this.notifyPaymentConfirmed(payment);
     return payment;
   }
 
@@ -189,6 +222,7 @@ export class PaymentsService {
         target.metadata = v as unknown as object;
         await target.save();
         await this.confirmLinkedOrder(target);
+        await this.notifyPaymentConfirmed(target);
       }
     } catch {
       /* on laisse le paiement en attente : la vérif front aura le dernier mot */

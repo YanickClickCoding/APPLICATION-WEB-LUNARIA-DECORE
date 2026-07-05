@@ -7,6 +7,7 @@ import {
   PlanningSchema,
 } from '../common/schemas/planning.schema';
 import { AuthModule } from '../auth/auth.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { AuthModule } from '../auth/auth.module';
       { name: DecorationPlanning.name, schema: PlanningSchema },
     ]),
     AuthModule,
+    NotificationsModule,
   ],
   controllers: [PlanningController],
   providers: [PlanningService],

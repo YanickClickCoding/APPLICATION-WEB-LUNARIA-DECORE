@@ -12,10 +12,13 @@ export const CONTACT = {
   facebook: 'https://www.facebook.com/profile.php?id=100063862703772',
   tiktok: 'https://www.tiktok.com/@lunaria07.cotonou', // ← à confirmer / remplacer
 
-  // Google Maps — embed (iframe) centré sur Vèdoko, Cotonou (sans clé API)
-  // TODO: remplacer par le lien d'intégration exact si le client en fournit un
+  // Google Maps — fiche établissement officielle « Lunaria Cotonou »
+  // (issue du lien partagé https://share.google/BJC2svuy0v0k2NKLD → kgmid /g/11q1rkf_f4).
+  // Embed (iframe) sans clé API, centré sur l'établissement enregistré.
   mapsEmbed:
-    'https://www.google.com/maps?q=V%C3%A8doko%2C%20Cotonou%2C%20B%C3%A9nin&output=embed',
-  // Lien "Ouvrir dans Maps"
-  mapsLink: 'https://www.google.com/maps/search/?api=1&query=V%C3%A8doko%2C+Cotonou%2C+B%C3%A9nin',
+    'https://www.google.com/maps?q=Lunaria+Cotonou&output=embed',
+  // Lien "Ouvrir dans Maps" — recherche la fiche « Lunaria Cotonou »
+  mapsLink: 'https://www.google.com/maps/search/?api=1&query=Lunaria+Cotonou',
+  // Lien partagé d'origine (fiche Google de l'établissement)
+  mapsShare: 'https://share.google/BJC2svuy0v0k2NKLD',
 }

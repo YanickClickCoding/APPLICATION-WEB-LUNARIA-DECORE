@@ -34,7 +34,9 @@ export default function Footer() {
                 </span>
               ))}
             </div>
-            <span className="lun-footer-link" style={{ marginBottom: 0 }}>Adresse : Cotonou, Bénin</span>
+            <a href={CONTACT.mapsShare} target="_blank" rel="noopener noreferrer" className="lun-footer-link" style={{ marginBottom: 0, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Icon name="pin" size={14} /> Adresse : {CONTACT.address} — voir sur Maps
+            </a>
           </div>
         </div>
 

@@ -21,6 +21,11 @@ export class NotificationsController {
     return this.notificationsService.findByUser(String(user._id));
   }
 
+  @Get('unread')
+  unread(@CurrentUser() user: UserDocument) {
+    return this.notificationsService.unreadCount(String(user._id));
+  }
+
   @Patch('read')
   markAllRead(@CurrentUser() user: UserDocument) {
     return this.notificationsService.markAllRead(String(user._id));

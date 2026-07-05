@@ -5,6 +5,7 @@ import { useChatStore } from '@/stores/useChatStore'
 import Icon from '@/components/ui/Icon'
 import Logo from '@/components/ui/Logo'
 import AdminGlobalSearch from '@/components/layout/AdminGlobalSearch'
+import NotificationBell from '@/components/notifications/NotificationBell'
 import { clickable } from '@/hooks/useClickable'
 
 interface NavItem { label: string; to: string; icon: string; badge?: boolean }
@@ -183,14 +184,7 @@ export default function AdminLayout() {
 
           <AdminGlobalSearch />
           <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
-            <button onClick={() => navigate('/admin/messages')} aria-label={unreadTotal > 0 ? `Notifications, ${unreadTotal} non lues` : 'Notifications'} style={{ position: 'relative', background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}>
-              <Icon name="bell" size={20} color="var(--muted)" />
-              {unreadTotal > 0 && (
-                <span style={{ position: 'absolute', top: -5, right: -6, background: 'var(--coral)', color: '#fff', fontSize: 9, fontWeight: 700, minWidth: 15, height: 15, borderRadius: 8, padding: '0 4px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  {unreadTotal}
-                </span>
-              )}
-            </button>
+            <NotificationBell iconColor="var(--muted)" />
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <div style={{ width: 34, height: 34, borderRadius: '50%', background: 'var(--coral-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--coral)', fontWeight: 700, fontSize: 14 }}>A</div>
               <span className="lun-admin-username" style={{ fontSize: 13.5, fontWeight: 600 }}>Admin</span>

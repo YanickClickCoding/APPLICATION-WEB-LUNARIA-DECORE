@@ -7,6 +7,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Order, OrderDocument } from '../common/schemas/order.schema';
 import { MessagingGateway } from '../messaging/messaging.gateway';
+import { NotificationsService } from '../notifications/notifications.service';
 
 interface CreateOrderDto {
   userId: string;
@@ -33,6 +34,7 @@ export class OrdersService {
   constructor(
     @InjectModel(Order.name) private orderModel: Model<OrderDocument>,
     private gateway: MessagingGateway,
+    private notifications: NotificationsService,
   ) {}
 
   async create(dto: CreateOrderDto) {
@@ -43,7 +45,27 @@ export class OrdersService {
       orderNumber,
       statusHistory: [{ status: 'EN_ATTENTE', date: new Date() }],
     });
-    return order.populate('client', 'firstName lastName phone email');
+    const populated = await order.populate(
+      'client',
+      'firstName lastName phone email',
+    );
+
+    // Notifie les admins : nouvelle commande (centre de notifications + temps réel).
+    const client: any = populated.client;
+    const clientName = client
+      ? `${client.firstName ?? ''} ${client.lastName ?? ''}`.trim()
+      : 'Un client';
+    this.notifications
+      .createForAdmins({
+        type: 'NOUVELLE_COMMANDE',
+        title: 'Nouvelle commande',
+        body: `${clientName} · ${orderNumber} · ${dto.total.toLocaleString('fr-FR')} FCFA`,
+        link: '/admin/orders',
+        data: { orderId: String(order._id), orderNumber },
+      })
+      .catch(() => {});
+
+    return populated;
   }
 
   async findByClient(userId: string, page = 1, limit = 10) {

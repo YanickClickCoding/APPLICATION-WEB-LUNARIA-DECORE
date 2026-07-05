@@ -24,6 +24,9 @@ export default function CataloguePage() {
   const sortRef = useRef<HTMLDivElement>(null)
   const [catOpen, setCatOpen] = useState(false)
   const catRef = useRef<HTMLDivElement>(null)
+  // Sur PC : au-delà de ce nombre de catégories, on replie derrière « Voir plus »
+  const CHIPS_VISIBLE = 8
+  const [showAllCats, setShowAllCats] = useState(false)
   const searchInputRef = useRef<HTMLInputElement>(null)
 
   // Arrivée depuis le bouton "Rechercher" de la navbar (?focus=search) : place le curseur dans le champ.
@@ -153,9 +156,26 @@ export default function CataloguePage() {
 
       <div className="lun-chips">
         <span className={`chip ${!categoryId ? 'chip-active' : ''}`} onClick={() => setCategory(undefined)}>Tout</span>
-        {categories?.map((c) => (
-          <span key={c._id} className={`chip ${categoryId === c._id ? 'chip-active' : ''}`} onClick={() => setCategory(c._id)}>{c.name}</span>
-        ))}
+        {(() => {
+          const list = categories ?? []
+          // On garde toujours visible la catégorie sélectionnée, même si elle est
+          // au-delà du seuil (sinon on ne verrait plus quel filtre est actif).
+          const visible = showAllCats ? list : list.filter((c, i) => i < CHIPS_VISIBLE || c._id === categoryId)
+          const hiddenCount = list.length - list.filter((c, i) => i < CHIPS_VISIBLE || c._id === categoryId).length
+          return (
+            <>
+              {visible.map((c) => (
+                <span key={c._id} className={`chip ${categoryId === c._id ? 'chip-active' : ''}`} onClick={() => setCategory(c._id)}>{c.name}</span>
+              ))}
+              {hiddenCount > 0 && (
+                <button type="button" className="chip lun-chip-more" onClick={() => setShowAllCats((v) => !v)}>
+                  {showAllCats ? 'Voir moins' : `Voir plus (${hiddenCount})`}
+                  <Icon name="chevd" size={14} style={{ transform: showAllCats ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }} />
+                </button>
+              )}
+            </>
+          )
+        })()}
       </div>
 
       <div className="lun-cat-bar">
