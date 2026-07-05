@@ -47,10 +47,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
       import.meta.env.VITE_SOCKET_URL || import.meta.env.VITE_API_URL || ''
     const socket = io(`${base}/chat`, {
       auth: { token },
-      // Polling d'abord PUIS upgrade WebSocket : c'est le mode le plus robuste
-      // derrière un proxy (Railway/Vercel). Forcer 'websocket' en premier peut
-      // échouer silencieusement sur certains réseaux → pas de temps réel du tout.
-      transports: ['polling', 'websocket'],
+      // POLLING UNIQUEMENT (pas d'upgrade WebSocket). Derrière le proxy Railway,
+      // l'upgrade wss échoue (« WebSocket is closed before connection established »,
+      // HTTP 400) ET fait tomber toute la session (io server disconnect) → aucun
+      // temps réel. Le long-polling est parfaitement suffisant pour du chat et
+      // passe partout. On désactive donc explicitement l'upgrade.
+      transports: ['polling'],
+      upgrade: false,
       // Reconnexion automatique agressive : indispensable au « temps réel » après
       // une coupure réseau, une mise en veille ou un proxy qui ferme la connexion.
       reconnection: true,
