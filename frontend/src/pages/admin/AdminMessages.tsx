@@ -18,6 +18,8 @@ export default function AdminMessages() {
   const [active, setActive] = useState<Conversation | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
   const [text, setText] = useState('')
+  const [typing, setTyping] = useState(false)
+  const typingHideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const threadRef = useRef<HTMLDivElement>(null)
 
@@ -69,6 +71,7 @@ export default function AdminMessages() {
   const open = (c: Conversation) => {
     setActive(c)
     setActiveConversation(c._id)
+    setTyping(false)
     // Optimiste : on efface tout de suite le badge non-lu de cette conv
     setConvs((prev) => prev.map((x) => (x._id === c._id ? { ...x, adminUnread: 0 } : x)))
     api.get<{ data: Message[] }>(`/conversations/${c._id}/messages`).then((r) => { setMessages(r.data.data); scrollDown() })
@@ -88,7 +91,18 @@ export default function AdminMessages() {
       setOnline(d.userId, d.isOnline)
     }
 
+    // Le client tape → on affiche les trois pointillés (auto-masqués après 2,5 s
+    // sans nouvel event). On ne réagit qu'au rôle CLIENT (pas à nos propres events).
+    const onTyping = (d: { role?: string }) => {
+      if (d?.role === 'ADMIN') return
+      setTyping(true)
+      if (typingHideTimer.current) clearTimeout(typingHideTimer.current)
+      typingHideTimer.current = setTimeout(() => setTyping(false), 2500)
+    }
+
     const onNew = (m: Message) => {
+      // Un message vient d'arriver → la personne a fini de taper.
+      setTyping(false)
       if (active && m.conversation === active._id) {
         setMessages((prev) => {
           if (prev.some((x) => x._id === m._id)) return prev
@@ -144,6 +158,7 @@ export default function AdminMessages() {
 
     socket.on('connect', onConnect)
     socket.on('user_presence', onPresence)
+    socket.on('user_typing', onTyping)
     socket.on('new_message', onNew)
     socket.on('message_notification', onNotif)
     socket.on('message_seen', onMessageSeen)
@@ -152,6 +167,7 @@ export default function AdminMessages() {
     return () => {
       socket.off('connect', onConnect)
       socket.off('user_presence', onPresence)
+      socket.off('user_typing', onTyping)
       socket.off('new_message', onNew)
       socket.off('message_notification', onNotif)
       socket.off('message_seen', onMessageSeen)
@@ -312,6 +328,11 @@ export default function AdminMessages() {
                     </div>
                   )
                 })}
+                {typing && (
+                  <div style={{ alignSelf: 'flex-start', background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 16, padding: '12px 16px', display: 'flex', gap: 4 }}>
+                    {[0, 1, 2].map((i) => <span key={i} className="lun-typing-dot" style={{ animationDelay: `${i * 0.15}s` }} />)}
+                  </div>
+                )}
                 <div ref={bottomRef} />
               </div>
 
@@ -330,6 +351,11 @@ export default function AdminMessages() {
           )}
         </section>
       </div>
+
+      <style>{`
+        .lun-typing-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted-2); display: inline-block; animation: lunBlink 1s infinite; }
+        @keyframes lunBlink { 0%,100% { opacity: .3; transform: translateY(0) } 50% { opacity: 1; transform: translateY(-3px) } }
+      `}</style>
     </div>
   )
 }
