@@ -22,6 +22,8 @@ export default function CataloguePage() {
   const [search, setSearch] = useState('')
   const [sortOpen, setSortOpen] = useState(false)
   const sortRef = useRef<HTMLDivElement>(null)
+  const [catOpen, setCatOpen] = useState(false)
+  const catRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
 
   // Arrivée depuis le bouton "Rechercher" de la navbar (?focus=search) : place le curseur dans le champ.
@@ -54,7 +56,9 @@ export default function CataloguePage() {
     if (id) p.set('category', id); else p.delete('category')
     p.set('page', '1')
     setSearchParams(p)
+    setCatOpen(false)
   }
+  const catLabel = categories?.find((c) => c._id === categoryId)?.name ?? 'Tout'
   const setPage = (n: number) => {
     const p = new URLSearchParams(searchParams)
     p.set('page', String(n))
@@ -78,6 +82,16 @@ export default function CataloguePage() {
     document.addEventListener('keydown', onKey)
     return () => { document.removeEventListener('mousedown', onClick); document.removeEventListener('keydown', onKey) }
   }, [sortOpen])
+
+  // Idem pour le menu déroulant des catégories (version mobile)
+  useEffect(() => {
+    if (!catOpen) return
+    const onClick = (e: MouseEvent) => { if (catRef.current && !catRef.current.contains(e.target as Node)) setCatOpen(false) }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setCatOpen(false) }
+    document.addEventListener('mousedown', onClick)
+    document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('mousedown', onClick); document.removeEventListener('keydown', onKey) }
+  }, [catOpen])
 
   // Array.isArray : si l'API ne répond pas (ou renvoie du HTML via le rewrite
   // SPA quand le backend est absent), data.data n'est pas un tableau → on évite
@@ -112,7 +126,31 @@ export default function CataloguePage() {
         </div>
       </div>
 
-      {/* Filtres catégories */}
+      {/* Filtres catégories — menu déroulant sur mobile, puces sur desktop */}
+      <div className="lun-cat-select" ref={catRef}>
+        <button type="button" className="lun-cat-select-btn" onClick={() => setCatOpen((v) => !v)}
+          aria-haspopup="listbox" aria-expanded={catOpen}>
+          <span><span className="lun-cat-select-lbl">Catégorie :</span> {catLabel}</span>
+          <Icon name="chevd" size={16} />
+        </button>
+        {catOpen && (
+          <ul role="listbox" aria-label="Filtrer par catégorie" className="lun-cat-select-menu">
+            <li role="option" aria-selected={!categoryId}>
+              <button type="button" className={!categoryId ? 'is-active' : ''} onClick={() => setCategory(undefined)}>
+                Tout {!categoryId && <Icon name="check" size={15} color="var(--coral-deep)" />}
+              </button>
+            </li>
+            {categories?.map((c) => (
+              <li key={c._id} role="option" aria-selected={categoryId === c._id}>
+                <button type="button" className={categoryId === c._id ? 'is-active' : ''} onClick={() => setCategory(c._id)}>
+                  {c.name} {categoryId === c._id && <Icon name="check" size={15} color="var(--coral-deep)" />}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
       <div className="lun-chips">
         <span className={`chip ${!categoryId ? 'chip-active' : ''}`} onClick={() => setCategory(undefined)}>Tout</span>
         {categories?.map((c) => (

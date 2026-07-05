@@ -179,7 +179,7 @@ export default function HomePage() {
           <div className="grid grid-3 lun-cat-grid">
             {occasions.map((c) => (
               <Link key={c._id} to={`/catalogue?category=${c._id}`} className="tile lun-cat-tile">
-                <img src={c.image || catImage(c.slug)} alt={c.name} />
+                <img src={c.image || catImage(c.slug)} alt={c.name} loading="lazy" />
                 <div className="tile-overlay"><span className="tile-label">{c.name}</span></div>
               </Link>
             ))}
