@@ -1,4 +1,9 @@
-import { lazy, type ComponentType } from 'react'
+import { lazy } from 'react'
+
+// Type exact de l'argument attendu par React.lazy : () => Promise<{ default: Composant }>.
+// On le réutilise pour ne PAS recontraindre les props (AuthPage a une prop
+// `initialMode`, etc.) — c'est React.lazy qui infère le bon type de composant.
+type LazyFactory = Parameters<typeof lazy>[0]
 
 /**
  * Erreur de « chunk périmé » : survient quand un onglet ouvert sur une ANCIENNE
@@ -49,9 +54,7 @@ export function reloadOnceForStaleChunk(): boolean {
  * la récupération la plus fiable pour une SPA hébergée derrière un CDN qui purge
  * les anciens fichiers à chaque déploiement (Vercel, Netlify…).
  */
-export function lazyWithRetry<T extends ComponentType<unknown>>(
-  factory: () => Promise<{ default: T }>,
-) {
+export function lazyWithRetry(factory: LazyFactory) {
   return lazy(async () => {
     try {
       return await factory()
@@ -59,7 +62,7 @@ export function lazyWithRetry<T extends ComponentType<unknown>>(
       if (isStaleChunkError(error) && reloadOnceForStaleChunk()) {
         // Le reload est en cours : on renvoie une promesse qui ne résout jamais
         // pour éviter d'afficher un écran d'erreur pendant le rechargement.
-        return await new Promise<{ default: T }>(() => {})
+        return await new Promise<never>(() => {})
       }
       throw error
     }
