@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
+import ReadReceipt from '@/components/chat/ReadReceipt'
 import api from '@/services/api'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useChatStore } from '@/stores/useChatStore'
@@ -228,26 +229,26 @@ export default function MessagesPage() {
                   background: mine ? 'var(--coral)' : 'var(--paper)', color: mine ? '#fff' : 'var(--ink)',
                   border: mine ? 'none' : '1px solid var(--line-2)', borderRadius: 16,
                   borderBottomRightRadius: mine ? 4 : 16, borderBottomLeftRadius: mine ? 16 : 4,
-                  padding: '11px 15px', fontSize: 14.5, lineHeight: 1.5, boxShadow: 'var(--sh-sm)' }}>
-                  {m.content}
+                  padding: '8px 12px 6px', fontSize: 14.5, lineHeight: 1.5, boxShadow: 'var(--sh-sm)' }}>
+                  <span>{m.content}</span>
+                  {/* Heure + accusé de lecture, groupés en bas à droite DANS la bulle (façon WhatsApp) */}
+                  <span style={{ float: 'right', display: 'inline-flex', alignItems: 'center', gap: 4, margin: '6px 0 -1px 10px', fontSize: 10.5, color: mine ? 'rgba(255,255,255,0.75)' : 'var(--muted-2)', userSelect: 'none' }}>
+                    {time(m.createdAt)}
+                    {mine && !failed[m._id] && (
+                      String(m._id).startsWith('temp-')
+                        ? <ReadReceipt status="sending" onColor />
+                        : <ReadReceipt status={m.readBy?.some((id) => String(id) !== String(user?._id)) ? 'read' : 'sent'} onColor />
+                    )}
+                  </span>
                 </div>
-                <div style={{ fontSize: 10.5, color: 'var(--muted-2)', marginTop: 3, textAlign: mine ? 'right' : 'left', display: 'flex', alignItems: 'center', justifyContent: mine ? 'flex-end' : 'flex-start', gap: 6 }}>
-                  {mine && (() => {
-                    const isTemp = String(m._id).startsWith('temp-')
-                    if (failed[m._id]) {
-                      return (
-                        <span style={{ color: 'var(--coral-deep)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                          Échec
-                          <button type="button" onClick={() => retry(m._id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--coral)', fontWeight: 700, textDecoration: 'underline', padding: 0, fontSize: 10.5 }}>Réessayer</button>
-                        </span>
-                      )
-                    }
-                    if (isTemp) return <span style={{ color: 'var(--muted-2)', fontWeight: 700 }}>Envoi…</span>
-                    const seen = m.readBy?.some((id) => String(id) !== String(user?._id))
-                    return <span style={{ color: seen ? '#2c9c5e' : 'var(--muted-2)', fontWeight: 700 }}>{seen ? 'Vu' : 'Envoyé'}</span>
-                  })()}
-                  <span>{time(m.createdAt)}</span>
-                </div>
+                {mine && failed[m._id] && (
+                  <div style={{ fontSize: 10.5, marginTop: 3, textAlign: 'right' }}>
+                    <span style={{ color: 'var(--coral-deep)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      Échec
+                      <button type="button" onClick={() => retry(m._id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--coral)', fontWeight: 700, textDecoration: 'underline', padding: 0, fontSize: 10.5 }}>Réessayer</button>
+                    </span>
+                  </div>
+                )}
               </div>
             )
           })}
