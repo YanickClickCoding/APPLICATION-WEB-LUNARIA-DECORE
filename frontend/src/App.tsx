@@ -1,5 +1,6 @@
 import { Routes, Route } from 'react-router-dom'
-import { Suspense, lazy, useEffect } from 'react'
+import { Suspense, useEffect } from 'react'
+import { lazyWithRetry as lazy } from '@/utils/lazyWithRetry'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useCartStore } from '@/stores/useCartStore'
 import PublicLayout from '@/components/layout/PublicLayout'

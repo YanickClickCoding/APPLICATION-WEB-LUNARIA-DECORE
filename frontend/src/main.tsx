@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import App from './App'
+import { isStaleChunkError, reloadOnceForStaleChunk } from '@/utils/lazyWithRetry'
 import './index.css'
 import './styles/lunaria-tokens.css'
 import './styles/pages.css'
@@ -13,18 +14,28 @@ const queryClient = new QueryClient({
   },
 })
 
-// Erreur de chunk manquant : survient quand un onglet ouvert sur une ANCIENNE
-// version demande un fichier lazy supprimé par un nouveau déploiement. Le fix
-// est simplement de recharger sur la nouvelle version.
-function isStaleChunkError(error: Error): boolean {
-  const msg = `${error?.message ?? ''}`
-  return (
-    /dynamically imported module/i.test(msg) ||
-    /Failed to fetch/i.test(msg) ||
-    /Loading chunk .* failed/i.test(msg) ||
-    /Importing a module script failed/i.test(msg)
-  )
-}
+// ─── Filet de sécurité global contre les chunks périmés ──────────────
+// Trois couches attrapent la même panne (fichier lazy supprimé par un
+// déploiement récent) à des moments différents, pour qu'AUCUN écran d'erreur
+// brut n'atteigne l'utilisateur :
+//   1. lazyWithRetry (dans App.tsx) — au moment de l'import de la page ;
+//   2. vite:preloadError — quand Vite précharge un chunk et échoue ;
+//   3. window 'error' / 'unhandledrejection' — filet ultime.
+// Chaque couche délègue à reloadOnceForStaleChunk() qui recharge sur la version
+// à jour, avec un garde-fou temporel anti-boucle.
+window.addEventListener('vite:preloadError', (e) => {
+  e.preventDefault() // empêche l'erreur non gérée par défaut
+  reloadOnceForStaleChunk()
+})
+window.addEventListener('unhandledrejection', (e) => {
+  if (isStaleChunkError(e.reason)) {
+    e.preventDefault()
+    reloadOnceForStaleChunk()
+  }
+})
+window.addEventListener('error', (e) => {
+  if (isStaleChunkError(e.error ?? e.message)) reloadOnceForStaleChunk()
+})
 
 // Error Boundary — évite la page blanche ; message générique en prod.
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
@@ -32,12 +43,10 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
   static getDerivedStateFromError(error: Error) { return { error } }
 
   componentDidCatch(error: Error) {
-    // Chunk périmé après un déploiement : on recharge une seule fois,
-    // automatiquement (un garde-fou en sessionStorage évite la boucle infinie).
-    if (isStaleChunkError(error) && !sessionStorage.getItem('lun-reloaded')) {
-      sessionStorage.setItem('lun-reloaded', '1')
-      window.location.reload()
-    }
+    // Ultime recours si un chunk périmé remonte jusqu'ici : on recharge sur la
+    // version à jour (le garde-fou temporel de reloadOnceForStaleChunk évite la
+    // boucle infinie tout en autorisant une reprise à chaque déploiement).
+    if (isStaleChunkError(error)) reloadOnceForStaleChunk()
   }
 
   render() {
@@ -54,7 +63,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
               Si le problème persiste, réessayez dans un moment.
             </p>
             <button
-              onClick={() => { sessionStorage.removeItem('lun-reloaded'); window.location.reload() }}
+              onClick={() => { try { sessionStorage.removeItem('lun-stale-reload-at') } catch { /* noop */ }; window.location.reload() }}
               style={{ padding: '0.8rem 2rem', background: '#C9A96E', color: '#0D0618', border: 'none', borderRadius: '999px', cursor: 'pointer', fontWeight: 700, fontSize: '0.95rem' }}
             >
               Recharger la page
