@@ -148,6 +148,19 @@ export class MessagingService {
     return { ok: true };
   }
 
+  /**
+   * Supprime définitivement une conversation ET tous ses messages.
+   * Réservé à l'admin (contrôlé côté contrôleur). Purge les messages d'abord
+   * pour ne pas laisser d'orphelins en base.
+   */
+  async deleteConversation(conversationId: string) {
+    const conv = await this.convModel.findById(conversationId);
+    if (!conv) throw new NotFoundException('Conversation introuvable');
+    await this.msgModel.deleteMany({ conversation: conversationId });
+    await this.convModel.findByIdAndDelete(conversationId);
+    return { ok: true, deletedId: conversationId };
+  }
+
   /** Total de non-lus pour la pastille globale */
   async getUnreadTotal(userId: string, role: string) {
     if (role === 'ADMIN') {

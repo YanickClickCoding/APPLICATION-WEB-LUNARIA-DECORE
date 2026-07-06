@@ -1,6 +1,8 @@
 import {
   Body,
   Controller,
+  Delete,
+  ForbiddenException,
   Get,
   Param,
   Post,
@@ -81,5 +83,17 @@ export class MessagingController {
   @Post(':id/read')
   markRead(@Param('id') id: string, @CurrentUser() user: UserDocument) {
     return this.messagingService.markAsRead(id, String(user._id), user.role);
+  }
+
+  /** Suppression d'une conversation (+ ses messages). Réservé à l'admin. */
+  @Delete(':id')
+  deleteConversation(
+    @Param('id') id: string,
+    @CurrentUser() user: UserDocument,
+  ) {
+    if (user.role !== 'ADMIN') {
+      throw new ForbiddenException('Seul un administrateur peut supprimer une conversation');
+    }
+    return this.messagingService.deleteConversation(id);
   }
 }
