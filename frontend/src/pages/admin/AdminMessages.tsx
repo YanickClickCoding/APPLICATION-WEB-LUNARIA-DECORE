@@ -84,6 +84,49 @@ export default function AdminMessages() {
     setTimeout(loadConvs, 500)
   }
 
+  // ─── Menu contextuel (clic droit) pour supprimer une conversation ──────────
+  const [menu, setMenu] = useState<{ x: number; y: number; conv: Conversation } | null>(null)
+
+  // Clic droit sur une conversation → ouvre le menu à la position du curseur.
+  const openMenu = (e: React.MouseEvent, c: Conversation) => {
+    e.preventDefault()
+    setMenu({ x: e.clientX, y: e.clientY, conv: c })
+  }
+
+  // Ferme le menu dès qu'on clique ailleurs, qu'on scrolle ou qu'on appuie sur Échap.
+  useEffect(() => {
+    if (!menu) return
+    const close = () => setMenu(null)
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
+    window.addEventListener('click', close)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('click', close)
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [menu])
+
+  // Supprime définitivement la conversation (+ ses messages) après confirmation.
+  const deleteConv = async (c: Conversation) => {
+    setMenu(null)
+    const who = clientName(c)
+    if (!window.confirm(`Supprimer la conversation avec ${who} ?\nTous les messages seront définitivement effacés. Cette action est irréversible.`)) return
+    try {
+      await api.delete(`/conversations/${c._id}`)
+      setConvs((prev) => prev.filter((x) => x._id !== c._id))
+      // Si c'était la conversation ouverte, on referme le panneau de chat.
+      if (activeIdRef.current === c._id) {
+        setActive(null)
+        setActiveConversation(null)
+        setMessages([])
+      }
+    } catch {
+      window.alert('La suppression a échoué. Réessayez.')
+    }
+  }
+
   // Temps réel
   useEffect(() => {
     if (!socket) return
@@ -93,9 +136,12 @@ export default function AdminMessages() {
     }
 
     // Le client tape → on affiche les trois pointillés (auto-masqués après 2,5 s
-    // sans nouvel event). On ne réagit qu'au rôle CLIENT (pas à nos propres events).
-    const onTyping = (d: { role?: string }) => {
+    // sans nouvel event). On ne réagit qu'au rôle CLIENT (pas à nos propres events)
+    // ET uniquement si la frappe concerne la conversation OUVERTE — sinon l'admin
+    // voyait les pointillés d'une autre discussion pendant qu'il en lisait une autre.
+    const onTyping = (d: { role?: string; conversationId?: string }) => {
       if (d?.role === 'ADMIN') return
+      if (!activeIdRef.current || d?.conversationId !== activeIdRef.current) return
       setTyping(true)
       if (typingHideTimer.current) clearTimeout(typingHideTimer.current)
       typingHideTimer.current = setTimeout(() => setTyping(false), 2500)
@@ -229,7 +275,7 @@ export default function AdminMessages() {
               <div style={{ padding: 28, textAlign: 'center', color: 'var(--muted-2)', fontSize: 13.5 }}>Aucune conversation pour le moment.</div>
             )}
             {convs.map((c) => (
-              <button key={c._id} onClick={() => open(c)}
+              <button key={c._id} onClick={() => open(c)} onContextMenu={(e) => openMenu(e, c)}
                 style={{ width: '100%', textAlign: 'left', display: 'flex', gap: 12, alignItems: 'center', padding: '14px 18px',
                   border: 'none', borderBottom: '1px solid var(--line-2)', cursor: 'pointer',
                   background: active?._id === c._id ? 'var(--coral-soft)' : 'transparent' }}>
@@ -353,6 +399,43 @@ export default function AdminMessages() {
           )}
         </section>
       </div>
+
+      {/* Menu contextuel (clic droit sur une conversation) */}
+      {menu && (
+        <div
+          role="menu"
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            position: 'fixed',
+            top: Math.min(menu.y, window.innerHeight - 60),
+            left: Math.min(menu.x, window.innerWidth - 240),
+            zIndex: 1000,
+            background: 'var(--paper)',
+            border: '1px solid var(--line-2)',
+            borderRadius: 12,
+            boxShadow: 'var(--sh-md)',
+            padding: 6,
+            minWidth: 220,
+          }}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => deleteConv(menu.conv)}
+            style={{
+              width: '100%', display: 'flex', alignItems: 'center', gap: 10,
+              padding: '10px 12px', border: 'none', background: 'transparent',
+              cursor: 'pointer', borderRadius: 8, color: 'var(--coral-deep)',
+              fontSize: 14, fontWeight: 600, textAlign: 'left',
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--coral-soft)')}
+            onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+          >
+            <Icon name="trash" size={16} color="var(--coral-deep)" />
+            Supprimer la conversation
+          </button>
+        </div>
+      )}
 
       <style>{`
         .lun-typing-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted-2); display: inline-block; animation: lunBlink 1s infinite; }

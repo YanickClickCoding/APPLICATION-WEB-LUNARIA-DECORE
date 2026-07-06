@@ -214,7 +214,11 @@ export class MessagingGateway
   ) {
     client
       .to(data.conversationId)
-      .emit('user_typing', { userId: client.userId, role: client.userRole });
+      .emit('user_typing', {
+        conversationId: data.conversationId,
+        userId: client.userId,
+        role: client.userRole,
+      });
   }
 
   @SubscribeMessage('mark_read')
