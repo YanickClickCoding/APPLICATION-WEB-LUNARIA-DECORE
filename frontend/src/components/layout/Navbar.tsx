@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/useAuthStore'
 import { useCartStore } from '@/stores/useCartStore'
 import { useChatStore } from '@/stores/useChatStore'
 import NotificationBell from '@/components/notifications/NotificationBell'
+import api from '@/services/api'
 
 interface NavChild { label: string; to: string }
 interface NavItem { label: string; to?: string; children?: NavChild[] }
@@ -40,10 +41,22 @@ export default function Navbar({ dark = false }: NavbarProps) {
   const [openMenu, setOpenMenu] = useState<string | null>(null)
   const { isAuthenticated, user } = useAuthStore()
   const { itemCount, openCart } = useCartStore()
-  const { unreadTotal } = useChatStore()
+  const { unreadTotal, setUnreadTotal } = useChatStore()
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const childActive = (item: NavItem) => !!item.children?.some((c) => pathname === c.to)
+
+  // Recharge le total de messages non lus à chaque changement de page (pastille
+  // navbar). La page Messages remet unreadTotal à 0 ; sans ce rechargement, la
+  // pastille restait à 0 en naviguant ailleurs malgré de nouveaux messages.
+  useEffect(() => {
+    if (!isAuthenticated) return
+    if (pathname.startsWith('/compte/messages')) return
+    api
+      .get<{ total: number }>('/conversations/unread')
+      .then((r) => setUnreadTotal(r.data.total))
+      .catch(() => {})
+  }, [pathname, isAuthenticated, setUnreadTotal])
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 30)

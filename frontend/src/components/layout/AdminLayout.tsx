@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useChatStore } from '@/stores/useChatStore'
+import api from '@/services/api'
 import Icon from '@/components/ui/Icon'
 import Logo from '@/components/ui/Logo'
 import AdminGlobalSearch from '@/components/layout/AdminGlobalSearch'
@@ -49,10 +50,23 @@ const navGroups: NavGroup[] = [
 
 export default function AdminLayout() {
   const { logout } = useAuthStore()
-  const { unreadTotal } = useChatStore()
+  const { unreadTotal, setUnreadTotal } = useChatStore()
   const navigate = useNavigate()
   const location = useLocation()
   const [sidebarOpen, setSidebarOpen] = useState(false)
+
+  // Recharge le total de messages non lus à chaque changement de page admin.
+  // Indispensable pour que la pastille du sidebar (« Messages ») reste juste :
+  // la page Messages remet unreadTotal à 0 en s'ouvrant ; sans ce rechargement,
+  // il restait à 0 en revenant sur une autre page même si de nouveaux messages
+  // étaient arrivés. On ne recharge pas quand on EST sur Messages (lecture en direct).
+  useEffect(() => {
+    if (location.pathname.startsWith('/admin/messages')) return
+    api
+      .get<{ total: number }>('/conversations/unread')
+      .then((r) => setUnreadTotal(r.data.total))
+      .catch(() => {})
+  }, [location.pathname, setUnreadTotal])
 
   const isItemActive = (to: string) =>
     location.pathname === to || (to !== '/admin' && location.pathname.startsWith(to))

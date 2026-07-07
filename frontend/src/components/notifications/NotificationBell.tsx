@@ -38,18 +38,22 @@ interface Props {
 
 export default function NotificationBell({ iconColor = 'var(--ink)' }: Props) {
   const navigate = useNavigate()
-  const { items, unread, refresh, markAllRead, markRead, remove } = useNotificationsStore()
+  const { items, unread, refresh, markAllRead, markRead } = useNotificationsStore()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!open) return
-    if (items.length === 0) refresh()
+    refresh()
+    // Ouvrir la cloche = tout marquer lu (la pastille tombe, les items ne sont
+    // plus en surbrillance). Plus besoin de croix pour « fermer » chaque notif.
+    // Petit délai pour laisser voir l'état « non lu » un instant à l'ouverture.
+    const t = setTimeout(() => { markAllRead() }, 1200)
     const onClick = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false) }
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
     document.addEventListener('mousedown', onClick)
     document.addEventListener('keydown', onKey)
-    return () => { document.removeEventListener('mousedown', onClick); document.removeEventListener('keydown', onKey) }
+    return () => { clearTimeout(t); document.removeEventListener('mousedown', onClick); document.removeEventListener('keydown', onKey) }
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const onItemClick = (n: AppNotification) => {
@@ -101,10 +105,6 @@ export default function NotificationBell({ iconColor = 'var(--ink)' }: Props) {
                     <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 1, wordBreak: 'break-word' }}>{n.body}</div>
                     <div style={{ fontSize: 11, color: 'var(--muted-2)', marginTop: 3 }}>{timeAgo(n.createdAt)}</div>
                   </div>
-                  <button type="button" aria-label="Supprimer la notification" onClick={(e) => { e.stopPropagation(); remove(n._id) }}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted-2)', display: 'flex', alignSelf: 'flex-start', padding: 2 }}>
-                    <Icon name="close" size={14} />
-                  </button>
                 </div>
               )
             })}

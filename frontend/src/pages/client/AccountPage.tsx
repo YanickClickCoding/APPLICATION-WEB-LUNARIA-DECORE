@@ -1,8 +1,11 @@
+import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import { useAuthStore } from '@/stores/useAuthStore'
+import { useChatStore } from '@/stores/useChatStore'
 import { ordersService } from '@/services/orders.service'
+import api from '@/services/api'
 import type { Order } from '@/types'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
@@ -28,6 +31,17 @@ export function AccountSidebar() {
   const { user, logout } = useAuthStore()
   const { pathname } = useLocation()
   const navigate = useNavigate()
+  const { unreadTotal, setUnreadTotal } = useChatStore()
+
+  // Recharge le total de messages non lus (pastille sur « Messages »).
+  useEffect(() => {
+    if (pathname.startsWith('/compte/messages')) return
+    api
+      .get<{ total: number }>('/conversations/unread')
+      .then((r) => setUnreadTotal(r.data.total))
+      .catch(() => {})
+  }, [pathname, setUnreadTotal])
+
   return (
     <div className="lun-acc-side">
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 26 }}>
@@ -41,11 +55,16 @@ export function AccountSidebar() {
       </div>
       {MENU.map(([ic, t, to]) => {
         const on = pathname === to
+        const showBadge = to === '/compte/messages' && unreadTotal > 0
         return (
           <Link key={to} to={to} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderRadius: 'var(--r-sm)', textDecoration: 'none',
             background: on ? 'var(--paper)' : 'transparent', border: on ? '1px solid var(--line-2)' : '1px solid transparent',
             fontSize: 14.5, fontWeight: on ? 700 : 500, color: on ? 'var(--ink)' : 'var(--muted)', marginBottom: 4, boxShadow: on ? 'var(--sh-sm)' : 'none' }}>
-            <Icon name={ic} size={18} color={on ? 'var(--coral)' : 'var(--muted)'} /> {t}
+            <Icon name={ic} size={18} color={on ? 'var(--coral)' : 'var(--muted)'} />
+            <span style={{ flex: 1 }}>{t}</span>
+            {showBadge && (
+              <span style={{ background: 'var(--coral)', color: '#fff', fontSize: 10.5, fontWeight: 700, minWidth: 18, height: 18, borderRadius: 9, padding: '0 5px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{unreadTotal}</span>
+            )}
           </Link>
         )
       })}
