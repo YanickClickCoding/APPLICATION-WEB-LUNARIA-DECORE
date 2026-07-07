@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+
+# Zones privées : inutiles à indexer
+Disallow: /admin
+Disallow: /compte
+Disallow: /panier
+Disallow: /commande
+Disallow: /paiement
+Disallow: /connexion
+Disallow: /inscription
+
+Sitemap: https://www.lunariadeco.com/sitemap.xml
