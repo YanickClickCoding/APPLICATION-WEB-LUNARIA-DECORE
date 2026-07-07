@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import Icon from '@/components/ui/Icon'
 import ReadReceipt from '@/components/chat/ReadReceipt'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import api from '@/services/api'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useChatStore } from '@/stores/useChatStore'
 import { useChatPresenceStore } from '@/stores/useChatPresenceStore'
+import { useToastStore } from '@/stores/useToastStore'
 import type { Conversation, Message } from '@/types'
 
 const time = (d: string) => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
@@ -14,6 +16,7 @@ export default function AdminMessages() {
   const { user } = useAuthStore()
   const { socket, setActiveConversation, resetUnread } = useChatStore()
   const { onlineMap, setOnline } = useChatPresenceStore()
+  const toast = useToastStore()
 
   const [convs, setConvs] = useState<Conversation[]>([])
   const [active, setActive] = useState<Conversation | null>(null)
@@ -69,7 +72,7 @@ export default function AdminMessages() {
   }, [socket, setOnline])
 
   // Ouvre une conversation
-  const open = (c: Conversation) => {
+  const open = async (c: Conversation) => {
     setActive(c)
     setActiveConversation(c._id)
     setTyping(false)
@@ -77,11 +80,17 @@ export default function AdminMessages() {
     setConvs((prev) => prev.map((x) => (x._id === c._id ? { ...x, adminUnread: 0 } : x)))
     api.get<{ data: Message[] }>(`/conversations/${c._id}/messages`).then((r) => { setMessages(r.data.data); scrollDown() })
     socket?.emit('join_conversation', { conversationId: c._id })
-    // Marque la conversation comme lue (REST = source de vérité, garantit la remise à zéro)
-    api.post(`/conversations/${c._id}/read`).catch(() => {})
     socket?.emit('mark_read', { conversationId: c._id })
-    // recharge la liste après prise en compte côté serveur
-    setTimeout(loadConvs, 500)
+    // Marque la conversation comme lue (REST = source de vérité). On ATTEND la
+    // confirmation serveur AVANT de recharger la liste : sinon un loadConvs
+    // concurrent (déclenché par un message_notification) pouvait relire l'ancien
+    // compteur non nul → la pastille « revenait » une fraction de seconde.
+    try {
+      await api.post(`/conversations/${c._id}/read`)
+    } catch {
+      /* on recharge quand même : le reset optimiste + activeIdRef couvrent l'affichage */
+    }
+    loadConvs()
   }
 
   // ─── Menu contextuel (clic droit) pour supprimer une conversation ──────────
@@ -108,11 +117,20 @@ export default function AdminMessages() {
     }
   }, [menu])
 
-  // Supprime définitivement la conversation (+ ses messages) après confirmation.
-  const deleteConv = async (c: Conversation) => {
+  // Conversation en attente de confirmation de suppression (modale LUNARIA).
+  const [confirmConv, setConfirmConv] = useState<Conversation | null>(null)
+
+  // Clic droit → « Supprimer » : ouvre la modale de confirmation.
+  const askDelete = (c: Conversation) => {
     setMenu(null)
-    const who = clientName(c)
-    if (!window.confirm(`Supprimer la conversation avec ${who} ?\nTous les messages seront définitivement effacés. Cette action est irréversible.`)) return
+    setConfirmConv(c)
+  }
+
+  // Suppression réelle (après confirmation dans la modale).
+  const doDelete = async () => {
+    const c = confirmConv
+    if (!c) return
+    setConfirmConv(null)
     try {
       await api.delete(`/conversations/${c._id}`)
       setConvs((prev) => prev.filter((x) => x._id !== c._id))
@@ -122,8 +140,9 @@ export default function AdminMessages() {
         setActiveConversation(null)
         setMessages([])
       }
+      toast.success('Conversation supprimée')
     } catch {
-      window.alert('La suppression a échoué. Réessayez.')
+      toast.error('Erreur', 'La suppression a échoué. Réessayez.')
     }
   }
 
@@ -421,7 +440,7 @@ export default function AdminMessages() {
           <button
             type="button"
             role="menuitem"
-            onClick={() => deleteConv(menu.conv)}
+            onClick={() => askDelete(menu.conv)}
             style={{
               width: '100%', display: 'flex', alignItems: 'center', gap: 10,
               padding: '10px 12px', border: 'none', background: 'transparent',
@@ -436,6 +455,19 @@ export default function AdminMessages() {
           </button>
         </div>
       )}
+
+      {/* Modale de confirmation de suppression (remplace le confirm() natif) */}
+      <ConfirmDialog
+        open={!!confirmConv}
+        danger
+        icon="trash"
+        title="Supprimer la conversation ?"
+        message={confirmConv ? `La conversation avec ${clientName(confirmConv)} et tous ses messages seront définitivement effacés. Cette action est irréversible.` : ''}
+        confirmLabel="Supprimer"
+        cancelLabel="Annuler"
+        onConfirm={doDelete}
+        onCancel={() => setConfirmConv(null)}
+      />
 
       <style>{`
         .lun-typing-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted-2); display: inline-block; animation: lunBlink 1s infinite; }

@@ -50,4 +50,17 @@ export class AdminEventsService {
       ),
     );
   }
+
+  /** Notification persistante pour un utilisateur précis (ex: le client). */
+  async notifyUser(userId: string, p: AdminNotifPayload) {
+    if (!userId) return;
+    await this.notifModel.create({
+      user: userId,
+      type: p.type,
+      title: p.title,
+      body: p.body,
+      link: p.link,
+      data: p.data,
+    });
+  }
 }

@@ -17,6 +17,7 @@ const TYPE_META: Record<string, { icon: string; color: string }> = {
   LIVRAISON_EN_ROUTE: { icon: 'truck', color: '#7b61ff' },
   PLANNING_CONFIRME: { icon: 'cal', color: '#2c9c5e' },
   DEVIS_RECU: { icon: 'cal', color: '#7b61ff' },
+  NOUVEAU_MESSAGE: { icon: 'chat', color: '#ff2d8e' },
 }
 
 const timeAgo = (d: string) => {

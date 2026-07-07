@@ -11,6 +11,7 @@ import { Server, Socket } from 'socket.io';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { MessagingService } from './messaging.service';
+import { AdminEventsService } from '../notifications/admin-events.service';
 
 interface AuthSocket extends Socket {
   userId?: string;
@@ -45,6 +46,12 @@ export class MessagingGateway
   private connectedUsers = new Map<string, Set<string>>();
   // ensemble des userId admins connectés
   private adminUsers = new Set<string>();
+  // userId → timer de déconnexion « différée ». En transport polling, la socket
+  // se reconnecte souvent : sans délai de grâce, la présence clignotait
+  // gris↔vert (offline immédiat puis online). On attend GRACE_MS avant
+  // d'annoncer offline ; si l'utilisateur revient entre-temps, on annule.
+  private offlineTimers = new Map<string, NodeJS.Timeout>();
+  private static readonly GRACE_MS = 8000;
 
   private emitUserPresenceForAdmins(userId: string, isOnline: boolean) {
     this.adminUsers.forEach((adminId) => {
@@ -56,6 +63,7 @@ export class MessagingGateway
     private messagingService: MessagingService,
     private jwtService: JwtService,
     private config: ConfigService,
+    private adminEvents: AdminEventsService,
   ) {}
 
   /**
@@ -88,12 +96,63 @@ export class MessagingGateway
       from: senderRole === 'ADMIN' ? 'agent' : 'client',
     };
 
+    const preview = String(content ?? '').slice(0, 80);
+
     if (senderRole === 'ADMIN') {
       const clientId = String(conversation?.client);
-      if (clientId) this.notifyUser(clientId, 'message_notification', notif);
+      if (clientId) {
+        // Pastille temps réel + notification persistante (cloche client) +
+        // push socket 'notification' pour un affichage instantané dans la cloche.
+        this.notifyUser(clientId, 'message_notification', notif);
+        this.pushBellNotification(clientId, false, {
+          type: 'NOUVEAU_MESSAGE',
+          title: 'Nouveau message',
+          body: preview || 'Vous avez reçu un message de LUNARIA.',
+          link: '/compte/messages',
+          data: { conversationId },
+        });
+      }
     } else {
       this.notifyAdmins('message_notification', notif);
+      this.pushBellNotification('', true, {
+        type: 'NOUVEAU_MESSAGE',
+        title: 'Nouveau message',
+        body: preview || 'Un client vous a envoyé un message.',
+        link: '/admin/messages',
+        data: { conversationId },
+      });
     }
+  }
+
+  /**
+   * Crée la notification « cloche » persistante (via AdminEventsService, sans
+   * cycle) ET la pousse en temps réel sur l'event socket 'notification' que le
+   * front écoute (ChatListener → cloche). `toAdmins` : destinée à tous les
+   * admins ; sinon à `userId`.
+   */
+  private pushBellNotification(
+    userId: string,
+    toAdmins: boolean,
+    p: { type: string; title: string; body: string; link?: string; data?: object },
+  ) {
+    const persist = toAdmins
+      ? this.adminEvents.notifyAdmins(p)
+      : this.adminEvents.notifyUser(userId, p);
+    persist.catch(() => {});
+
+    // Objet compatible avec AppNotification côté front (prepend dans la cloche).
+    const payload = {
+      _id: `rt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      type: p.type,
+      title: p.title,
+      body: p.body,
+      link: p.link,
+      data: p.data,
+      isRead: false,
+      createdAt: new Date().toISOString(),
+    };
+    if (toAdmins) this.notifyAdmins('notification', payload);
+    else if (userId) this.notifyUser(userId, 'notification', payload);
   }
 
   async handleConnection(client: AuthSocket) {
@@ -111,7 +170,15 @@ export class MessagingGateway
       client.userId = payload.sub;
       client.userRole = payload.role;
 
-      if (!this.connectedUsers.has(payload.sub)) {
+      // L'utilisateur (re)vient : annule une éventuelle déconnexion différée.
+      const pendingOffline = this.offlineTimers.get(payload.sub);
+      if (pendingOffline) {
+        clearTimeout(pendingOffline);
+        this.offlineTimers.delete(payload.sub);
+      }
+
+      const wasOnline = this.connectedUsers.has(payload.sub);
+      if (!wasOnline) {
         this.connectedUsers.set(payload.sub, new Set());
       }
       this.connectedUsers.get(payload.sub)!.add(client.id);
@@ -128,30 +195,45 @@ export class MessagingGateway
         client.emit('support_presence', { online: this.adminUsers.size > 0 });
       }
 
-      // présence : l'utilisateur vient de se connecter
-      this.emitUserPresenceForAdmins(payload.sub, true);
+      // présence : on n'annonce « en ligne » que sur une vraie première connexion
+      // (pas à chaque re-poll d'une session déjà en ligne) → évite le spam d'events.
+      if (!wasOnline) {
+        this.emitUserPresenceForAdmins(payload.sub, true);
+      }
     } catch {
       client.disconnect();
     }
   }
 
   handleDisconnect(client: AuthSocket) {
-    if (client.userId) {
-      const sockets = this.connectedUsers.get(client.userId);
-      sockets?.delete(client.id);
-      if (sockets?.size === 0) {
-        this.connectedUsers.delete(client.userId);
-        const wasAdmin = this.adminUsers.delete(client.userId);
+    if (!client.userId) return;
+    const userId = client.userId;
+    const sockets = this.connectedUsers.get(userId);
+    sockets?.delete(client.id);
+    if (sockets && sockets.size > 0) return; // encore d'autres onglets/sockets ouverts
 
-        // présence : l'utilisateur est offline
-        this.emitUserPresenceForAdmins(client.userId, false);
+    // Plus aucune socket : on ne déclare PAS offline tout de suite. En polling la
+    // socket se rétablit sans cesse ; on attend un délai de grâce, et si l'utilisateur
+    // ne revient pas, on confirme la déconnexion. S'il revient, handleConnection
+    // annule ce timer.
+    const existing = this.offlineTimers.get(userId);
+    if (existing) clearTimeout(existing);
+    this.offlineTimers.set(
+      userId,
+      setTimeout(() => {
+        this.offlineTimers.delete(userId);
+        // Toujours pas revenu ?
+        if (this.connectedUsers.get(userId)?.size) return;
+        this.connectedUsers.delete(userId);
+        const wasAdmin = this.adminUsers.delete(userId);
 
-        // Plus aucun admin en ligne → prévenir les clients (support hors ligne)
+        this.emitUserPresenceForAdmins(userId, false);
+
         if (wasAdmin && this.adminUsers.size === 0) {
           this.server.emit('support_presence', { online: false });
         }
-      }
-    }
+      }, MessagingGateway.GRACE_MS),
+    );
   }
 
   @SubscribeMessage('join_conversation')
