@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
@@ -24,6 +25,7 @@ import { PromosModule } from './promos/promos.module';
 import { SuppliersModule } from './suppliers/suppliers.module';
 import { StockModule } from './stock/stock.module';
 import { BlogModule } from './blog/blog.module';
+import { MailModule } from './mail/mail.module';
 
 @Module({
   imports: [
@@ -35,6 +37,8 @@ import { BlogModule } from './blog/blog.module';
       }),
     }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
+    ScheduleModule.forRoot(),
+    MailModule,
     AuthModule,
     UsersModule,
     CategoriesModule,

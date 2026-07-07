@@ -12,6 +12,8 @@ import { kkiapay } from '@kkiapay-org/nodejs-sdk';
 import { Payment, PaymentDocument } from '../common/schemas/payment.schema';
 import { OrdersService } from '../orders/orders.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { UsersService } from '../users/users.service';
+import { MailService } from '../mail/mail.service';
 
 interface InitiateDto {
   userId: string;
@@ -39,6 +41,8 @@ export class PaymentsService {
     private config: ConfigService,
     private orders: OrdersService,
     private notifications: NotificationsService,
+    private users: UsersService,
+    private mail: MailService,
   ) {}
 
   /**
@@ -68,7 +72,33 @@ export class PaymentsService {
           data: { paymentId: String(payment._id), orderId: String(payment.order ?? '') },
         })
         .catch(() => {});
+
+      // Reçu par email (non bloquant). On récupère l'email/prénom du client et,
+      // si disponible, le numéro de la commande liée.
+      this.sendReceiptEmail(payment).catch(() => {});
     }
+  }
+
+  /** Envoie le reçu de paiement au client. Tolérant : n'interrompt jamais le flux. */
+  private async sendReceiptEmail(payment: PaymentDocument) {
+    const user = await this.users.findById(String(payment.client)).catch(() => null);
+    if (!user?.email) return;
+
+    let orderNumber = String(payment.order ?? '');
+    try {
+      if (payment.order) {
+        const order = await this.orders.findById(String(payment.order));
+        orderNumber = order?.orderNumber || orderNumber;
+      }
+    } catch {
+      /* pas grave : on garde l'identifiant brut */
+    }
+
+    await this.mail.sendPaymentReceipt(user.email, {
+      firstName: user.firstName,
+      orderNumber: orderNumber || '—',
+      amount: Number(payment.amount),
+    });
   }
 
   /**

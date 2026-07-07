@@ -15,6 +15,7 @@ import { User, UserDocument } from '../common/schemas/user.schema';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { AdminEventsService } from '../notifications/admin-events.service';
+import { MailService } from '../mail/mail.service';
 
 const TOTP_ISSUER = 'LUNARIA';
 
@@ -26,6 +27,7 @@ export class AuthService {
     private config: ConfigService,
     // Service léger (sans socket ni cycle) pour notifier les admins.
     private adminEvents: AdminEventsService,
+    private mail: MailService,
   ) {}
 
   /** Normalise un email pour le rendre insensible à la casse/espaces. */
@@ -58,6 +60,11 @@ export class AuthService {
         data: { userId: String(user._id) },
       })
       .catch(() => {});
+
+    // Email de bienvenue (non bloquant : un échec d'envoi ne doit pas rater l'inscription).
+    if (email) {
+      this.mail.sendWelcome(email, dto.firstName).catch(() => {});
+    }
 
     // Compte actif immédiatement ; la sécurisation se fait via la double
     // authentification (Google Authenticator), proposée juste après l'inscription.

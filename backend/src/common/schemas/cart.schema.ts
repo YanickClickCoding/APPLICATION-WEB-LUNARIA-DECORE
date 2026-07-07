@@ -19,6 +19,9 @@ export class Cart {
   items: object[];
   @Prop({ default: 0 }) total: number;
   @Prop({ type: Date, expires: 604800 }) expiresAt: Date; // TTL 7j pour paniers anonymes
+  // Horodatage de la relance « panier abandonné » déjà envoyée : garantit qu'on
+  // ne relance qu'une seule fois. Remis à null quand le panier est vidé/commandé.
+  @Prop({ type: Date, default: null }) abandonedNotifiedAt: Date | null;
 }
 
 export const CartSchema = SchemaFactory.createForClass(Cart);

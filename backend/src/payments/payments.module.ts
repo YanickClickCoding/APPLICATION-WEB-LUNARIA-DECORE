@@ -6,6 +6,7 @@ import { Payment, PaymentSchema } from '../common/schemas/payment.schema';
 import { AuthModule } from '../auth/auth.module';
 import { OrdersModule } from '../orders/orders.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { UsersModule } from '../users/users.module';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
     AuthModule,
     OrdersModule,
     NotificationsModule,
+    UsersModule,
   ],
   controllers: [PaymentsController],
   providers: [PaymentsService],

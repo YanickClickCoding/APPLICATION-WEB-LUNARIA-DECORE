@@ -9,6 +9,7 @@ import {
   DecorationServiceSchema,
 } from '../common/schemas/decoration-service.schema';
 import { AuthModule } from '../auth/auth.module';
+import { UsersModule } from '../users/users.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { AuthModule } from '../auth/auth.module';
       { name: DecorationService.name, schema: DecorationServiceSchema },
     ]),
     AuthModule,
+    UsersModule,
   ],
   controllers: [CartController],
   providers: [CartService],

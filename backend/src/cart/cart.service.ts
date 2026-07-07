@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import { Model, Types } from 'mongoose';
 import { Cart, CartDocument } from '../common/schemas/cart.schema';
 import { Product, ProductDocument } from '../common/schemas/product.schema';
@@ -8,6 +9,8 @@ import {
   DecorationServiceDocument,
 } from '../common/schemas/decoration-service.schema';
 import { CartItemDto } from './dto/cart-item.dto';
+import { UsersService } from '../users/users.service';
+import { MailService } from '../mail/mail.service';
 
 /** Ligne de panier normalisée (références + quantité), avant persistance. */
 interface NormalizedItem {
@@ -19,11 +22,15 @@ interface NormalizedItem {
 
 @Injectable()
 export class CartService {
+  private readonly logger = new Logger(CartService.name);
+
   constructor(
     @InjectModel(Cart.name) private cartModel: Model<CartDocument>,
     @InjectModel(Product.name) private productModel: Model<ProductDocument>,
     @InjectModel(DecorationService.name)
     private serviceModel: Model<DecorationServiceDocument>,
+    private users: UsersService,
+    private mail: MailService,
   ) {}
 
   /** Renvoie le panier de l'utilisateur, peuplé et nettoyé des lignes orphelines. */
@@ -54,7 +61,11 @@ export class CartService {
     const normalized = await this.normalize(items);
     await this.cartModel.findOneAndUpdate(
       { user: userId },
-      { $set: { items: normalized }, $setOnInsert: { user: userId } },
+      {
+        // Le panier change → on réarme la relance (nouveau cycle possible).
+        $set: { items: normalized, abandonedNotifiedAt: null },
+        $setOnInsert: { user: userId },
+      },
       { upsert: true, new: true },
     );
     return this.getCart(userId);
@@ -95,10 +106,83 @@ export class CartService {
   async clear(userId: string) {
     await this.cartModel.findOneAndUpdate(
       { user: userId },
-      { $set: { items: [] } },
+      // Panier vidé (souvent après commande) : plus rien à relancer.
+      { $set: { items: [], abandonedNotifiedAt: null } },
       { upsert: true },
     );
     return this.getCart(userId);
+  }
+
+  // ─── Relance « panier abandonné » ───────────────────────────────────
+  /**
+   * Toutes les 15 min : relance (une seule fois) les paniers non vides,
+   * rattachés à un compte avec email, inactifs depuis ≥ 1h et ≤ 25h
+   * (au-delà on considère que c'est trop tard), et pas encore relancés.
+   */
+  @Cron(CronExpression.EVERY_30_MINUTES)
+  async sendAbandonedCartReminders(): Promise<void> {
+    // Fonctionnalité en place mais désactivée tant que l'envoi d'emails n'est
+    // pas activé (MAIL_ENABLED=true). On sort immédiatement sans toucher la base.
+    if (!this.mail.isEnabled()) return;
+
+    const now = Date.now();
+    const oneHourAgo = new Date(now - 1 * 60 * 60 * 1000);
+    const cutoff = new Date(now - 25 * 60 * 60 * 1000);
+
+    const carts = await this.cartModel
+      .find({
+        user: { $ne: null },
+        'items.0': { $exists: true }, // au moins une ligne
+        abandonedNotifiedAt: null,
+        updatedAt: { $lte: oneHourAgo, $gte: cutoff },
+      })
+      .populate('items.product')
+      .populate('items.service')
+      .limit(100); // garde-fou : on traite par lots
+
+    if (!carts.length) return;
+    this.logger.log(`Panier abandonné : ${carts.length} à relancer.`);
+
+    for (const cart of carts) {
+      try {
+        const user = await this.users
+          .findById(String(cart.user))
+          .catch(() => null);
+        if (!user?.email) continue;
+
+        const items = (cart.items as any[])
+          .map((it) => {
+            const entity = it.product || it.service;
+            if (!entity) return null;
+            return {
+              name: entity.name as string,
+              quantity: it.quantity ?? 1,
+              price: it.price ?? entity.price ?? entity.basePrice ?? 0,
+            };
+          })
+          .filter(Boolean) as {
+          name: string;
+          quantity: number;
+          price: number;
+        }[];
+        if (!items.length) continue;
+
+        await this.mail.sendAbandonedCart(user.email, {
+          firstName: user.firstName,
+          items,
+        });
+
+        // Marque comme relancé : ne sera plus jamais repris (sauf modif du panier).
+        await this.cartModel.updateOne(
+          { _id: cart._id },
+          { $set: { abandonedNotifiedAt: new Date() } },
+        );
+      } catch (err) {
+        this.logger.error(
+          `Relance panier ${String(cart._id)} échouée : ${(err as Error).message}`,
+        );
+      }
+    }
   }
 
   /**
