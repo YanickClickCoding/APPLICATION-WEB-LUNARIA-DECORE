@@ -62,6 +62,7 @@ export class OrdersService {
         body: `${clientName} · ${orderNumber} · ${dto.total.toLocaleString('fr-FR')} FCFA`,
         link: '/admin/orders',
         data: { orderId: String(order._id), orderNumber },
+        dedupeKey: `order-new:${String(order._id)}`,
       })
       .catch(() => {});
 

@@ -38,6 +38,7 @@ export class PlanningService {
         body: `${planningNumber}${eventType ? ` · ${eventType}` : ''}`,
         link: '/admin/planning',
         data: { planningId: String(planning._id), planningNumber },
+        dedupeKey: `planning-new:${String(planning._id)}`,
       })
       .catch(() => {});
 

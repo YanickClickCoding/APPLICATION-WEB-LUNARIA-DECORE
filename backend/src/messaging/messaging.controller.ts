@@ -14,6 +14,7 @@ import { MessagingGateway } from './messaging.gateway';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { UserDocument } from '../common/schemas/user.schema';
+import { AdminEventsService } from '../notifications/admin-events.service';
 
 @UseGuards(JwtAuthGuard)
 @Controller('conversations')
@@ -21,6 +22,7 @@ export class MessagingController {
   constructor(
     private messagingService: MessagingService,
     private messagingGateway: MessagingGateway,
+    private adminEvents: AdminEventsService,
   ) {}
 
   @Get()
@@ -81,7 +83,12 @@ export class MessagingController {
   }
 
   @Post(':id/read')
-  markRead(@Param('id') id: string, @CurrentUser() user: UserDocument) {
+  async markRead(@Param('id') id: string, @CurrentUser() user: UserDocument) {
+    // Ouvrir/lire la conversation efface aussi la notif « Nouveau message »
+    // correspondante dans la cloche (même dedupeKey).
+    this.adminEvents
+      .markReadByDedupe(String(user._id), `message:${id}`)
+      .catch(() => {});
     return this.messagingService.markAsRead(id, String(user._id), user.role);
   }
 

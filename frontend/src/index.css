@@ -59,6 +59,11 @@
 
 html { scroll-behavior: smooth; }
 
+/* Empêche tout scroll horizontal parasite : les halos décoratifs (.glow) et
+   certains éléments larges dépassaient le viewport sur mobile → bande vide +
+   scroll latéral. On coupe le débordement horizontal à la racine. */
+html, body { overflow-x: hidden; max-width: 100%; }
+
 body {
   font-family: var(--sans);
   color: var(--ink);
@@ -66,6 +71,7 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   line-height: 1.5;
+  width: 100%;
 }
 
 img { display: block; max-width: 100%; }

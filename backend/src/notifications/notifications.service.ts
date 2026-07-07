@@ -14,6 +14,13 @@ interface NotifPayload {
   body: string;
   link?: string;
   data?: object;
+  /**
+   * Clé de regroupement : si fournie, plusieurs événements de même clé pour le
+   * même destinataire mettent à jour la notif non-lue existante au lieu d'en
+   * empiler une nouvelle (pas de doublons qui s'entassent dans la cloche).
+   * Ex: `order:<orderId>`, `payment:<paymentId>`.
+   */
+  dedupeKey?: string;
 }
 
 @Injectable()
@@ -30,16 +37,42 @@ export class NotificationsService {
    * socket (event « notification »). Utilisé pour les événements client.
    */
   async createForUser(userId: string, p: NotifPayload) {
-    const notif = await this.notifModel.create({
+    const notif = await this.upsert(userId, p);
+    this.gateway.notifyUser(userId, 'notification', notif);
+    return notif;
+  }
+
+  /**
+   * Crée la notif, ou met à jour la notif non-lue de même dedupeKey (regroupe
+   * les événements répétés sur une même ressource). Sans dedupeKey → création.
+   */
+  private async upsert(userId: string, p: NotifPayload) {
+    if (p.dedupeKey) {
+      const existing = await this.notifModel.findOne({
+        user: userId,
+        dedupeKey: p.dedupeKey,
+        isRead: false,
+      });
+      if (existing) {
+        existing.title = p.title;
+        existing.body = p.body;
+        if (p.link) existing.link = p.link;
+        if (p.data) existing.data = p.data;
+        existing.set('updatedAt', new Date());
+        existing.set('createdAt', new Date());
+        await existing.save();
+        return existing;
+      }
+    }
+    return this.notifModel.create({
       user: userId,
       type: p.type,
       title: p.title,
       body: p.body,
       link: p.link,
       data: p.data,
+      dedupeKey: p.dedupeKey,
     });
-    this.gateway.notifyUser(userId, 'notification', notif);
-    return notif;
   }
 
   /**
@@ -53,16 +86,7 @@ export class NotificationsService {
       .select('_id')
       .exec();
     const created = await Promise.all(
-      admins.map((a) =>
-        this.notifModel.create({
-          user: a._id,
-          type: p.type,
-          title: p.title,
-          body: p.body,
-          link: p.link,
-          data: p.data,
-        }),
-      ),
+      admins.map((a) => this.upsert(String(a._id), p)),
     );
     created.forEach((notif) =>
       this.gateway.notifyUser(String(notif.user), 'notification', notif),

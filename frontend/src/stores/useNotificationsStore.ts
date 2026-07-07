@@ -36,6 +36,21 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
   prepend: (n) =>
     set((s) => {
       if (s.items.some((x) => x._id === n._id)) return s
+
+      // Déduplication : si une notif de même dedupeKey existe déjà, on la
+      // remplace (contenu mis à jour) et on la remonte en tête, au lieu d'en
+      // empiler une nouvelle. Évite les « Nouveau message » (ou commande, etc.)
+      // qui s'entassent pour la même ressource.
+      if (n.dedupeKey) {
+        const idx = s.items.findIndex((x) => x.dedupeKey === n.dedupeKey)
+        if (idx !== -1) {
+          const prev = s.items[idx]
+          const rest = s.items.filter((_, i) => i !== idx)
+          // L'unread n'augmente que si l'ancienne était déjà lue et la nouvelle non.
+          const unreadDelta = !n.isRead && prev.isRead ? 1 : 0
+          return { items: [n, ...rest].slice(0, 50), unread: s.unread + unreadDelta }
+        }
+      }
       return { items: [n, ...s.items].slice(0, 50), unread: s.unread + (n.isRead ? 0 : 1) }
     }),
 

@@ -21,6 +21,8 @@ export interface AppNotification {
   body: string
   link?: string
   data?: Record<string, unknown>
+  /** Clé de regroupement : les notifs de même clé ne s'empilent pas (remplacées). */
+  dedupeKey?: string
   isRead: boolean
   createdAt: string
 }

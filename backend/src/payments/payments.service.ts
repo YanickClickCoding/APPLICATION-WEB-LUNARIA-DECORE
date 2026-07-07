@@ -59,6 +59,7 @@ export class PaymentsService {
         body: `${amount} FCFA · ${payment.type ?? 'Paiement'} confirmé`,
         link: '/admin/payments',
         data: { paymentId: String(payment._id), orderId: String(payment.order ?? '') },
+        dedupeKey: `payment-new:${String(payment._id)}`,
       })
       .catch(() => {});
     // Client : son paiement est confirmé
@@ -70,6 +71,7 @@ export class PaymentsService {
           body: `Votre paiement de ${amount} FCFA a bien été reçu. Merci !`,
           link: '/compte/commandes',
           data: { paymentId: String(payment._id), orderId: String(payment.order ?? '') },
+          dedupeKey: `payment-confirmed:${String(payment._id)}`,
         })
         .catch(() => {});
 

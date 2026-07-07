@@ -29,6 +29,7 @@ export class ReviewsService {
         body: `Un nouvel avis${rating ? ` (${rating}★)` : ''} est en attente de modération.`,
         link: '/admin/reviews',
         data: { reviewId: String(review._id) },
+        dedupeKey: `review-new:${String(review._id)}`,
       })
       .catch(() => {});
 

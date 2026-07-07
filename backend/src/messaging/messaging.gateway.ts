@@ -110,6 +110,8 @@ export class MessagingGateway
           body: preview || 'Vous avez reçu un message de LUNARIA.',
           link: '/compte/messages',
           data: { conversationId },
+          // Regroupe tous les messages d'une même conversation en une seule notif.
+          dedupeKey: `message:${conversationId}`,
         });
       }
     } else {
@@ -120,6 +122,7 @@ export class MessagingGateway
         body: preview || 'Un client vous a envoyé un message.',
         link: '/admin/messages',
         data: { conversationId },
+        dedupeKey: `message:${conversationId}`,
       });
     }
   }
@@ -133,7 +136,14 @@ export class MessagingGateway
   private pushBellNotification(
     userId: string,
     toAdmins: boolean,
-    p: { type: string; title: string; body: string; link?: string; data?: object },
+    p: {
+      type: string;
+      title: string;
+      body: string;
+      link?: string;
+      data?: object;
+      dedupeKey?: string;
+    },
   ) {
     const persist = toAdmins
       ? this.adminEvents.notifyAdmins(p)
@@ -141,6 +151,7 @@ export class MessagingGateway
     persist.catch(() => {});
 
     // Objet compatible avec AppNotification côté front (prepend dans la cloche).
+    // On inclut dedupeKey pour que le front remplace au lieu d'ajouter un doublon.
     const payload = {
       _id: `rt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       type: p.type,
@@ -148,6 +159,7 @@ export class MessagingGateway
       body: p.body,
       link: p.link,
       data: p.data,
+      dedupeKey: p.dedupeKey,
       isRead: false,
       createdAt: new Date().toISOString(),
     };

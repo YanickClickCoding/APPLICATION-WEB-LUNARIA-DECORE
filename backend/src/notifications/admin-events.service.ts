@@ -13,6 +13,13 @@ interface AdminNotifPayload {
   body: string;
   link?: string;
   data?: object;
+  /**
+   * Clé de regroupement : si fournie, plusieurs événements de même clé pour le
+   * même destinataire ne créent PAS de doublon. Tant qu'une notif non-lue de
+   * cette clé existe, on la met à jour (nouveau body + remontée en tête) au lieu
+   * d'en empiler une nouvelle. Ex: `message:<conversationId>`, `order:<orderId>`.
+   */
+  dedupeKey?: string;
 }
 
 /**
@@ -37,23 +44,52 @@ export class AdminEventsService {
       .find({ role: 'ADMIN', isActive: true })
       .select('_id')
       .exec();
-    await Promise.all(
-      admins.map((a) =>
-        this.notifModel.create({
-          user: a._id,
-          type: p.type,
-          title: p.title,
-          body: p.body,
-          link: p.link,
-          data: p.data,
-        }),
-      ),
-    );
+    await Promise.all(admins.map((a) => this.upsertFor(String(a._id), p)));
   }
 
   /** Notification persistante pour un utilisateur précis (ex: le client). */
   async notifyUser(userId: string, p: AdminNotifPayload) {
     if (!userId) return;
+    await this.upsertFor(userId, p);
+  }
+
+  /**
+   * Marque comme lue la notif non-lue de dedupeKey donnée pour un utilisateur
+   * (ex: quand il ouvre la conversation → la notif « Nouveau message »
+   * correspondante disparaît de la cloche).
+   */
+  async markReadByDedupe(userId: string, dedupeKey: string) {
+    if (!userId || !dedupeKey) return;
+    await this.notifModel.updateMany(
+      { user: userId, dedupeKey, isRead: false },
+      { isRead: true, readAt: new Date() },
+    );
+  }
+
+  /**
+   * Crée la notification, ou met à jour la notif non-lue existante de même
+   * dedupeKey (regroupe les événements répétés sur une même ressource → pas de
+   * doublons qui s'entassent dans la cloche). Sans dedupeKey → création simple.
+   */
+  private async upsertFor(userId: string, p: AdminNotifPayload) {
+    if (p.dedupeKey) {
+      const existing = await this.notifModel.findOne({
+        user: userId,
+        dedupeKey: p.dedupeKey,
+        isRead: false,
+      });
+      if (existing) {
+        existing.title = p.title;
+        existing.body = p.body;
+        if (p.link) existing.link = p.link;
+        if (p.data) existing.data = p.data;
+        // Remonte la notif en tête de liste (tri par updatedAt/createdAt).
+        existing.set('updatedAt', new Date());
+        existing.set('createdAt', new Date());
+        await existing.save();
+        return;
+      }
+    }
     await this.notifModel.create({
       user: userId,
       type: p.type,
@@ -61,6 +97,7 @@ export class AdminEventsService {
       body: p.body,
       link: p.link,
       data: p.data,
+      dedupeKey: p.dedupeKey,
     });
   }
 }

@@ -3,7 +3,7 @@ import { Document, Types } from 'mongoose';
 
 export type NotificationDocument = Notification & Document;
 
-@Schema({ timestamps: { createdAt: true, updatedAt: false } })
+@Schema({ timestamps: { createdAt: true, updatedAt: true } })
 export class Notification {
   @Prop({ type: Types.ObjectId, ref: 'User', required: true })
   user: Types.ObjectId;
@@ -35,7 +35,14 @@ export class Notification {
   @Prop() link: string;
   @Prop({ default: false }) isRead: boolean;
   @Prop() readAt: Date;
+  // Clé de regroupement : plusieurs événements sur la même ressource (ex.
+  // plusieurs messages d'une même conversation, plusieurs mises à jour d'une
+  // commande) partagent la même dedupeKey. Tant que la notif n'est pas lue, on
+  // met à jour celle qui existe au lieu d'en créer une nouvelle → pas de doublons
+  // qui s'entassent dans la cloche.
+  @Prop() dedupeKey: string;
 }
 
 export const NotificationSchema = SchemaFactory.createForClass(Notification);
 NotificationSchema.index({ user: 1, isRead: 1, createdAt: -1 });
+NotificationSchema.index({ user: 1, dedupeKey: 1, isRead: 1 });
