@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import { blogService } from '@/services/blog.service'
+import Seo from '@/components/seo/Seo'
 
 const fmtDate = (iso?: string) =>
   iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''
@@ -29,6 +30,13 @@ export default function BlogPostPage() {
 
   return (
     <div>
+      <Seo
+        title={post.title}
+        description={(post.excerpt || post.title).slice(0, 160)}
+        path={`/blog/${slug}`}
+        image={post.coverImage || undefined}
+        type="article"
+      />
       <div className="lun-gal-hero">
         <div className="glow" style={{ bottom: -120, left: -80, width: 460, height: 460, background: 'radial-gradient(circle, rgba(255,45,142,.20), transparent 62%)' }} />
         <div className="container lun-gal-hero-inner">

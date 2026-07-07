@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import { CONTACT } from '@/utils/contact'
+import Seo from '@/components/seo/Seo'
 
 const FAQ: [string, string][] = [
   ['Dans quelles zones intervenez-vous ?', 'Nous livrons et installons à Cotonou et ses environs : Calavi, Akpakpa, Fidjrossè, et au-delà sur demande (Parakou). Précisez votre lieu dans le formulaire de planification pour un devis exact.'],
@@ -19,6 +20,11 @@ export default function FaqPage() {
 
   return (
     <div>
+      <Seo
+        title="Questions fréquentes"
+        description="Réponses aux questions fréquentes sur les décorations, la livraison, l'installation et les paiements chez LUNARIA Cotonou."
+        path="/faq"
+      />
       {/* Hero */}
       <div className="lun-gal-hero">
         <div className="glow" style={{ bottom: -120, left: -80, width: 460, height: 460, background: 'radial-gradient(circle, rgba(255,45,142,.20), transparent 62%)' }} />

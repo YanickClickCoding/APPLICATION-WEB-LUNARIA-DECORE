@@ -14,6 +14,7 @@ import { useAuthStore } from '@/stores/useAuthStore'
 import { useFavorites } from '@/hooks/useFavorites'
 import { CATEGORIES, AVATARS, GALLERY } from '@/utils/images'
 import type { Product, Category } from '@/types'
+import Seo from '@/components/seo/Seo'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -123,6 +124,7 @@ export default function HomePage() {
 
   return (
     <div className="lun-home">
+      <Seo path="/" />
       {/* ═══ HERO dégradé framboise → rose clair ═══ */}
       <div className="lun-hero">
         <div className="glow" style={{ top: -120, right: -80, width: 520, height: 520, background: 'radial-gradient(circle, rgba(239,168,56,.20), transparent 62%)' }} />

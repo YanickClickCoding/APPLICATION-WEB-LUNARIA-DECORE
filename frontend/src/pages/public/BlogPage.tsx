@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Icon from '@/components/ui/Icon'
 import { blogService } from '@/services/blog.service'
 import { paginationRange } from '@/utils/pagination'
+import Seo from '@/components/seo/Seo'
 
 const fmtDate = (iso?: string) =>
   iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''
@@ -23,6 +24,11 @@ export default function BlogPage() {
 
   return (
     <div>
+      <Seo
+        title="Blog & inspirations"
+        description="Idées, tendances et conseils déco pour vos mariages, anniversaires et événements. Le blog de LUNARIA Décoration à Cotonou."
+        path="/blog"
+      />
       {/* Hero */}
       <div className="lun-gal-hero">
         <div className="glow" style={{ bottom: -120, left: -80, width: 460, height: 460, background: 'radial-gradient(circle, rgba(255,45,142,.20), transparent 62%)' }} />

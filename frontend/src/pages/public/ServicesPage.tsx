@@ -6,6 +6,7 @@ import api from '@/services/api'
 import type { DecorationService } from '@/types'
 import { SERVICES as SERVICE_IMG } from '@/utils/images'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import Seo from '@/components/seo/Seo'
 import { clickable } from '@/hooks/useClickable'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
@@ -28,6 +29,11 @@ export default function ServicesPage() {
 
   return (
     <div>
+      <Seo
+        title="Nos décorations & services"
+        description="Découvrez les services de décoration LUNARIA à Cotonou : mariages, anniversaires, baby showers. Conception, livraison et installation."
+        path="/services"
+      />
       {/* Hero */}
       <div style={{ background: 'var(--surface-dark)', color: '#fff', position: 'relative', overflow: 'hidden' }}>
         <div style={{ position: 'absolute', top: -100, right: -60, width: 460, height: 460, borderRadius: '50%', background: 'radial-gradient(circle, rgba(239,168,56,.18), transparent 62%)' }} />

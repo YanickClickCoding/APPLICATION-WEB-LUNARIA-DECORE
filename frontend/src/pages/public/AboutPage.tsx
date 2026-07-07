@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import { SERVICES } from '@/utils/images'
+import Seo from '@/components/seo/Seo'
 
 const VALUES: [string, string, string][] = [
   ['spark', 'Le souci du détail', 'Chaque bougie, chaque fleur, chaque lumière est placée avec soin. Le diable — et la magie — sont dans les détails.'],
@@ -21,6 +22,11 @@ export default function AboutPage() {
 
   return (
     <div>
+      <Seo
+        title="À propos"
+        description="LUNARIA, votre spécialiste de la décoration d'événements à Cotonou. Notre histoire, notre équipe et notre savoir-faire."
+        path="/a-propos"
+      />
       {/* Hero */}
       <div className="lun-gal-hero">
         <div className="glow" style={{ bottom: -120, left: -80, width: 460, height: 460, background: 'radial-gradient(circle, rgba(255,45,142,.20), transparent 62%)' }} />

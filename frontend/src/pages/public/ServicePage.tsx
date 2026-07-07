@@ -5,6 +5,7 @@ import Stars from '@/components/ui/Stars'
 import api from '@/services/api'
 import type { DecorationService } from '@/types'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import Seo from '@/components/seo/Seo'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR')
 
@@ -29,6 +30,12 @@ export default function ServicePage() {
 
   return (
     <div style={{ maxWidth: 1280, margin: '0 auto' }} className="lun-svc">
+      <Seo
+        title={service.name}
+        description={(service.description || `${service.name} — service de décoration LUNARIA à Cotonou.`).slice(0, 160)}
+        path={`/service/${slug}`}
+        image={service.images?.[0] || undefined}
+      />
       <div style={{ padding: '24px 56px 0', fontSize: 13, color: 'var(--muted)' }}>
         <Link to="/services" style={{ color: 'var(--muted)', textDecoration: 'none' }}>Décorations</Link>
         <span style={{ margin: '0 8px' }}>/</span>

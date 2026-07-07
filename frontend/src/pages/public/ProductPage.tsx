@@ -9,6 +9,7 @@ import { useAuthStore } from '@/stores/useAuthStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { useFavorites } from '@/hooks/useFavorites'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import Seo from '@/components/seo/Seo'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR')
 
@@ -52,6 +53,13 @@ export default function ProductPage() {
 
   return (
     <div className="lun-fiche">
+      <Seo
+        title={product.name}
+        description={(product.description || `${product.name} — décoration disponible chez LUNARIA à Cotonou.`).slice(0, 160)}
+        path={`/produit/${slug}`}
+        image={product.images?.[0] || undefined}
+        type="product"
+      />
       {/* Fil d'ariane */}
       <div className="lun-fiche-bread">
         <Link to="/catalogue">Boutique</Link>

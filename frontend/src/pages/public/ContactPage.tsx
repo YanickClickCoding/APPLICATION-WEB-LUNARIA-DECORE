@@ -1,12 +1,18 @@
 import { useNavigate } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import { CONTACT } from '@/utils/contact'
+import Seo from '@/components/seo/Seo'
 
 export default function ContactPage() {
   const navigate = useNavigate()
 
   return (
     <div>
+      <Seo
+        title="Contact"
+        description="Contactez LUNARIA Décoration à Cotonou pour vos projets de décoration d'événements. Devis, questions et rendez-vous."
+        path="/contact"
+      />
       {/* Hero */}
       <div className="lun-gal-hero">
         <div className="glow" style={{ bottom: -120, left: -80, width: 460, height: 460, background: 'radial-gradient(circle, rgba(255,45,142,.20), transparent 62%)' }} />

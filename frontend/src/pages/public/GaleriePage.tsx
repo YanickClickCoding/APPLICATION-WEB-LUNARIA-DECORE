@@ -6,6 +6,7 @@ import api from '@/services/api'
 import { productsService } from '@/services/products.service'
 import type { Category, Product } from '@/types'
 import { clickable } from '@/hooks/useClickable'
+import Seo from '@/components/seo/Seo'
 
 interface GalleryItem {
   src: string
@@ -59,6 +60,11 @@ export default function GaleriePage() {
 
   return (
     <div>
+      <Seo
+        title="Galerie de réalisations"
+        description="Découvrez nos décorations d'événements réalisées à Cotonou : mariages, anniversaires, baby showers. Inspirez-vous des réalisations LUNARIA."
+        path="/galerie"
+      />
       {/* Hero */}
       <div className="lun-gal-hero">
         <div className="glow" style={{ bottom: -120, left: -80, width: 460, height: 460, background: 'radial-gradient(circle, rgba(255,45,142,.20), transparent 62%)' }} />

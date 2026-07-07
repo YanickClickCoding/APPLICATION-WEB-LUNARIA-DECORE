@@ -8,6 +8,7 @@ import type { Category } from '@/types'
 import ProductCard from '@/components/product/ProductCard'
 import ProductCardSkeleton from '@/components/product/ProductCardSkeleton'
 import { paginationRange } from '@/utils/pagination'
+import Seo from '@/components/seo/Seo'
 
 type SortKey = 'popular' | 'price-asc' | 'price-desc' | 'recent'
 const SORT_OPTIONS: { key: SortKey; label: string }[] = [
@@ -117,6 +118,11 @@ export default function CataloguePage() {
 
   return (
     <div className="lun-cat-page">
+      <Seo
+        title="La boutique"
+        description="Parcourez le catalogue LUNARIA : ballons, décorations de fête et articles pour mariages, anniversaires et événements à Cotonou."
+        path="/catalogue"
+      />
       {/* Bandeau titre */}
       <div className="lun-cat-header">
         <div className="eyebrow">Catalogue</div>
