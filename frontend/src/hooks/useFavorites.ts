@@ -36,10 +36,40 @@ export function useFavorites() {
       .catch(() => {})
   }, [isAuthenticated, user, setUser])
 
+  // Reprise après inscription/connexion : si un favori était en attente (cliqué
+  // par un visiteur non connecté), on l'ajoute automatiquement une fois le compte
+  // disponible. Le flag sessionStorage garantit qu'on ne le fait qu'une fois.
+  const applied = useRef(false)
+  useEffect(() => {
+    if (!isAuthenticated || !user || user.role === 'ADMIN' || applied.current) return
+    let pendingFav: string | null = null
+    try {
+      pendingFav = sessionStorage.getItem('lun-pending-favorite')
+    } catch { /* stockage indisponible */ }
+    if (!pendingFav) return
+    applied.current = true
+    try { sessionStorage.removeItem('lun-pending-favorite') } catch { /* noop */ }
+    // N'ajoute que s'il n'y est pas déjà.
+    if ((user.favorites ?? []).includes(pendingFav)) return
+    api
+      .patch<{ favorites: string[] }>(`/users/me/favorites/${pendingFav}`)
+      .then((res) => {
+        setUser({ ...user, favorites: res.data?.favorites ?? [] })
+        toast.success('Ajouté aux favoris')
+      })
+      .catch(() => {})
+  }, [isAuthenticated, user, setUser, toast])
+
   const toggle = async (productId: string) => {
     if (!isAuthenticated || !user) {
-      toast.info?.('Connexion requise', 'Connectez-vous pour ajouter aux favoris.')
-      navigate('/connexion')
+      // Visiteur non connecté : on mémorise le produit à ajouter, puis on l'envoie
+      // s'inscrire. Au retour (?next=), l'effet ci-dessous applique le favori.
+      try {
+        sessionStorage.setItem('lun-pending-favorite', productId)
+      } catch { /* stockage indisponible : on redirige quand même */ }
+      toast.info?.('Compte requis', 'Créez votre compte pour enregistrer vos favoris.')
+      const next = encodeURIComponent(window.location.pathname + window.location.search)
+      navigate(`/inscription?next=${next}`)
       return
     }
     // Un admin n'est pas un client : pas de favoris sur son compte

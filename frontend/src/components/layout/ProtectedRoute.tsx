@@ -1,4 +1,4 @@
-import { Navigate, Outlet } from 'react-router-dom'
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuthStore } from '@/stores/useAuthStore'
 
 interface Props {
@@ -9,8 +9,15 @@ interface Props {
 
 export default function ProtectedRoute({ role, clientOnly }: Props) {
   const { isAuthenticated, user } = useAuthStore()
+  const location = useLocation()
 
-  if (!isAuthenticated) return <Navigate to="/connexion" replace />
+  if (!isAuthenticated) {
+    // On mémorise la destination voulue pour y revenir après connexion/inscription.
+    // Ex. un visiteur qui clique « Passer la commande » atterrit sur l'inscription,
+    // puis est ramené sur /commande une fois son compte créé.
+    const next = encodeURIComponent(location.pathname + location.search)
+    return <Navigate to={`/connexion?next=${next}`} replace />
+  }
 
   // Pages réservées aux clients : l'admin est renvoyé vers son espace
   if (clientOnly && user?.role === 'ADMIN') {

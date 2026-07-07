@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import Logo from '@/components/ui/Logo'
 import Icon from '@/components/ui/Icon'
@@ -16,7 +16,22 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
   const [mode, setMode] = useState<Mode>(initialMode)
   const { setAuth } = useAuthStore()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const reduce = useReducedMotion()
+
+  /**
+   * Où renvoyer l'utilisateur après connexion/inscription.
+   * L'admin va toujours à son espace. Un client est ramené à la destination
+   * qu'il visait avant d'être invité à se connecter (?next=), sinon l'accueil.
+   * On n'accepte qu'un chemin interne (commence par "/") pour éviter les
+   * redirections ouvertes vers un site externe.
+   */
+  const destinationFor = (role?: string) => {
+    if (role === 'ADMIN') return '/admin'
+    const next = searchParams.get('next')
+    if (next && next.startsWith('/') && !next.startsWith('//')) return next
+    return '/'
+  }
 
   // Login
   const [email, setEmail] = useState('')
@@ -38,8 +53,11 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
     setShowPwd(false)
     setTwoFactorRequired(false)
     setTwoFactorCode('')
-    // garde l'URL cohérente avec le mode affiché, sans recharger la page
-    navigate(m === 'login' ? '/connexion' : '/inscription', { replace: true })
+    // garde l'URL cohérente avec le mode affiché, sans recharger la page,
+    // en conservant la destination de retour (?next=) s'il y en a une.
+    const next = searchParams.get('next')
+    const suffix = next ? `?next=${encodeURIComponent(next)}` : ''
+    navigate(`${m === 'login' ? '/connexion' : '/inscription'}${suffix}`, { replace: true })
   }
 
   // ── Handler login ─────────────────────────────────────────────
@@ -52,7 +70,7 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
         return
       }
       setAuth(data.user, data.tokens.accessToken, data.tokens.refreshToken)
-      navigate(data.user.role === 'ADMIN' ? '/admin' : '/')
+      navigate(destinationFor(data.user.role))
     } catch (err: unknown) {
       setError((err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? (twoFactorRequired ? 'Code invalide.' : 'Email ou mot de passe incorrect.'))
     } finally { setLoading(false) }
@@ -72,7 +90,7 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
         email: form.email || undefined, phone: form.phone, password: form.password,
       })
       setAuth(data.user, data.tokens.accessToken, data.tokens.refreshToken)
-      navigate(data.user.role === 'ADMIN' ? '/admin' : '/')
+      navigate(destinationFor(data.user.role))
     } catch (err: unknown) {
       setError((err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Erreur lors de l\'inscription')
     } finally { setLoading(false) }
