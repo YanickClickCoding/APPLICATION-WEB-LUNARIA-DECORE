@@ -24,15 +24,9 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
   const [twoFactorRequired, setTwoFactorRequired] = useState(false)
   const [twoFactorCode, setTwoFactorCode] = useState('')
 
-  // Signup
-  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', phone: '', password: '', confirm: '' })
+  // Signup — formulaire court : prénom, nom, téléphone, email (optionnel), mot de passe.
+  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', phone: '', password: '' })
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }))
-  // Juste après l'inscription : configuration obligatoire de la double authentification.
-  const [signupPhase, setSignupPhase] = useState<'form' | 'setup2fa'>('form')
-  const [qrCodeDataUrl, setQrCodeDataUrl] = useState('')
-  const [secretKey, setSecretKey] = useState('')
-  const [secretCopied, setSecretCopied] = useState(false)
-  const [setupCode, setSetupCode] = useState('')
 
   const [showPwd, setShowPwd] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -42,9 +36,6 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
     setMode(m)
     setError('')
     setShowPwd(false)
-    setSignupPhase('form')
-    setSecretKey('')
-    setSecretCopied(false)
     setTwoFactorRequired(false)
     setTwoFactorCode('')
     // garde l'URL cohérente avec le mode affiché, sans recharger la page
@@ -67,10 +58,12 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
     } finally { setLoading(false) }
   }
 
-  // ── Handlers signup ─────────────────────────────────────────────
+  // ── Handler signup ──────────────────────────────────────────────
+  // Inscription simple : on crée le compte et on connecte immédiatement.
+  // La double authentification (Google Authenticator) est OPTIONNELLE et
+  // s'active plus tard depuis l'espace compte — on ne l'impose plus ici.
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (form.password !== form.confirm) { setError('Les mots de passe ne correspondent pas'); return }
     if (form.password.length < 6) { setError('Mot de passe trop court (6 caractères min.)'); return }
     setLoading(true); setError('')
     try {
@@ -78,24 +71,10 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
         firstName: form.firstName, lastName: form.lastName,
         email: form.email || undefined, phone: form.phone, password: form.password,
       })
-      // Connecte immédiatement, puis propose la configuration de la 2FA.
       setAuth(data.user, data.tokens.accessToken, data.tokens.refreshToken)
-      const setup = await authService.setupTwoFactor()
-      setQrCodeDataUrl(setup.data.qrCodeDataUrl)
-      setSecretKey(setup.data.secret)
-      setSignupPhase('setup2fa')
+      navigate(data.user.role === 'ADMIN' ? '/admin' : '/')
     } catch (err: unknown) {
       setError((err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Erreur lors de l\'inscription')
-    } finally { setLoading(false) }
-  }
-
-  const handleConfirmSetup = async (e: React.FormEvent) => {
-    e.preventDefault(); setLoading(true); setError('')
-    try {
-      await authService.confirmTwoFactor(setupCode)
-      navigate('/')
-    } catch (err: unknown) {
-      setError((err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Code invalide.')
     } finally { setLoading(false) }
   }
 
@@ -109,7 +88,7 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
     : { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -8 }, transition: { duration: 0.22, ease: 'easeOut' as const } }
 
   return (
-    <div style={{ minHeight: 'calc(100dvh - 76px)', position: 'relative', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '40px 20px', overflow: 'hidden' }} className="lun-auth">
+    <div style={{ minHeight: 'calc(100dvh - 76px)', position: 'relative', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '24px 20px', overflow: 'hidden' }} className="lun-auth">
       {/* Image en arrière-plan plein écran — crossfade selon le mode */}
       <div aria-hidden style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: 'linear-gradient(165deg, #B0735C 0%, #7c4a3a 55%, #3C1E18 100%)' }}>
         <AnimatePresence mode="wait">
@@ -128,23 +107,21 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
       </div>
 
       {/* Formulaire — carte centrée par-dessus l'image */}
-      <div className="lun-auth-card" style={{ position: 'relative', width: '100%', maxWidth: isLogin ? 420 : 440, maxHeight: 'calc(100dvh - 116px)', overflowY: 'auto', background: 'rgba(255,255,255,.38)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,.35)', borderRadius: 'var(--r-lg, 20px)', boxShadow: '0 24px 60px rgba(20,10,16,.45)', padding: '32px 34px' }}>
+      <div className="lun-auth-card" style={{ position: 'relative', width: '100%', maxWidth: isLogin ? 420 : 440, background: 'rgba(255,255,255,.38)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,.35)', borderRadius: 'var(--r-lg, 20px)', boxShadow: '0 24px 60px rgba(20,10,16,.45)', padding: '26px 30px' }}>
         <div style={{ width: '100%', margin: '0 auto' }}>
           <div className="lun-auth-logo" style={{ display: 'flex', justifyContent: 'center', marginBottom: 20 }}><Link to="/" aria-label="Retour à l'accueil LUNARIA"><Logo /></Link></div>
 
-          {signupPhase !== 'setup2fa' && (
-            /* Bascule Connexion / Inscription */
-            <div role="tablist" aria-label="Connexion ou inscription"
-              style={{ display: 'flex', background: 'var(--ivory-2)', borderRadius: 'var(--r-pill)', padding: 4, marginBottom: 18 }}>
-              {(['login', 'signup'] as const).map((m) => (
-                <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => switchMode(m)}
-                  style={{ flex: 1, padding: '11px', borderRadius: 'var(--r-pill)', border: 'none', cursor: 'pointer', fontSize: 14, fontWeight: 600,
-                    background: mode === m ? 'var(--paper)' : 'transparent', color: mode === m ? 'var(--ink)' : 'var(--muted)', boxShadow: mode === m ? 'var(--sh-sm)' : 'none', transition: 'background .18s, color .18s' }}>
-                  {m === 'login' ? 'Se connecter' : "S'inscrire"}
-                </button>
-              ))}
-            </div>
-          )}
+          {/* Bascule Connexion / Inscription */}
+          <div role="tablist" aria-label="Connexion ou inscription"
+            style={{ display: 'flex', background: 'var(--ivory-2)', borderRadius: 'var(--r-pill)', padding: 4, marginBottom: 18 }}>
+            {(['login', 'signup'] as const).map((m) => (
+              <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => switchMode(m)}
+                style={{ flex: 1, padding: '11px', borderRadius: 'var(--r-pill)', border: 'none', cursor: 'pointer', fontSize: 14, fontWeight: 600,
+                  background: mode === m ? 'var(--paper)' : 'transparent', color: mode === m ? 'var(--ink)' : 'var(--muted)', boxShadow: mode === m ? 'var(--sh-sm)' : 'none', transition: 'background .18s, color .18s' }}>
+                {m === 'login' ? 'Se connecter' : "S'inscrire"}
+              </button>
+            ))}
+          </div>
 
           <AnimatePresence mode="wait">
             <motion.div key={mode} {...anim}>
@@ -185,59 +162,10 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
                     </button>
                   </form>
 
-                  <p style={{ textAlign: 'center', fontSize: 14, color: 'var(--muted)', marginTop: 24 }}>
+                  <p style={{ textAlign: 'center', fontSize: 14, color: 'var(--ink)', fontWeight: 500, marginTop: 24 }}>
                     Pas encore de compte ?{' '}
                     <button type="button" onClick={() => switchMode('signup')} style={{ color: 'var(--night)', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', padding: 0, font: 'inherit' }}>S'inscrire</button>
                   </p>
-                </>
-              ) : signupPhase === 'setup2fa' ? (
-                <>
-                  <div className="eyebrow" style={{ color: 'var(--night)' }}>Dernière étape</div>
-                  <h1 className="display" style={{ fontSize: 34, margin: '6px 0 8px' }}>Sécurisez votre compte</h1>
-                  <p style={{ fontSize: 14, color: 'var(--muted)', marginBottom: 18 }}>
-                    Scannez ce QR code avec Google Authenticator (ou une app compatible), puis entrez le code à 6 chiffres généré pour activer la double authentification.
-                  </p>
-                  {qrCodeDataUrl && <img src={qrCodeDataUrl} alt="QR code de configuration" style={{ width: 180, height: 180, marginBottom: 18 }} />}
-
-                  {/* Saisie manuelle : si l'utilisateur ne peut pas scanner (même appareil,
-                      caméra HS…), il copie cette clé et la colle dans « Saisir une clé de configuration ». */}
-                  {secretKey && (
-                    <div style={{ marginBottom: 18 }}>
-                      <label style={lbl}>Vous ne pouvez pas scanner ? Clé de configuration</label>
-                      <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
-                        <code style={{ flex: 1, display: 'flex', alignItems: 'center', background: 'var(--ivory-2)', border: '1px solid var(--line, rgba(0,0,0,.12))', borderRadius: 10, padding: '10px 12px', fontSize: 14, letterSpacing: 1, fontFamily: 'monospace', wordBreak: 'break-all', color: 'var(--ink)' }}>
-                          {secretKey}
-                        </code>
-                        <button type="button"
-                          onClick={async () => {
-                            try {
-                              await navigator.clipboard.writeText(secretKey)
-                              setSecretCopied(true)
-                              setTimeout(() => setSecretCopied(false), 2000)
-                            } catch { /* clipboard indisponible : l'utilisateur copie à la main */ }
-                          }}
-                          className="btn"
-                          style={{ whiteSpace: 'nowrap', padding: '0 14px', border: '1px solid var(--night)', color: 'var(--night)', background: 'transparent', borderRadius: 10, fontWeight: 600, fontSize: 13 }}>
-                          {secretCopied ? '✓ Copié' : 'Copier'}
-                        </button>
-                      </div>
-                      <p style={{ fontSize: 12, color: 'var(--muted-2)', marginTop: 6 }}>
-                        Dans l'app, choisissez « Saisir une clé de configuration », collez cette clé, type « Basé sur le temps ».
-                      </p>
-                    </div>
-                  )}
-
-                  <form onSubmit={handleConfirmSetup} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                    <div>
-                      <label style={lbl}>Code à 6 chiffres</label>
-                      <input type="text" inputMode="numeric" autoComplete="one-time-code" required maxLength={6}
-                        value={setupCode} onChange={(e) => setSetupCode(e.target.value)} className="field" placeholder="123456" />
-                    </div>
-                    {error && <p role="alert" style={{ color: 'var(--coral)', fontSize: 13.5 }}>{error}</p>}
-                    <button type="submit" disabled={loading} className="btn btn-primary btn-lg" style={{ width: '100%' }}>
-                      {loading ? 'Vérification…' : 'Activer et continuer'}
-                    </button>
-                  </form>
                 </>
               ) : (
                 <>
@@ -260,14 +188,13 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
                         </button>
                       </div>
                     </div>
-                    <div><label style={lbl}>Confirmer le mot de passe</label><input type={showPwd ? 'text' : 'password'} autoComplete="new-password" required value={form.confirm} onChange={(e) => set('confirm', e.target.value)} className="field" placeholder="••••••••" /></div>
                     {error && <p role="alert" style={{ color: 'var(--coral)', fontSize: 13.5 }}>{error}</p>}
                     <button type="submit" disabled={loading} className="btn btn-primary btn-lg" style={{ width: '100%', marginTop: 4 }}>
                       {loading ? 'Création…' : 'Créer mon compte'}
                     </button>
                   </form>
 
-                  <p style={{ textAlign: 'center', fontSize: 14, color: 'var(--muted)', marginTop: 16 }}>
+                  <p style={{ textAlign: 'center', fontSize: 14, color: 'var(--ink)', fontWeight: 500, marginTop: 16 }}>
                     Déjà un compte ?{' '}
                     <button type="button" onClick={() => switchMode('login')} style={{ color: 'var(--night)', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', padding: 0, font: 'inherit' }}>Se connecter</button>
                   </p>

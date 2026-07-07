@@ -28,12 +28,14 @@ export default function ProfilePage() {
   // ── Double authentification (Google Authenticator) ──────────────────
   const [twoFaStep, setTwoFaStep] = useState<'idle' | 'setup' | 'disable'>('idle')
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState('')
+  const [secretKey, setSecretKey] = useState('')
+  const [secretCopied, setSecretCopied] = useState(false)
   const [twoFaCode, setTwoFaCode] = useState('')
   const [twoFaError, setTwoFaError] = useState('')
 
   const startSetup = useMutation({
     mutationFn: () => authService.setupTwoFactor(),
-    onSuccess: (r) => { setQrCodeDataUrl(r.data.qrCodeDataUrl); setTwoFaStep('setup'); setTwoFaError('') },
+    onSuccess: (r) => { setQrCodeDataUrl(r.data.qrCodeDataUrl); setSecretKey(r.data.secret); setTwoFaStep('setup'); setTwoFaError('') },
     onError: () => toast.error('Erreur', 'Impossible de démarrer la configuration.'),
   })
 
@@ -42,7 +44,7 @@ export default function ProfilePage() {
     onSuccess: () => {
       setUser({ ...user, twoFactorEnabled: true } as never)
       toast.success('Double authentification activée')
-      setTwoFaStep('idle'); setTwoFaCode(''); setQrCodeDataUrl('')
+      setTwoFaStep('idle'); setTwoFaCode(''); setQrCodeDataUrl(''); setSecretKey('')
     },
     onError: (err: unknown) => setTwoFaError((err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Code invalide.'),
   })
@@ -95,7 +97,7 @@ export default function ProfilePage() {
 
           {twoFaStep === 'idle' && (
             <>
-              <p style={{ fontSize: 14, color: 'var(--muted)', marginBottom: 16 }}>
+              <p style={{ fontSize: 14, color: 'var(--ink)', marginBottom: 16 }}>
                 {user?.twoFactorEnabled
                   ? 'La double authentification est activée sur votre compte via une application comme Google Authenticator.'
                   : 'Ajoutez une couche de sécurité supplémentaire avec une application d\'authentification (Google Authenticator, Authy…).'}
@@ -112,10 +114,38 @@ export default function ProfilePage() {
 
           {twoFaStep === 'setup' && (
             <div>
-              <p style={{ fontSize: 14, color: 'var(--muted)', marginBottom: 14 }}>
+              <p style={{ fontSize: 14, color: 'var(--ink)', marginBottom: 14 }}>
                 Scannez ce QR code avec Google Authenticator (ou une app compatible), puis entrez le code à 6 chiffres généré.
               </p>
               {qrCodeDataUrl && <img src={qrCodeDataUrl} alt="QR code de configuration" style={{ width: 180, height: 180, marginBottom: 14 }} />}
+
+              {/* Saisie manuelle : si l'utilisateur ne peut pas scanner (même appareil,
+                  caméra HS…), il copie cette clé et la colle dans son app. */}
+              {secretKey && (
+                <div style={{ maxWidth: 340, marginBottom: 16 }}>
+                  <label style={lbl}>Vous ne pouvez pas scanner ? Clé de configuration</label>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
+                    <code style={{ flex: 1, display: 'flex', alignItems: 'center', background: 'var(--ivory-2)', border: '1px solid var(--line, rgba(0,0,0,.12))', borderRadius: 10, padding: '10px 12px', fontSize: 14, letterSpacing: 1, fontFamily: 'monospace', wordBreak: 'break-all', color: 'var(--ink)' }}>
+                      {secretKey}
+                    </code>
+                    <button type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(secretKey)
+                          setSecretCopied(true)
+                          setTimeout(() => setSecretCopied(false), 2000)
+                        } catch { /* clipboard indisponible : copie manuelle */ }
+                      }}
+                      className="btn" style={{ whiteSpace: 'nowrap', padding: '0 14px', border: '1px solid var(--night)', color: 'var(--night)', background: 'transparent', borderRadius: 10, fontWeight: 600, fontSize: 13 }}>
+                      {secretCopied ? '✓ Copié' : 'Copier'}
+                    </button>
+                  </div>
+                  <p style={{ fontSize: 12, color: 'var(--muted-2)', marginTop: 6 }}>
+                    Dans l'app : « Saisir une clé de configuration », collez cette clé, type « Basé sur le temps ».
+                  </p>
+                </div>
+              )}
+
               <div style={{ maxWidth: 200, marginBottom: 12 }}>
                 <label style={lbl}>Code à 6 chiffres</label>
                 <input type="text" inputMode="numeric" maxLength={6} value={twoFaCode} onChange={(e) => setTwoFaCode(e.target.value)} className="field" placeholder="123456" />
@@ -125,7 +155,7 @@ export default function ProfilePage() {
                 <button type="button" onClick={() => confirmSetup.mutate()} disabled={confirmSetup.isPending || twoFaCode.length !== 6} className="btn btn-primary btn-sm">
                   {confirmSetup.isPending ? 'Vérification…' : 'Confirmer'}
                 </button>
-                <button type="button" onClick={() => { setTwoFaStep('idle'); setTwoFaCode(''); setQrCodeDataUrl('') }} className="btn btn-ghost btn-sm">Annuler</button>
+                <button type="button" onClick={() => { setTwoFaStep('idle'); setTwoFaCode(''); setQrCodeDataUrl(''); setSecretKey('') }} className="btn btn-ghost btn-sm">Annuler</button>
               </div>
             </div>
           )}

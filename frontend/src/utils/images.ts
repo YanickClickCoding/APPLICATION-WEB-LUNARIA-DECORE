@@ -11,8 +11,8 @@ export const HERO = {
   main:       U('1519741497674-611481863552', 1920, 1080), // bougies rouges romantiques
   dark:       U('1518621736915-f3b1c41bfd00', 1920, 1080), // salle décorée mariage
   sparkle:    U('1492684223066-81342ee5ff30', 1920, 1080), // lumières dorées festives (bokeh)
-  valentine:  '/auth/auth-login.png',  // visuel pages connexion + inscription (généré Gemini)
-  wedding:    '/auth/auth-login.png',  // même visuel que la connexion (demandé)
+  valentine:  '/auth/auth-login.webp',  // visuel connexion + inscription (WebP ~150 Ko vs 2,5 Mo)
+  wedding:    '/auth/auth-login.webp',  // même visuel que la connexion (demandé)
 }
 
 // ─── Catégories ──────────────────────────────────────────────────────────
