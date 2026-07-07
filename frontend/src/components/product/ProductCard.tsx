@@ -5,6 +5,7 @@ import { useCartStore } from '@/stores/useCartStore'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useFavorites } from '@/hooks/useFavorites'
 import { clickable } from '@/hooks/useClickable'
+import { cloudinaryImg } from '@/utils/cloudinaryImg'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
 
@@ -20,7 +21,7 @@ export default function ProductCard({ product }: { product: Product }) {
   return (
     <div className="card lun-prodcard" {...clickable(() => navigate(`/produit/${product.slug}`), product.name)}>
       <div className="lun-prodcard-media">
-        {product.images?.[0] && <img src={product.images[0]} alt={product.name} />}
+        {product.images?.[0] && <img src={cloudinaryImg(product.images[0], 'card')} alt={product.name} loading="lazy" decoding="async" />}
         {!isAdmin && (
           <button type="button" className="lun-prodcard-fav" aria-label={fav ? 'Retirer des favoris' : 'Ajouter aux favoris'}
             onClick={(e) => { e.stopPropagation(); toggle(product._id) }}>

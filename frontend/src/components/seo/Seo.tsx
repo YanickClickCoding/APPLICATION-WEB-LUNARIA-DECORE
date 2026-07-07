@@ -2,7 +2,7 @@ import { Helmet } from 'react-helmet-async'
 
 const SITE_NAME = 'LUNARIA Décoration'
 const SITE_URL = 'https://www.lunariadeco.com'
-const DEFAULT_IMAGE = `${SITE_URL}/hero-fleurs.png`
+const DEFAULT_IMAGE = `${SITE_URL}/hero-fleurs.opt.png`
 const DEFAULT_DESCRIPTION =
   'Décorations romantiques et festives pour mariages, anniversaires et événements à Cotonou. Livraison et installation incluses.'
 

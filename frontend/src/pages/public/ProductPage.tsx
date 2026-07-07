@@ -10,6 +10,7 @@ import { useToastStore } from '@/stores/useToastStore'
 import { useFavorites } from '@/hooks/useFavorites'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import Seo from '@/components/seo/Seo'
+import { cloudinaryImg } from '@/utils/cloudinaryImg'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR')
 
@@ -73,13 +74,13 @@ export default function ProductPage() {
         {/* Galerie */}
         <div className="lun-fiche-gallery">
           <div className="lun-fiche-main">
-            {product.images?.[activeImg] && <img src={product.images[activeImg]} alt={product.name} />}
+            {product.images?.[activeImg] && <img src={cloudinaryImg(product.images[activeImg], 'detail')} alt={product.name} decoding="async" />}
           </div>
           {product.images?.length > 1 && (
             <div className="lun-fiche-thumbs">
               {product.images.slice(0, 4).map((img, i) => (
                 <button key={i} onClick={() => setActiveImg(i)} className={`lun-fiche-thumb ${i === activeImg ? 'is-active' : ''}`}>
-                  <img src={img} alt="" />
+                  <img src={cloudinaryImg(img, 'thumb')} alt="" loading="lazy" decoding="async" />
                 </button>
               ))}
             </div>

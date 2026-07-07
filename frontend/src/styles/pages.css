@@ -57,7 +57,8 @@
 /* ═══════════════════ HOME — HERO ═══════════════════ */
 .lun-hero {
   position: relative; overflow: hidden; color: #fff;
-  /* Image fleurs à droite, fondue en dégradé rose doux à partir des textes (gauche) */
+  /* Image fleurs à droite, fondue en dégradé rose doux à partir des textes (gauche).
+     image-set : WebP (~47 Ko) pour les navigateurs modernes, PNG optimisé en secours. */
   background:
     linear-gradient(90deg,
       #c23676 0%,
@@ -66,7 +67,9 @@
       rgba(228,130,180,.42) 60%,
       rgba(244,166,212,.05) 80%,
       rgba(244,166,212,0) 100%),
-    url('/hero-fleurs.png');
+    image-set(
+      url('/hero-fleurs.webp') type('image/webp'),
+      url('/hero-fleurs.opt.png') type('image/png'));
   background-size: auto, cover;
   background-position: center, right center;
   background-repeat: no-repeat, no-repeat;
@@ -242,7 +245,9 @@
         rgba(194,54,118,.72) 38%,
         rgba(194,54,118,.38) 68%,
         rgba(244,166,212,.12) 100%),
-      url('/hero-fleurs.png');
+      image-set(
+        url('/hero-fleurs.webp') type('image/webp'),
+        url('/hero-fleurs.opt.png') type('image/png'));
     background-size: auto, cover;
     background-position: center, center top;
     background-repeat: no-repeat, no-repeat;

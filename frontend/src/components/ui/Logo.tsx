@@ -13,8 +13,12 @@ export default function Logo({ size = 22, to = '/' }: LogoProps) {
   return (
     <Link to={to} className="lun-logo" aria-label="LUNARIA — Accueil"
       style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
-      <img src="/logo.png" alt="LUNARIA" className="lun-logo-img"
-        style={{ height: size * 3.4, width: 'auto', display: 'block' }} />
+      {/* WebP (~21 Ko) d'abord, PNG optimisé en secours pour vieux navigateurs. */}
+      <picture>
+        <source srcSet="/logo.webp" type="image/webp" />
+        <img src="/logo.opt.png" alt="LUNARIA" className="lun-logo-img"
+          style={{ height: size * 3.4, width: 'auto', display: 'block' }} />
+      </picture>
     </Link>
   )
 }

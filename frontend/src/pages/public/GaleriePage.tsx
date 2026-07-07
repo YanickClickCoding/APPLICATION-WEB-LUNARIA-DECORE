@@ -7,6 +7,7 @@ import { productsService } from '@/services/products.service'
 import type { Category, Product } from '@/types'
 import { clickable } from '@/hooks/useClickable'
 import Seo from '@/components/seo/Seo'
+import { cloudinaryImg } from '@/utils/cloudinaryImg'
 
 interface GalleryItem {
   src: string
@@ -90,7 +91,7 @@ export default function GaleriePage() {
           <div className="lun-masonry">
             {filtered.map((item, i) => (
               <div key={`${filter}-${i}`} {...clickable(() => setLightbox(i), `Agrandir : ${item.occasion} ${item.cat}`)} className="lun-gal-item">
-                <img src={item.src} alt={item.cat} />
+                <img src={cloudinaryImg(item.src, 'card')} alt={item.cat} loading="lazy" decoding="async" />
                 <div className="lun-gal-overlay">
                   <span className="lun-gal-zoom"><Icon name="search" size={16} color="#fff" /></span>
                   <div className="lun-gal-text">
@@ -122,7 +123,7 @@ export default function GaleriePage() {
           <button onClick={(e) => { e.stopPropagation(); setLightbox((lightbox - 1 + filtered.length) % filtered.length) }} className="lun-lb-btn lun-lb-prev">
             <Icon name="chevl" size={20} color="#fff" />
           </button>
-          <img src={filtered[lightbox].src} alt="" onClick={(e) => e.stopPropagation()} />
+          <img src={cloudinaryImg(filtered[lightbox].src, 'full')} alt="" decoding="async" onClick={(e) => e.stopPropagation()} />
           <button onClick={(e) => { e.stopPropagation(); setLightbox((lightbox + 1) % filtered.length) }} className="lun-lb-btn lun-lb-next">
             <Icon name="chevr" size={20} color="#fff" />
           </button>
