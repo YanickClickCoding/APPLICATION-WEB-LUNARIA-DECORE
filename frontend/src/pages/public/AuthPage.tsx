@@ -174,6 +174,13 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
                         </div>
                       </>
                     )}
+                    {!twoFactorRequired && (
+                      <div style={{ textAlign: 'right', marginTop: -6 }}>
+                        <Link to="/mot-de-passe-oublie" style={{ fontSize: 13, color: 'var(--night)', fontWeight: 600 }}>
+                          Mot de passe oublié ?
+                        </Link>
+                      </div>
+                    )}
                     {error && <p role="alert" style={{ color: 'var(--coral)', fontSize: 13.5 }}>{error}</p>}
                     <button type="submit" disabled={loading} className="btn btn-primary btn-lg" style={{ width: '100%' }}>
                       {loading ? 'Connexion…' : twoFactorRequired ? 'Vérifier le code' : 'Se connecter'}

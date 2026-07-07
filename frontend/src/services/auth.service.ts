@@ -23,4 +23,13 @@ export const authService = {
 
   disableTwoFactor: (code: string) =>
     api.post<{ message: string }>('/auth/2fa/disable', { code }),
+
+  // ── Mot de passe oublié (via 2FA) ──────────────────────────────────────
+  // Étape 1 : email + code Authenticator → jeton de reset (comptes avec 2FA).
+  forgotPasswordVerify: (email: string, code: string) =>
+    api.post<{ resetToken: string }>('/auth/forgot-password/verify', { email, code }),
+
+  // Étape 2 : jeton + nouveau mot de passe.
+  resetPassword: (resetToken: string, newPassword: string) =>
+    api.post<{ message: string }>('/auth/reset-password', { resetToken, newPassword }),
 }

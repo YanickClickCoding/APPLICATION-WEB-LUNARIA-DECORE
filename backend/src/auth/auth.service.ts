@@ -136,6 +136,59 @@ export class AuthService {
     return { message: 'Double authentification désactivée' };
   }
 
+  /**
+   * Mot de passe oublié — étape 1 : l'utilisateur prouve son identité avec son
+   * email + un code Google Authenticator. Le reset n'est possible QUE pour les
+   * comptes ayant activé la 2FA (seule preuve d'identité disponible, sans email
+   * ni SMS). Renvoie un jeton de reset à courte durée de vie.
+   *
+   * Message d'erreur volontairement générique pour ne pas révéler si un email
+   * existe / a la 2FA (anti-énumération de comptes).
+   */
+  async forgotPasswordVerify(dtoEmail: string, code: string) {
+    const email = this.normalizeEmail(dtoEmail);
+    const user = email ? await this.userModel.findOne({ email }) : null;
+    const genericError = new UnauthorizedException(
+      'Vérification impossible. Vérifiez votre email et votre code d’authentification.',
+    );
+
+    // Pas de compte, ou pas de 2FA activée → on ne peut pas prouver l'identité.
+    if (!user || !user.twoFactorEnabled || !user.twoFactorSecret) {
+      throw genericError;
+    }
+    if (!authenticator.check(code, user.twoFactorSecret)) {
+      throw genericError;
+    }
+
+    // Jeton de reset dédié (purpose distinct → inutilisable comme access token).
+    const resetToken = this.jwtService.sign(
+      { sub: user._id, purpose: 'pwd-reset' },
+      { secret: this.config.get('JWT_SECRET'), expiresIn: '10m' },
+    );
+    return { resetToken };
+  }
+
+  /** Mot de passe oublié — étape 2 : définit le nouveau mot de passe via le jeton. */
+  async resetPassword(resetToken: string, newPassword: string) {
+    let payload: { sub?: string; purpose?: string };
+    try {
+      payload = this.jwtService.verify(resetToken, {
+        secret: this.config.get('JWT_SECRET'),
+      });
+    } catch {
+      throw new UnauthorizedException('Lien de réinitialisation expiré ou invalide.');
+    }
+    if (payload.purpose !== 'pwd-reset' || !payload.sub) {
+      throw new UnauthorizedException('Jeton de réinitialisation invalide.');
+    }
+    const user = await this.userModel.findById(payload.sub);
+    if (!user) throw new UnauthorizedException('Compte introuvable.');
+
+    user.password = await bcrypt.hash(newPassword, 10);
+    await user.save();
+    return { message: 'Mot de passe réinitialisé. Vous pouvez vous connecter.' };
+  }
+
   async refresh(refreshToken: string) {
     try {
       const payload = this.jwtService.verify(refreshToken, {

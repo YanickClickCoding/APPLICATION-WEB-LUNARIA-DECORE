@@ -11,6 +11,7 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import ToastContainer from '@/components/ui/ToastContainer'
 import ChatListener from '@/components/chat/ChatListener'
 import RoleSwitcher from '@/components/layout/RoleSwitcher'
+import TwoFactorReminder from '@/components/layout/TwoFactorReminder'
 
 // ─── Public pages ───────────────────────────────────────────────
 const HomePage       = lazy(() => import('@/pages/public/HomePage'))
@@ -25,6 +26,7 @@ const FaqPage        = lazy(() => import('@/pages/public/FaqPage'))
 const BlogPage       = lazy(() => import('@/pages/public/BlogPage'))
 const BlogPostPage   = lazy(() => import('@/pages/public/BlogPostPage'))
 const AuthPage       = lazy(() => import('@/pages/public/AuthPage'))
+const ForgotPasswordPage = lazy(() => import('@/pages/public/ForgotPasswordPage'))
 
 // ─── Client pages ───────────────────────────────────────────────
 const CartPage       = lazy(() => import('@/pages/client/CartPage'))
@@ -75,6 +77,7 @@ export default function App() {
     <ToastContainer />
     <ChatListener />
     <RoleSwitcher />
+    <TwoFactorReminder />
     <Suspense fallback={<LoadingSpinner fullScreen />}>
       <Routes>
         {/* ── Public ───────────────────────────────────── */}
@@ -92,6 +95,7 @@ export default function App() {
           <Route path="/blog/:slug"     element={<BlogPostPage />} />
           <Route path="/connexion"      element={<AuthPage initialMode="login" />} />
           <Route path="/inscription"    element={<AuthPage initialMode="signup" />} />
+          <Route path="/mot-de-passe-oublie" element={<ForgotPasswordPage />} />
         </Route>
 
         {/* ── Achat : strictement client (l'admin est redirigé vers /admin) ── */}

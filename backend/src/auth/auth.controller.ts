@@ -4,6 +4,10 @@ import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { TwoFactorCodeDto } from './dto/two-factor.dto';
+import {
+  ForgotPasswordVerifyDto,
+  ResetPasswordDto,
+} from './dto/forgot-password.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
 import type { UserDocument } from '../common/schemas/user.schema';
@@ -30,6 +34,20 @@ export class AuthController {
   @Post('refresh')
   refresh(@Body('refreshToken') refreshToken: string) {
     return this.authService.refresh(refreshToken);
+  }
+
+  // Mot de passe oublié via 2FA — throttle serré : ces routes acceptent un code
+  // à 6 chiffres, on limite fortement les tentatives (anti-bruteforce du code).
+  @Throttle(AUTH_THROTTLE)
+  @Post('forgot-password/verify')
+  forgotPasswordVerify(@Body() dto: ForgotPasswordVerifyDto) {
+    return this.authService.forgotPasswordVerify(dto.email, dto.code);
+  }
+
+  @Throttle(AUTH_THROTTLE)
+  @Post('reset-password')
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(dto.resetToken, dto.newPassword);
   }
 
   @UseGuards(JwtAuthGuard)
