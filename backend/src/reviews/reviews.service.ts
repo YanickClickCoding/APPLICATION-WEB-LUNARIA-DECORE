@@ -86,35 +86,6 @@ export class ReviewsService {
     return review;
   }
 
-  /** Diagnostic : pour chaque commande notée, l'ID de ses produits + le statut
-   *  de l'avis. Permet de voir si l'ID produit de la commande existe encore. */
-  async diagnostic() {
-    const reviews = await this.reviewModel.find().select('order status rating').lean().exec();
-    const orderIds = reviews
-      .map((r) => (r as { order?: unknown }).order)
-      .filter(Boolean)
-      .map((o) => String(o));
-    const orders = await this.orderModel
-      .find({ _id: { $in: orderIds } })
-      .select('_id orderNumber items')
-      .lean()
-      .exec();
-    return {
-      reviews: reviews.map((r) => ({
-        order: String((r as { order?: unknown }).order),
-        status: (r as { status?: string }).status,
-        rating: (r as { rating?: number }).rating,
-      })),
-      orders: orders.map((o) => ({
-        _id: String(o._id),
-        orderNumber: (o as { orderNumber?: string }).orderNumber,
-        productIds: ((o.items as { product?: unknown }[]) ?? []).map((it) =>
-          it.product ? String(it.product) : null,
-        ),
-      })),
-    };
-  }
-
   /** Admin : tous les avis (modération). */
   findAll() {
     return this.reviewModel
@@ -211,28 +182,35 @@ export class ReviewsService {
 
   // ─── Notes produits ─────────────────────────────────────────────────
 
-  /** IDs des commandes contenant un produit donné. On charge les commandes qui
-   *  ont un avis (peu nombreuses) et on compare items.product EN MÉMOIRE en
-   *  string : robuste quel que soit le type stocké (ObjectId ou chaîne). */
+  /** IDs des commandes contenant un produit donné. On matche par ID (ObjectId
+   *  ou string) MAIS AUSSI par NOM de produit (items.name) : le nom survit à un
+   *  re-seed qui régénère les IDs, contrairement à l'ID stocké dans la commande.
+   *  On compare en mémoire pour être insensible au type. */
   private async orderIdsContainingProduct(productId: string): Promise<string[]> {
     if (!productId) return [];
-    // Uniquement les commandes réellement notées (limite le volume).
+    // Nom du produit courant (pour matcher les commandes passées avant un re-seed).
+    const product = await this.productModel.findById(productId).select('name').lean().exec();
+    const productName = (product as { name?: string })?.name?.trim().toLowerCase();
+
     const reviewedOrderIds = await this.reviewModel
       .find({ order: { $ne: null } })
       .distinct('order')
       .exec();
     if (!reviewedOrderIds.length) return [];
     const orders = await this.orderModel
-      .find({ _id: { $in: reviewedOrderIds } })
+      .find({ _id: { $in: reviewedOrderIds.map((o) => String(o)) } })
       .select('_id items')
       .lean()
       .exec();
-    const target = String(productId);
+
+    const targetId = String(productId);
     return orders
       .filter((o) =>
-        ((o.items as { product?: unknown }[]) ?? []).some(
-          (it) => it.product && String(it.product) === target,
-        ),
+        ((o.items as { product?: unknown; name?: string }[]) ?? []).some((it) => {
+          if (it.product && String(it.product) === targetId) return true;
+          if (productName && it.name && it.name.trim().toLowerCase() === productName) return true;
+          return false;
+        }),
       )
       .map((o) => String(o._id));
   }

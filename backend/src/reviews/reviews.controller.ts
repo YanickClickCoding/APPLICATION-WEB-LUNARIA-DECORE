@@ -58,15 +58,6 @@ export class ReviewsController {
     return this.reviewsService.findAll();
   }
 
-  /** Diagnostic (admin) : produits reliés aux commandes notées, pour comprendre
-   *  pourquoi un avis n'apparaît pas sur une fiche produit. */
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
-  @Get('diagnostic')
-  diagnostic() {
-    return this.reviewsService.diagnostic();
-  }
-
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   @Patch(':id/approve')
