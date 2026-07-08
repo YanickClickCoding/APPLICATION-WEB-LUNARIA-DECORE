@@ -5,6 +5,7 @@ import Icon from '@/components/ui/Icon'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useCartStore } from '@/stores/useCartStore'
 import { useChatStore } from '@/stores/useChatStore'
+import { useNotificationsStore } from '@/stores/useNotificationsStore'
 import NotificationBell from '@/components/notifications/NotificationBell'
 import api from '@/services/api'
 
@@ -42,9 +43,16 @@ export default function Navbar({ dark = false }: NavbarProps) {
   const { isAuthenticated, user } = useAuthStore()
   const { itemCount, openCart } = useCartStore()
   const { unreadTotal, setUnreadTotal } = useChatStore()
+  const notifUnread = useNotificationsStore((s) => s.unread)
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const childActive = (item: NavItem) => !!item.children?.some((c) => pathname === c.to)
+
+  // Total d'alertes à signaler au client sur mobile (où icônes messages/cloche
+  // sont masquées) : messages non lus + notifications non lues. Porté par le
+  // bouton menu (burger), toujours visible.
+  const mobileAlerts =
+    isAuthenticated && user?.role !== 'ADMIN' ? unreadTotal + notifUnread : 0
 
   // Recharge le total de messages non lus à chaque changement de page (pastille
   // navbar). La page Messages remet unreadTotal à 0 ; sans ce rechargement, la
@@ -169,8 +177,9 @@ export default function Navbar({ dark = false }: NavbarProps) {
           </button>
         )}
 
-        <button onClick={() => setMenuOpen(!menuOpen)} className="lun-burger">
+        <button onClick={() => setMenuOpen(!menuOpen)} className="lun-burger" style={{ position: 'relative' }} aria-label={mobileAlerts > 0 ? `Menu, ${mobileAlerts} nouveautés` : 'Menu'}>
           <Icon name={menuOpen ? 'close' : 'menu'} size={24} color={fg} />
+          {!menuOpen && mobileAlerts > 0 && <span className="lun-badge">{mobileAlerts > 9 ? '9+' : mobileAlerts}</span>}
         </button>
       </div>
 
@@ -196,6 +205,18 @@ export default function Navbar({ dark = false }: NavbarProps) {
             <button onClick={() => { setMenuOpen(false); navigate('/connexion') }} className="btn btn-dark" style={{ marginTop: 10 }}>Se connecter</button>
           ) : (
             <>
+              {user?.role !== 'ADMIN' && (
+                <>
+                  <NavLink to="/compte/favoris" onClick={() => setMenuOpen(false)} className="lun-mobile-link" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <Icon name="heart" size={17} color="var(--muted)" /> Favoris
+                    {(user?.favorites?.length ?? 0) > 0 && <span className="lun-badge" style={{ position: 'static', marginLeft: 'auto' }}>{user!.favorites!.length}</span>}
+                  </NavLink>
+                  <NavLink to="/compte/messages" onClick={() => setMenuOpen(false)} className="lun-mobile-link" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <Icon name="chat" size={17} color="var(--muted)" /> Messages
+                    {unreadTotal > 0 && <span className="lun-badge" style={{ position: 'static', marginLeft: 'auto' }}>{unreadTotal}</span>}
+                  </NavLink>
+                </>
+              )}
               <button onClick={() => { setMenuOpen(false); navigate('/compte') }} className="btn btn-dark" style={{ marginTop: 10 }}>Mon compte</button>
               {user?.role === 'ADMIN' && (
                 <button onClick={() => { setMenuOpen(false); navigate('/admin') }} className="btn btn-ghost" style={{ marginTop: 6 }}>Admin</button>
