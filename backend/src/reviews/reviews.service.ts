@@ -86,6 +86,32 @@ export class ReviewsService {
     return review;
   }
 
+  /** Diagnostic : pour chaque commande notée, l'ID de ses produits + le statut
+   *  de l'avis. Permet de voir si l'ID produit de la commande existe encore. */
+  async diagnostic() {
+    const reviews = await this.reviewModel.find().select('order status rating').lean().exec();
+    const orderIds = reviews.map((r) => (r as { order?: unknown }).order).filter(Boolean);
+    const orders = await this.orderModel
+      .find({ _id: { $in: orderIds } })
+      .select('_id orderNumber items')
+      .lean()
+      .exec();
+    return {
+      reviews: reviews.map((r) => ({
+        order: String((r as { order?: unknown }).order),
+        status: (r as { status?: string }).status,
+        rating: (r as { rating?: number }).rating,
+      })),
+      orders: orders.map((o) => ({
+        _id: String(o._id),
+        orderNumber: (o as { orderNumber?: string }).orderNumber,
+        productIds: ((o.items as { product?: unknown }[]) ?? []).map((it) =>
+          it.product ? String(it.product) : null,
+        ),
+      })),
+    };
+  }
+
   /** Admin : tous les avis (modération). */
   findAll() {
     return this.reviewModel
