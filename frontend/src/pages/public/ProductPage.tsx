@@ -100,13 +100,49 @@ export default function ProductPage() {
         <div className="lun-fiche-info">
           <div className="eyebrow">{cat}</div>
           <h1 className="display lun-fiche-title">{product.name}</h1>
-          <div className="lun-fiche-rate">
-            <Stars value={product.ratings?.average ?? 5} size={16} />
-            <span className="lun-fiche-rate-txt">
-              {(product.ratings?.average ?? 5).toFixed(1)} · {product.ratings?.count ?? 0} avis
-            </span>
-            {product.isFeatured && <span className="tag" style={{ background: 'var(--coral-soft)', color: 'var(--coral-deep)' }}>Best-seller</span>}
-          </div>
+
+          {(() => {
+            const list = reviews ?? []
+            const total = list.length
+            const average = total ? Math.round((list.reduce((s, r) => s + r.rating, 0) / total) * 10) / 10 : 0
+            const dist = [5, 4, 3, 2, 1].map((star) => ({ star, n: list.filter((r) => Math.round(r.rating) === star).length }))
+            return (
+              <>
+                {/* Ligne compacte cliquable → défile vers les avis */}
+                <a href="#avis" className="lun-fiche-rate" style={{ textDecoration: 'none', color: 'inherit' }}>
+                  <Stars value={average} size={16} />
+                  <span className="lun-fiche-rate-txt">{average.toFixed(1)} · {total} avis</span>
+                  {product.isFeatured && <span className="tag" style={{ background: 'var(--coral-soft)', color: 'var(--coral-deep)' }}>Best-seller</span>}
+                </a>
+
+                {/* Bloc résumé : grande note + répartition par étoiles */}
+                {total > 0 && (
+                  <div className="card lun-rate-box" style={{ padding: 18, display: 'flex', gap: 22, alignItems: 'center', margin: '4px 0 16px' }}>
+                    <div style={{ textAlign: 'center', minWidth: 92, flexShrink: 0 }}>
+                      <div className="display" style={{ fontSize: 42, lineHeight: 1, color: 'var(--ink)' }}>{average.toFixed(1)}</div>
+                      <div style={{ margin: '6px 0 3px' }}><Stars value={average} size={15} /></div>
+                      <div style={{ fontSize: 12, color: 'var(--muted)' }}>{total} avis</div>
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      {dist.map(({ star, n }) => {
+                        const pct = total ? Math.round((n / total) * 100) : 0
+                        return (
+                          <div key={star} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5 }}>
+                            <span style={{ fontSize: 12, color: 'var(--muted)', width: 30, flexShrink: 0 }}>{star} ★</span>
+                            <div style={{ flex: 1, height: 7, borderRadius: 999, background: 'var(--ivory-2)', overflow: 'hidden' }}>
+                              <div style={{ width: `${pct}%`, height: '100%', background: 'var(--gold)', borderRadius: 999 }} />
+                            </div>
+                            <span style={{ fontSize: 11.5, color: 'var(--muted-2)', width: 20, textAlign: 'right', flexShrink: 0 }}>{n}</span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+              </>
+            )
+          })()}
+
           <p className="lun-fiche-desc">{product.description}</p>
 
           <div className="display lun-fiche-price">
@@ -166,19 +202,13 @@ export default function ProductPage() {
       {(() => {
         const list = reviews ?? []
         const total = list.length
-        const average = total ? Math.round((list.reduce((s, r) => s + r.rating, 0) / total) * 10) / 10 : 0
-        // Répartition 5★→1★
-        const dist = [5, 4, 3, 2, 1].map((star) => ({
-          star,
-          n: list.filter((r) => Math.round(r.rating) === star).length,
-        }))
         const sorted = [...list].sort((a, b) =>
           reviewSort === 'best'
             ? b.rating - a.rating
             : new Date(b.approvedAt || b.createdAt).getTime() - new Date(a.approvedAt || a.createdAt).getTime(),
         )
         return (
-          <div style={{ maxWidth: 860, margin: '56px auto 0', padding: '0 4px' }}>
+          <div id="avis" style={{ maxWidth: 860, margin: '56px auto 0', padding: '0 4px', scrollMarginTop: 90 }}>
             <h2 className="serif" style={{ fontSize: 27, fontWeight: 600, marginBottom: 18 }}>Avis clients</h2>
 
             {total === 0 ? (
@@ -191,29 +221,6 @@ export default function ProductPage() {
               </div>
             ) : (
               <>
-                {/* Résumé : grande note + répartition par étoiles */}
-                <div className="card lun-rev-summary" style={{ padding: 24, display: 'flex', gap: 32, alignItems: 'center', flexWrap: 'wrap', marginBottom: 22 }}>
-                  <div style={{ textAlign: 'center', minWidth: 130 }}>
-                    <div className="display" style={{ fontSize: 52, lineHeight: 1, color: 'var(--ink)' }}>{average.toFixed(1)}</div>
-                    <div style={{ margin: '8px 0 4px' }}><Stars value={average} size={18} /></div>
-                    <div style={{ fontSize: 13, color: 'var(--muted)' }}>{total} avis</div>
-                  </div>
-                  <div style={{ flex: 1, minWidth: 220 }}>
-                    {dist.map(({ star, n }) => {
-                      const pct = total ? Math.round((n / total) * 100) : 0
-                      return (
-                        <div key={star} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-                          <span style={{ fontSize: 12.5, color: 'var(--muted)', width: 34, flexShrink: 0 }}>{star} ★</span>
-                          <div style={{ flex: 1, height: 8, borderRadius: 999, background: 'var(--ivory-2)', overflow: 'hidden' }}>
-                            <div style={{ width: `${pct}%`, height: '100%', background: 'var(--gold)', borderRadius: 999 }} />
-                          </div>
-                          <span style={{ fontSize: 12, color: 'var(--muted-2)', width: 26, textAlign: 'right', flexShrink: 0 }}>{n}</span>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-
                 {/* Tri */}
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 14 }}>
                   {([['recent', 'Plus récents'], ['best', 'Mieux notés']] as const).map(([key, label]) => (
