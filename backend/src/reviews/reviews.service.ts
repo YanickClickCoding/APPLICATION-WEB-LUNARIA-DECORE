@@ -90,7 +90,10 @@ export class ReviewsService {
    *  de l'avis. Permet de voir si l'ID produit de la commande existe encore. */
   async diagnostic() {
     const reviews = await this.reviewModel.find().select('order status rating').lean().exec();
-    const orderIds = reviews.map((r) => (r as { order?: unknown }).order).filter(Boolean);
+    const orderIds = reviews
+      .map((r) => (r as { order?: unknown }).order)
+      .filter(Boolean)
+      .map((o) => String(o));
     const orders = await this.orderModel
       .find({ _id: { $in: orderIds } })
       .select('_id orderNumber items')
