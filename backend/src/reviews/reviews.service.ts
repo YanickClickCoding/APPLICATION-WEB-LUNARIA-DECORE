@@ -98,8 +98,23 @@ export class ReviewsService {
       .select('_id orderNumber items')
       .lean()
       .exec();
+    // Ce que orderIdsContainingProduct trouve pour Fleures + les avis matchés.
+    const fleuresId = '6a4c88820d345e1129239b97';
+    const matchedOrderIds = await this.orderIdsContainingProduct(fleuresId);
+    const matchedReviews = await this.reviewModel
+      .find({ order: { $in: matchedOrderIds }, status: 'APPROUVE' })
+      .select('comment status order')
+      .lean()
+      .exec();
     return {
       reviewCount: reviews.length,
+      matchedOrderIds,
+      matchedReviewsCount: matchedReviews.length,
+      matchedReviews: matchedReviews.map((r) => ({
+        comment: (r as { comment?: string }).comment,
+        order: String((r as { order?: unknown }).order),
+      })),
+      reviewOrders: reviews.map((r) => String((r as { order?: unknown }).order)),
       orders: orders.map((o) => ({
         orderNumber: (o as { orderNumber?: string }).orderNumber,
         items: ((o.items as { product?: unknown; name?: string }[]) ?? []).map((it) => ({
