@@ -2,9 +2,7 @@ import { useState } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
-import Stars from '@/components/ui/Stars'
 import { productsService } from '@/services/products.service'
-import { reviewsService } from '@/services/reviews.service'
 import { useCartStore } from '@/stores/useCartStore'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useToastStore } from '@/stores/useToastStore'
@@ -36,13 +34,6 @@ export default function ProductPage() {
     queryKey: ['product', slug],
     queryFn: () => productsService.getBySlug(slug!).then((r) => r.data),
     enabled: !!slug,
-  })
-
-  // Avis approuvés du produit (liés aux commandes qui le contiennent).
-  const { data: reviews } = useQuery({
-    queryKey: ['product-reviews', product?._id],
-    queryFn: () => reviewsService.byProduct(product!._id).then((r) => r.data),
-    enabled: !!product?._id,
   })
 
   if (isLoading) return <LoadingSpinner fullScreen />
@@ -81,12 +72,29 @@ export default function ProductPage() {
       <div className="lun-fiche-grid">
         {/* Galerie */}
         <div className="lun-fiche-gallery">
-          <div className="lun-fiche-main">
+          <div className="lun-fiche-main" style={{ position: 'relative' }}>
             {product.images?.[activeImg] && <img src={cloudinaryImg(product.images[activeImg], 'detail')} alt={product.name} decoding="async" />}
+            {product.images?.length > 1 && (
+              <>
+                <button type="button" aria-label="Image précédente"
+                  onClick={() => setActiveImg((i) => (i - 1 + product.images.length) % product.images.length)}
+                  className="lun-fiche-nav" style={{ left: 12 }}>
+                  <Icon name="chevl" size={20} color="var(--ink)" />
+                </button>
+                <button type="button" aria-label="Image suivante"
+                  onClick={() => setActiveImg((i) => (i + 1) % product.images.length)}
+                  className="lun-fiche-nav" style={{ right: 12 }}>
+                  <Icon name="chevr" size={20} color="var(--ink)" />
+                </button>
+                <div style={{ position: 'absolute', bottom: 12, left: '50%', transform: 'translateX(-50%)', background: 'rgba(0,0,0,.55)', color: '#fff', fontSize: 12, fontWeight: 600, padding: '3px 10px', borderRadius: 999 }}>
+                  {activeImg + 1} / {product.images.length}
+                </div>
+              </>
+            )}
           </div>
           {product.images?.length > 1 && (
             <div className="lun-fiche-thumbs">
-              {product.images.slice(0, 4).map((img, i) => (
+              {product.images.map((img, i) => (
                 <button key={i} onClick={() => setActiveImg(i)} className={`lun-fiche-thumb ${i === activeImg ? 'is-active' : ''}`}>
                   <img src={cloudinaryImg(img, 'thumb')} alt="" loading="lazy" decoding="async" />
                 </button>
@@ -98,49 +106,12 @@ export default function ProductPage() {
         {/* Infos */}
         <div className="lun-fiche-info">
           <div className="eyebrow">{cat}</div>
-          <h1 className="display lun-fiche-title">{product.name}</h1>
-
-          {(() => {
-            const list = reviews ?? []
-            const total = list.length
-            const average = total ? Math.round((list.reduce((s, r) => s + r.rating, 0) / total) * 10) / 10 : 0
-            const dist = [5, 4, 3, 2, 1].map((star) => ({ star, n: list.filter((r) => Math.round(r.rating) === star).length }))
-            return (
-              <>
-                {/* Ligne compacte : note + nombre d'avis */}
-                <div className="lun-fiche-rate">
-                  <Stars value={average} size={16} />
-                  <span className="lun-fiche-rate-txt">{average.toFixed(1)} · {total} avis</span>
-                  {product.isFeatured && <span className="tag" style={{ background: 'var(--coral-soft)', color: 'var(--coral-deep)' }}>Best-seller</span>}
-                </div>
-
-                {/* Bloc résumé : grande note + répartition par étoiles */}
-                {total > 0 && (
-                  <div className="card lun-rate-box" style={{ padding: 18, display: 'flex', gap: 22, alignItems: 'center', margin: '4px 0 16px' }}>
-                    <div style={{ textAlign: 'center', minWidth: 92, flexShrink: 0 }}>
-                      <div className="display" style={{ fontSize: 42, lineHeight: 1, color: 'var(--ink)' }}>{average.toFixed(1)}</div>
-                      <div style={{ margin: '6px 0 3px' }}><Stars value={average} size={15} /></div>
-                      <div style={{ fontSize: 12, color: 'var(--muted)' }}>{total} avis</div>
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      {dist.map(({ star, n }) => {
-                        const pct = total ? Math.round((n / total) * 100) : 0
-                        return (
-                          <div key={star} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5 }}>
-                            <span style={{ fontSize: 12, color: 'var(--muted)', width: 30, flexShrink: 0 }}>{star} ★</span>
-                            <div style={{ flex: 1, height: 7, borderRadius: 999, background: 'var(--ivory-2)', overflow: 'hidden' }}>
-                              <div style={{ width: `${pct}%`, height: '100%', background: 'var(--gold)', borderRadius: 999 }} />
-                            </div>
-                            <span style={{ fontSize: 11.5, color: 'var(--muted-2)', width: 20, textAlign: 'right', flexShrink: 0 }}>{n}</span>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )}
-              </>
-            )
-          })()}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <h1 className="display lun-fiche-title" style={{ margin: 0 }}>{product.name}</h1>
+            {product.isFeatured && (
+              <span className="tag" style={{ background: 'var(--coral-soft)', color: 'var(--coral-deep)', fontWeight: 700 }}>Best-seller</span>
+            )}
+          </div>
 
           <p className="lun-fiche-desc">{product.description}</p>
 
@@ -197,7 +168,17 @@ export default function ProductPage() {
         </div>
       </div>
 
-      <style>{`@media (max-width: 560px) { .lun-rate-box { gap: 16px !important; padding: 16px !important; } }`}</style>
+      <style>{`
+        .lun-fiche-nav {
+          position: absolute; top: 50%; transform: translateY(-50%);
+          width: 40px; height: 40px; border-radius: 50%;
+          background: rgba(255,255,255,.9); border: 1px solid var(--line);
+          display: flex; align-items: center; justify-content: center;
+          cursor: pointer; box-shadow: var(--sh-sm); z-index: 2;
+          transition: background .15s, transform .15s;
+        }
+        .lun-fiche-nav:hover { background: #fff; transform: translateY(-50%) scale(1.06); }
+      `}</style>
     </div>
   )
 }
