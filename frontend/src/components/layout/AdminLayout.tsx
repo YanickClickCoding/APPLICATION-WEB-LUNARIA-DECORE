@@ -1,7 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useChatStore } from '@/stores/useChatStore'
+import { useNotificationsStore } from '@/stores/useNotificationsStore'
+import { notificationsService } from '@/services/notifications.service'
 import api from '@/services/api'
 import Icon from '@/components/ui/Icon'
 import Logo from '@/components/ui/Logo'
@@ -9,7 +11,15 @@ import AdminGlobalSearch from '@/components/layout/AdminGlobalSearch'
 import NotificationBell from '@/components/notifications/NotificationBell'
 import { clickable } from '@/hooks/useClickable'
 
-interface NavItem { label: string; to: string; icon: string; badge?: boolean }
+interface NavItem {
+  label: string
+  to: string
+  icon: string
+  /** true = pastille basée sur les messages non lus (unreadTotal). */
+  badge?: boolean
+  /** Types de notifs non lues qui alimentent la pastille de cet item. */
+  notifTypes?: string[]
+}
 interface NavGroup { label: string; icon: string; items: NavItem[] }
 
 // Lien direct hors section (tableau de bord)
@@ -28,17 +38,17 @@ const navGroups: NavGroup[] = [
   },
   {
     label: 'Ventes', icon: 'cart', items: [
-      { label: 'Commandes',     to: '/admin/commandes',     icon: 'cart' },
-      { label: 'Planifications', to: '/admin/planification', icon: 'cal' },
-      { label: 'Paiements',     to: '/admin/paiements',     icon: 'card' },
+      { label: 'Commandes',     to: '/admin/commandes',     icon: 'cart', notifTypes: ['NOUVELLE_COMMANDE'] },
+      { label: 'Planifications', to: '/admin/planification', icon: 'cal', notifTypes: ['NOUVELLE_PLANIFICATION'] },
+      { label: 'Paiements',     to: '/admin/paiements',     icon: 'card', notifTypes: ['NOUVEAU_PAIEMENT'] },
       { label: 'Promotions',    to: '/admin/promotions',    icon: 'tag' },
     ],
   },
   {
     label: 'Relation client', icon: 'chat', items: [
       { label: 'Messages', to: '/admin/messages', icon: 'chat', badge: true },
-      { label: 'Clients',  to: '/admin/clients',  icon: 'user' },
-      { label: 'Avis',     to: '/admin/avis',     icon: 'star' },
+      { label: 'Clients',  to: '/admin/clients',  icon: 'user', notifTypes: ['NOUVEAU_CLIENT'] },
+      { label: 'Avis',     to: '/admin/avis',     icon: 'star', notifTypes: ['NOUVEL_AVIS'] },
     ],
   },
   {
@@ -51,22 +61,54 @@ const navGroups: NavGroup[] = [
 export default function AdminLayout() {
   const { logout } = useAuthStore()
   const { unreadTotal, setUnreadTotal } = useChatStore()
+  const notifItems = useNotificationsStore((s) => s.items)
+  const refreshNotifs = useNotificationsStore((s) => s.refresh)
   const navigate = useNavigate()
   const location = useLocation()
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
-  // Recharge le total de messages non lus à chaque changement de page admin.
-  // Indispensable pour que la pastille du sidebar (« Messages ») reste juste :
-  // la page Messages remet unreadTotal à 0 en s'ouvrant ; sans ce rechargement,
-  // il restait à 0 en revenant sur une autre page même si de nouveaux messages
-  // étaient arrivés. On ne recharge pas quand on EST sur Messages (lecture en direct).
+  // Recharge le total de messages non lus + les notifications à chaque changement
+  // de page admin. Indispensable pour que les pastilles du sidebar (Messages mais
+  // aussi Commandes/Paiements/Planifications/Avis/Clients) restent justes.
   useEffect(() => {
+    // En arrivant sur une page liée à un type de notif (Commandes, Paiements,
+    // Planifications, Avis, Clients), on marque ces notifs lues → la pastille
+    // correspondante disparaît. Puis on rafraîchit la cloche.
+    const current = navGroups
+      .flatMap((g) => g.items)
+      .find((it) => location.pathname.startsWith(it.to))
+    const doneTypes = current?.notifTypes
+    if (doneTypes?.length) {
+      notificationsService
+        .markReadByTypes(doneTypes)
+        .then(() => refreshNotifs())
+        .catch(() => refreshNotifs())
+    } else {
+      refreshNotifs()
+    }
+
     if (location.pathname.startsWith('/admin/messages')) return
     api
       .get<{ total: number }>('/conversations/unread')
       .then((r) => setUnreadTotal(r.data.total))
       .catch(() => {})
-  }, [location.pathname, setUnreadTotal])
+  }, [location.pathname, setUnreadTotal, refreshNotifs])
+
+  // Nombre de notifs NON LUES par type (alimente les pastilles par item).
+  const unreadByType = useMemo(() => {
+    const map: Record<string, number> = {}
+    for (const n of notifItems) {
+      if (n.isRead) continue
+      map[n.type] = (map[n.type] ?? 0) + 1
+    }
+    return map
+  }, [notifItems])
+
+  const itemBadgeCount = (it: NavItem): number => {
+    if (it.badge) return unreadTotal
+    if (it.notifTypes) return it.notifTypes.reduce((s, t) => s + (unreadByType[t] ?? 0), 0)
+    return 0
+  }
 
   const isItemActive = (to: string) =>
     location.pathname === to || (to !== '/admin' && location.pathname.startsWith(to))
@@ -114,7 +156,8 @@ export default function AdminLayout() {
           {navGroups.map((group) => {
             const open = openGroup === group.label
             const groupHasActive = group.items.some((it) => isItemActive(it.to))
-            const groupBadge = group.items.some((it) => it.badge) && unreadTotal > 0
+            // Total du groupe = somme des pastilles de ses items (messages + notifs).
+            const groupCount = group.items.reduce((s, it) => s + itemBadgeCount(it), 0)
             return (
               <div key={group.label} style={{ marginTop: 4 }}>
                 <button type="button" onClick={() => setOpenGroup(open ? null : group.label)}
@@ -126,16 +169,18 @@ export default function AdminLayout() {
                   }}>
                   <Icon name={group.icon} size={18} color={groupHasActive ? 'var(--gold)' : 'rgba(255,255,255,.62)'} />
                   <span style={{ flex: 1 }}>{group.label}</span>
-                  {groupBadge && !open && (
-                    <span style={{ background: 'var(--coral)', color: '#fff', fontSize: 11, fontWeight: 700, minWidth: 18, height: 18, borderRadius: 9, padding: '0 5px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{unreadTotal}</span>
+                  {groupCount > 0 && !open && (
+                    <span style={{ background: 'var(--coral)', color: '#fff', fontSize: 11, fontWeight: 700, minWidth: 18, height: 18, borderRadius: 9, padding: '0 5px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{groupCount}</span>
                   )}
                   <Icon name="chevd" size={14} color="rgba(255,255,255,.5)" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
                 </button>
 
                 {open && (
                   <div style={{ marginLeft: 8, paddingLeft: 14, borderLeft: '1px solid rgba(255,255,255,.12)' }}>
-                    {group.items.map(({ label, to, icon, badge }) => {
+                    {group.items.map((it) => {
+                      const { label, to, icon } = it
                       const isActive = isItemActive(to)
+                      const count = itemBadgeCount(it)
                       return (
                         <NavLink key={to} to={to} aria-current={isActive ? 'page' : undefined}
                           style={{
@@ -145,8 +190,8 @@ export default function AdminLayout() {
                           }}>
                           <Icon name={icon} size={16} color={isActive ? 'var(--gold)' : 'rgba(255,255,255,.5)'} />
                           <span style={{ flex: 1 }}>{label}</span>
-                          {badge && unreadTotal > 0 && (
-                            <span style={{ background: 'var(--coral)', color: '#fff', fontSize: 10.5, fontWeight: 700, minWidth: 17, height: 17, borderRadius: 9, padding: '0 5px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{unreadTotal}</span>
+                          {count > 0 && (
+                            <span style={{ background: 'var(--coral)', color: '#fff', fontSize: 10.5, fontWeight: 700, minWidth: 17, height: 17, borderRadius: 9, padding: '0 5px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{count}</span>
                           )}
                         </NavLink>
                       )

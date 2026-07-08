@@ -27,7 +27,7 @@ export class ReviewsService {
         type: 'NOUVEL_AVIS',
         title: 'Nouvel avis',
         body: `Un nouvel avis${rating ? ` (${rating}★)` : ''} est en attente de modération.`,
-        link: '/admin/reviews',
+        link: '/admin/avis',
         data: { reviewId: String(review._id) },
         dedupeKey: `review-new:${String(review._id)}`,
       })

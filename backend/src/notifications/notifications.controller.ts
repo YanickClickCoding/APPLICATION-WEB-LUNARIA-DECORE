@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Delete,
   Get,
@@ -29,6 +30,14 @@ export class NotificationsController {
   @Patch('read')
   markAllRead(@CurrentUser() user: UserDocument) {
     return this.notificationsService.markAllRead(String(user._id));
+  }
+
+  @Patch('read-by-type')
+  markReadByTypes(
+    @CurrentUser() user: UserDocument,
+    @Body('types') types: string[],
+  ) {
+    return this.notificationsService.markReadByTypes(String(user._id), types ?? []);
   }
 
   @Patch(':id/read')

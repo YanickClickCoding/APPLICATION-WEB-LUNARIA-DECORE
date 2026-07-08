@@ -36,7 +36,7 @@ export class PlanningService {
         type: 'NOUVELLE_PLANIFICATION',
         title: 'Nouvelle demande de planification',
         body: `${planningNumber}${eventType ? ` · ${eventType}` : ''}`,
-        link: '/admin/planning',
+        link: '/admin/planification',
         data: { planningId: String(planning._id), planningNumber },
         dedupeKey: `planning-new:${String(planning._id)}`,
       })

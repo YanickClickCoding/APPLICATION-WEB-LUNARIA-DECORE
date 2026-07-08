@@ -57,7 +57,7 @@ export class PaymentsService {
         type: 'NOUVEAU_PAIEMENT',
         title: 'Paiement reçu',
         body: `${amount} FCFA · ${payment.type ?? 'Paiement'} confirmé`,
-        link: '/admin/payments',
+        link: '/admin/paiements',
         data: { paymentId: String(payment._id), orderId: String(payment.order ?? '') },
         dedupeKey: `payment-new:${String(payment._id)}`,
       })

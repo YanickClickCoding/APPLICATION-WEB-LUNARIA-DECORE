@@ -123,6 +123,17 @@ export class NotificationsService {
     return { ok: true };
   }
 
+  /** Marque lues les notifs non-lues d'un ou plusieurs types (ex. quand l'admin
+   *  ouvre la page Commandes → efface les pastilles NOUVELLE_COMMANDE). */
+  async markReadByTypes(userId: string, types: string[]) {
+    if (!types?.length) return { ok: true };
+    await this.notifModel.updateMany(
+      { user: userId, isRead: false, type: { $in: types } },
+      { isRead: true, readAt: new Date() },
+    );
+    return { ok: true };
+  }
+
   async markRead(id: string) {
     return this.notifModel.findByIdAndUpdate(
       id,
