@@ -9,6 +9,7 @@ import WhatsAppFab from '@/components/ui/WhatsAppFab'
 import ImageCarousel from '@/components/ui/ImageCarousel'
 import ProductCard from '@/components/product/ProductCard'
 import { productsService } from '@/services/products.service'
+import { reviewsService } from '@/services/reviews.service'
 import api from '@/services/api'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useFavorites } from '@/hooks/useFavorites'
@@ -64,6 +65,28 @@ export default function HomePage() {
     queryKey: ['products', 'featured'],
     queryFn: () => productsService.getFeatured().then((r) => r.data),
   })
+
+  // Avis clients réels approuvés : on les affiche en priorité dans la section
+  // témoignages, avec repli sur les témoignages statiques s'il n'y en a pas assez.
+  const { data: publicReviews } = useQuery({
+    queryKey: ['reviews', 'public'],
+    queryFn: () => reviewsService.publicApproved(6).then((r) => r.data),
+  })
+  const reviewCards = (publicReviews ?? []).map((r) => ({
+    q: `« ${r.comment} »`,
+    who: `${r.client?.firstName ?? 'Client'} ${r.client?.lastName?.[0] ? r.client.lastName[0] + '.' : ''}`.trim(),
+    ev: r.title || 'Avis vérifié',
+    avatar: r.client?.avatar || '',
+    rating: r.rating,
+  }))
+  // Si pas (assez) d'avis réels, on complète avec les témoignages statiques.
+  const testimonials =
+    reviewCards.length >= 3
+      ? reviewCards.slice(0, 3)
+      : [
+          ...reviewCards,
+          ...TESTIMONIALS.slice(0, 3 - reviewCards.length).map(([q, who, ev, avatar]) => ({ q, who, ev, avatar, rating: 5 })),
+        ]
 
   // Catégories réelles (familles) pour la section « Par occasion »
   const { data: categories } = useQuery<Category[]>({
@@ -251,15 +274,17 @@ export default function HomePage() {
             <h2 className="display sec-title">Des souvenirs, pas seulement des décors</h2>
           </div>
           <div className="grid grid-3 lun-testi-grid">
-            {TESTIMONIALS.map(([q, who, ev, avatar]) => (
-              <div key={who} className="card lun-testi">
-                <Stars value={5} size={15} />
-                <p className="serif lun-testi-q">{q}</p>
+            {testimonials.map((t, i) => (
+              <div key={`${t.who}-${i}`} className="card lun-testi">
+                <Stars value={t.rating} size={15} />
+                <p className="serif lun-testi-q">{t.q}</p>
                 <div className="lun-testi-who">
-                  <img src={avatar} alt={who} className="lun-testi-av" />
+                  {t.avatar
+                    ? <img src={t.avatar} alt={t.who} className="lun-testi-av" />
+                    : <span className="lun-testi-av" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'var(--coral-soft)', color: 'var(--coral-deep)', fontWeight: 700 }}>{t.who?.[0] ?? 'C'}</span>}
                   <div>
-                    <div className="lun-testi-name">{who}</div>
-                    <div className="lun-testi-ev">{ev}</div>
+                    <div className="lun-testi-name">{t.who}</div>
+                    <div className="lun-testi-ev">{t.ev}</div>
                   </div>
                 </div>
               </div>

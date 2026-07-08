@@ -1,32 +1,80 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { Review } from '../common/schemas/review.schema';
+import { Order, OrderDocument } from '../common/schemas/order.schema';
 import { NotificationsService } from '../notifications/notifications.service';
 
 type ReviewDoc = Review & { _id: string };
+
+interface CreateReviewInput {
+  orderId?: string;
+  rating?: number;
+  title?: string;
+  comment?: string;
+}
 
 @Injectable()
 export class ReviewsService {
   constructor(
     @InjectModel(Review.name) private reviewModel: Model<ReviewDoc>,
+    @InjectModel(Order.name) private orderModel: Model<OrderDocument>,
     private notifications: NotificationsService,
   ) {}
 
-  async create(userId: string, data: Partial<Review>) {
+  /**
+   * Crée un avis « achat vérifié » : le client doit posséder la commande ET
+   * celle-ci doit être livrée. Un seul avis par commande.
+   */
+  async create(userId: string, data: CreateReviewInput) {
+    const rating = Number(data.rating);
+    if (!rating || rating < 1 || rating > 5) {
+      throw new BadRequestException('Note invalide (1 à 5).');
+    }
+    const comment = (data.comment ?? '').trim();
+    if (comment.length < 3) {
+      throw new BadRequestException('Le commentaire est trop court.');
+    }
+    if (!data.orderId || !Types.ObjectId.isValid(data.orderId)) {
+      throw new BadRequestException('Commande invalide.');
+    }
+
+    const order = await this.orderModel.findById(data.orderId);
+    if (!order) throw new NotFoundException('Commande introuvable.');
+    if (String(order.client) !== userId) {
+      throw new ForbiddenException("Cette commande ne vous appartient pas.");
+    }
+    if (order.status !== 'LIVRE') {
+      throw new BadRequestException(
+        'Vous pourrez laisser un avis une fois la commande livrée.',
+      );
+    }
+
+    // Un seul avis par commande.
+    const existing = await this.reviewModel.findOne({ order: data.orderId });
+    if (existing) {
+      throw new BadRequestException('Vous avez déjà laissé un avis pour cette commande.');
+    }
+
     const review = await this.reviewModel.create({
-      ...data,
       client: userId,
+      order: order._id,
+      rating,
+      title: data.title?.trim(),
+      comment,
       status: 'EN_ATTENTE',
     });
 
-    // Notifie les admins : nouvel avis à modérer.
-    const rating = (data as { rating?: number }).rating;
     this.notifications
       .createForAdmins({
         type: 'NOUVEL_AVIS',
         title: 'Nouvel avis',
-        body: `Un nouvel avis${rating ? ` (${rating}★)` : ''} est en attente de modération.`,
+        body: `Un nouvel avis (${rating}★) est en attente de modération.`,
         link: '/admin/avis',
         data: { reviewId: String(review._id) },
         dedupeKey: `review-new:${String(review._id)}`,
@@ -36,14 +84,55 @@ export class ReviewsService {
     return review;
   }
 
+  /** Admin : tous les avis (modération). */
   findAll() {
     return this.reviewModel
       .find()
       .populate('client', 'firstName lastName')
       .populate('product', 'name')
       .populate('service', 'name')
+      .populate('order', 'orderNumber')
       .sort({ createdAt: -1 })
       .exec();
+  }
+
+  /** Public : avis approuvés récents (pour l'accueil / témoignages). */
+  findApprovedPublic(limit = 6) {
+    return this.reviewModel
+      .find({ status: 'APPROUVE' })
+      .populate('client', 'firstName lastName avatar')
+      .sort({ approvedAt: -1, createdAt: -1 })
+      .limit(limit)
+      .exec();
+  }
+
+  /** Les avis d'un client (pour savoir ce qu'il a déjà noté). */
+  findMine(userId: string) {
+    return this.reviewModel
+      .find({ client: userId })
+      .populate('order', 'orderNumber')
+      .sort({ createdAt: -1 })
+      .exec();
+  }
+
+  /**
+   * Commandes livrées du client n'ayant pas encore d'avis → le front sait sur
+   * lesquelles proposer « Donner mon avis ».
+   */
+  async reviewableOrderIds(userId: string): Promise<string[]> {
+    const delivered = await this.orderModel
+      .find({ client: userId, status: 'LIVRE' })
+      .select('_id')
+      .exec();
+    if (!delivered.length) return [];
+    const reviewed = await this.reviewModel
+      .find({ client: userId, order: { $ne: null } })
+      .select('order')
+      .exec();
+    const reviewedSet = new Set(reviewed.map((r) => String((r as { order?: unknown }).order)));
+    return delivered
+      .map((o) => String(o._id))
+      .filter((id) => !reviewedSet.has(id));
   }
 
   findByProduct(productId: string) {

@@ -20,9 +20,29 @@ import type { UserDocument } from '../common/schemas/user.schema';
 export class ReviewsController {
   constructor(private reviewsService: ReviewsService) {}
 
+  /** Public : avis approuvés récents (accueil / témoignages). */
+  @Get('public')
+  publicApproved(@Query('limit') limit?: string) {
+    return this.reviewsService.findApprovedPublic(limit ? Number(limit) : 6);
+  }
+
   @Get('product/:id')
   byProduct(@Param('id') id: string) {
     return this.reviewsService.findByProduct(id);
+  }
+
+  /** Les avis du client connecté. */
+  @UseGuards(JwtAuthGuard)
+  @Get('mine')
+  mine(@CurrentUser() user: UserDocument) {
+    return this.reviewsService.findMine(String(user._id));
+  }
+
+  /** IDs des commandes livrées du client pouvant encore recevoir un avis. */
+  @UseGuards(JwtAuthGuard)
+  @Get('reviewable-orders')
+  reviewableOrders(@CurrentUser() user: UserDocument) {
+    return this.reviewsService.reviewableOrderIds(String(user._id));
   }
 
   @UseGuards(JwtAuthGuard)

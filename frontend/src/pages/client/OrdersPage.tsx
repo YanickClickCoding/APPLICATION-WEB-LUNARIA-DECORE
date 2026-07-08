@@ -3,10 +3,12 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
 import { ordersService } from '@/services/orders.service'
+import { reviewsService } from '@/services/reviews.service'
 import { AccountSidebar } from './AccountPage'
 import type { Order } from '@/types'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import { paginationRange } from '@/utils/pagination'
+import ReviewModal from '@/components/reviews/ReviewModal'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
 const STATUS_COLORS: Record<string, string> = {
@@ -36,6 +38,14 @@ export default function OrdersPage() {
   })
   const orders: Order[] = data?.data ?? []
 
+  // Commandes livrées pouvant encore recevoir un avis → affiche « Donner mon avis ».
+  const { data: reviewable, refetch: refetchReviewable } = useQuery({
+    queryKey: ['reviewable-orders'],
+    queryFn: () => reviewsService.reviewableOrders().then((r) => r.data),
+  })
+  const reviewableSet = new Set(reviewable ?? [])
+  const [reviewOrder, setReviewOrder] = useState<Order | null>(null)
+
   return (
     <div className="lun-acc">
       <AccountSidebar />
@@ -49,20 +59,30 @@ export default function OrdersPage() {
         ) : (
           <div className="card" style={{ overflow: 'hidden', boxShadow: 'var(--sh-sm)' }}>
             {orders.map((o) => (
-              <button key={o._id} type="button" className="lun-row" onClick={() => navigate(`/compte/commandes/${o._id}`)}
-                aria-label={`Commande ${o.orderNumber}, ${statusDisplay(o).label}, ${fmt(o.total)}`}>
-                <div style={{ width: 56, height: 56, borderRadius: 'var(--r-sm)', overflow: 'hidden', flexShrink: 0, background: 'var(--ivory-2)' }}>
-                  {o.items?.[0]?.image && <img src={o.items[0].image} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>{o.orderNumber}</div>
-                  <div className="serif" style={{ fontSize: 18, fontWeight: 600 }}>{o.items?.[0]?.name}{o.items?.length > 1 ? ` +${o.items.length - 1}` : ''}</div>
-                  <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{new Date(o.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
-                </div>
-                <span className="tag" style={{ background: 'var(--ivory-2)', color: statusDisplay(o).color, fontWeight: 700 }}>● {statusDisplay(o).label}</span>
-                <div className="display" style={{ fontSize: 22, width: 110, textAlign: 'right' }}>{fmt(o.total)}</div>
-                <Icon name="chevr" size={18} color="var(--muted)" />
-              </button>
+              <div key={o._id} style={{ borderBottom: '1px solid var(--line-2)' }}>
+                <button type="button" className="lun-row" style={{ borderBottom: 'none' }} onClick={() => navigate(`/compte/commandes/${o._id}`)}
+                  aria-label={`Commande ${o.orderNumber}, ${statusDisplay(o).label}, ${fmt(o.total)}`}>
+                  <div style={{ width: 56, height: 56, borderRadius: 'var(--r-sm)', overflow: 'hidden', flexShrink: 0, background: 'var(--ivory-2)' }}>
+                    {o.items?.[0]?.image && <img src={o.items[0].image} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>{o.orderNumber}</div>
+                    <div className="serif" style={{ fontSize: 18, fontWeight: 600 }}>{o.items?.[0]?.name}{o.items?.length > 1 ? ` +${o.items.length - 1}` : ''}</div>
+                    <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{new Date(o.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+                  </div>
+                  <span className="tag" style={{ background: 'var(--ivory-2)', color: statusDisplay(o).color, fontWeight: 700 }}>● {statusDisplay(o).label}</span>
+                  <div className="display" style={{ fontSize: 22, width: 110, textAlign: 'right' }}>{fmt(o.total)}</div>
+                  <Icon name="chevr" size={18} color="var(--muted)" />
+                </button>
+                {reviewableSet.has(o._id) && (
+                  <div style={{ padding: '0 18px 14px', display: 'flex', justifyContent: 'flex-end' }}>
+                    <button type="button" onClick={() => setReviewOrder(o)} className="btn btn-sm"
+                      style={{ background: 'var(--coral-soft)', color: 'var(--coral-deep)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                      <Icon name="star" size={15} color="var(--gold)" fill="var(--gold)" sw={0} /> Donner mon avis
+                    </button>
+                  </div>
+                )}
+              </div>
             ))}
           </div>
         )}
@@ -76,6 +96,14 @@ export default function OrdersPage() {
           </div>
         )}
       </div>
+
+      <ReviewModal
+        open={!!reviewOrder}
+        orderId={reviewOrder?._id ?? ''}
+        orderNumber={reviewOrder?.orderNumber}
+        onClose={() => setReviewOrder(null)}
+        onDone={() => refetchReviewable()}
+      />
     </div>
   )
 }
