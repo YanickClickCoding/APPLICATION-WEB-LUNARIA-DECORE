@@ -39,7 +39,7 @@ interface Props {
 export default function NotificationBell({ iconColor = 'var(--ink)' }: Props) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const { items, unread, refresh, markAllRead, markRead } = useNotificationsStore()
+  const { items, unread, refresh, markAllRead, remove } = useNotificationsStore()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -62,8 +62,11 @@ export default function NotificationBell({ iconColor = 'var(--ink)' }: Props) {
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const onItemClick = (n: AppNotification) => {
-    if (!n.isRead) markRead(n._id)
-    if (n.link) { setOpen(false); navigate(n.link) }
+    // Cliquer une notif la retire de la liste (elle « disparaît ») puis ouvre la
+    // ressource concernée (conversation, commande, planif…).
+    remove(n._id)
+    setOpen(false)
+    if (n.link) navigate(n.link)
   }
 
   return (

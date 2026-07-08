@@ -5,6 +5,7 @@ import ReadReceipt from '@/components/chat/ReadReceipt'
 import api from '@/services/api'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useChatStore } from '@/stores/useChatStore'
+import { useNotificationsStore } from '@/stores/useNotificationsStore'
 import type { Conversation, Message } from '@/types'
 
 const time = (d: string) => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
@@ -13,6 +14,7 @@ export default function MessagesPage() {
   const navigate = useNavigate()
   const { user } = useAuthStore()
   const { socket, setActiveConversation, resetUnread } = useChatStore()
+  const refreshNotifs = useNotificationsStore((s) => s.refresh)
   const [conv, setConv] = useState<Conversation | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
   const [text, setText] = useState('')
@@ -41,6 +43,12 @@ export default function MessagesPage() {
       .then((r) => {
         setConv(r.data)
         convId = r.data._id
+        // Marque la conversation lue côté serveur (REST = source de vérité) : ceci
+        // marque AUSSI lue la notif cloche « Nouveau message » de cette conv
+        // (markReadByDedupe). On rafraîchit ensuite la cloche pour qu'elle se vide.
+        api.post(`/conversations/${convId}/read`)
+          .then(() => refreshNotifs())
+          .catch(() => {})
         return api.get<{ data: Message[] }>(`/conversations/${convId}/messages`)
       })
       .then((r) => { setMessages(r.data.data); scrollDown() })

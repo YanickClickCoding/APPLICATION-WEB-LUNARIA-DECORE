@@ -7,6 +7,7 @@ import { useAuthStore } from '@/stores/useAuthStore'
 import { useChatStore } from '@/stores/useChatStore'
 import { useChatPresenceStore } from '@/stores/useChatPresenceStore'
 import { useToastStore } from '@/stores/useToastStore'
+import { useNotificationsStore } from '@/stores/useNotificationsStore'
 import type { Conversation, Message } from '@/types'
 
 const time = (d: string) => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
@@ -17,6 +18,7 @@ export default function AdminMessages() {
   const { socket, setActiveConversation, resetUnread } = useChatStore()
   const { onlineMap, setOnline } = useChatPresenceStore()
   const toast = useToastStore()
+  const refreshNotifs = useNotificationsStore((s) => s.refresh)
 
   const [convs, setConvs] = useState<Conversation[]>([])
   const [active, setActive] = useState<Conversation | null>(null)
@@ -87,6 +89,9 @@ export default function AdminMessages() {
     // compteur non nul → la pastille « revenait » une fraction de seconde.
     try {
       await api.post(`/conversations/${c._id}/read`)
+      // La notif cloche « Nouveau message » de cette conv est marquée lue côté
+      // serveur (markReadByDedupe) → on rafraîchit la cloche pour qu'elle se vide.
+      refreshNotifs()
     } catch {
       /* on recharge quand même : le reset optimiste + activeIdRef couvrent l'affichage */
     }
