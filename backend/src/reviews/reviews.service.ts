@@ -182,20 +182,30 @@ export class ReviewsService {
 
   // ─── Notes produits ─────────────────────────────────────────────────
 
-  /** IDs des commandes contenant un produit donné. Robuste : matche le produit
-   *  qu'il soit stocké en ObjectId ou en chaîne dans items.product. */
+  /** IDs des commandes contenant un produit donné. On charge les commandes qui
+   *  ont un avis (peu nombreuses) et on compare items.product EN MÉMOIRE en
+   *  string : robuste quel que soit le type stocké (ObjectId ou chaîne). */
   private async orderIdsContainingProduct(productId: string): Promise<string[]> {
-    if (!Types.ObjectId.isValid(productId)) return [];
-    const orders = await this.orderModel
-      .find({
-        $or: [
-          { 'items.product': new Types.ObjectId(productId) },
-          { 'items.product': productId },
-        ],
-      })
-      .select('_id')
+    if (!productId) return [];
+    // Uniquement les commandes réellement notées (limite le volume).
+    const reviewedOrderIds = await this.reviewModel
+      .find({ order: { $ne: null } })
+      .distinct('order')
       .exec();
-    return orders.map((o) => String(o._id));
+    if (!reviewedOrderIds.length) return [];
+    const orders = await this.orderModel
+      .find({ _id: { $in: reviewedOrderIds } })
+      .select('_id items')
+      .lean()
+      .exec();
+    const target = String(productId);
+    return orders
+      .filter((o) =>
+        ((o.items as { product?: unknown }[]) ?? []).some(
+          (it) => it.product && String(it.product) === target,
+        ),
+      )
+      .map((o) => String(o._id));
   }
 
   /** Recalcule average/count de chaque produit de la commande à partir des
