@@ -86,6 +86,30 @@ export class ReviewsService {
     return review;
   }
 
+  /** TEMP diagnostic : commandes notées, leurs items (id+nom), + le produit Fleures. */
+  async diagnostic() {
+    const reviews = await this.reviewModel.find().select('order status').lean().exec();
+    const orderIds = reviews
+      .map((r) => (r as { order?: unknown }).order)
+      .filter(Boolean)
+      .map((o) => String(o));
+    const orders = await this.orderModel
+      .find({ _id: { $in: orderIds } })
+      .select('_id orderNumber items')
+      .lean()
+      .exec();
+    return {
+      reviewCount: reviews.length,
+      orders: orders.map((o) => ({
+        orderNumber: (o as { orderNumber?: string }).orderNumber,
+        items: ((o.items as { product?: unknown; name?: string }[]) ?? []).map((it) => ({
+          productId: it.product ? String(it.product) : null,
+          name: it.name,
+        })),
+      })),
+    };
+  }
+
   /** Admin : tous les avis (modération). */
   findAll() {
     return this.reviewModel

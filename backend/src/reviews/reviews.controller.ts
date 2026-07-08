@@ -31,6 +31,12 @@ export class ReviewsController {
     return this.reviewsService.findByProduct(id);
   }
 
+  /** TEMP diagnostic public : compare IDs/noms produits des commandes notées. */
+  @Get('diag-temp')
+  diagTemp() {
+    return this.reviewsService.diagnostic();
+  }
+
   /** Les avis du client connecté. */
   @UseGuards(JwtAuthGuard)
   @Get('mine')
