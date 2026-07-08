@@ -170,14 +170,23 @@ export default function ProductPage() {
 
       <style>{`
         .lun-fiche-nav {
-          position: absolute; top: 50%; transform: translateY(-50%);
+          position: absolute; top: 50%;
           width: 40px; height: 40px; border-radius: 50%;
-          background: rgba(255,255,255,.9); border: 1px solid var(--line);
+          background: rgba(255,255,255,.92); border: 1px solid var(--line);
           display: flex; align-items: center; justify-content: center;
           cursor: pointer; box-shadow: var(--sh-sm); z-index: 2;
-          transition: background .15s, transform .15s;
+          /* Masquées par défaut, révélées au survol de l'image (desktop) */
+          opacity: 0; transform: translateY(-50%) scale(.9);
+          transition: opacity .18s ease, transform .18s ease, background .15s;
+          pointer-events: none;
         }
-        .lun-fiche-nav:hover { background: #fff; transform: translateY(-50%) scale(1.06); }
+        .lun-fiche-main:hover .lun-fiche-nav { opacity: 1; transform: translateY(-50%) scale(1); pointer-events: auto; }
+        .lun-fiche-nav:hover { background: #fff; }
+        .lun-fiche-nav:focus-visible { opacity: 1; transform: translateY(-50%) scale(1); pointer-events: auto; }
+        /* Sur écrans tactiles (pas de survol), on garde les flèches visibles */
+        @media (hover: none) {
+          .lun-fiche-nav { opacity: 1; transform: translateY(-50%) scale(1); pointer-events: auto; }
+        }
       `}</style>
     </div>
   )
