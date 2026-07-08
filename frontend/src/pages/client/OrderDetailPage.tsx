@@ -1,10 +1,13 @@
+import { useState } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
 import { ordersService } from '@/services/orders.service'
+import { reviewsService } from '@/services/reviews.service'
 import { useToastStore } from '@/stores/useToastStore'
 import type { Order, OrderStatus } from '@/types'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import ReviewModal from '@/components/reviews/ReviewModal'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
 
@@ -12,6 +15,7 @@ const STEPS: { key: OrderStatus; label: string }[] = [
   { key: 'EN_ATTENTE', label: 'Commande reçue' },
   { key: 'CONFIRME', label: 'Confirmée' },
   { key: 'EN_PREPARATION', label: 'En préparation' },
+  { key: 'PRET', label: 'Prête' },
   { key: 'EN_LIVRAISON', label: 'En route' },
   { key: 'LIVRE', label: 'Livrée' },
 ]
@@ -26,6 +30,12 @@ export default function OrderDetailPage() {
     queryKey: ['order', id],
     queryFn: () => ordersService.getById(id!).then((r) => r.data),
     enabled: !!id,
+    // Suivi de commande : on veut TOUJOURS le statut à jour. Sans ça, le cache
+    // pouvait afficher un vieux statut (ex. tout « gris ») alors que l'admin
+    // avait fait évoluer la commande. On refetch à l'ouverture et au retour.
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
   })
 
   const cancel = useMutation({
@@ -33,6 +43,13 @@ export default function OrderDetailPage() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['order', id] }); toast.success('Commande annulée') },
     onError: () => toast.error('Erreur', 'Annulation impossible.'),
   })
+
+  // Peut-on encore laisser un avis sur cette commande (livrée + pas déjà notée) ?
+  const { data: reviewableIds, refetch: refetchReviewable } = useQuery({
+    queryKey: ['reviewable-orders'],
+    queryFn: () => reviewsService.reviewableOrders().then((r) => r.data),
+  })
+  const [reviewOpen, setReviewOpen] = useState(false)
 
   if (isLoading) return <LoadingSpinner fullScreen />
   if (!order) return <div style={{ minHeight: '50vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><p style={{ color: 'var(--muted)' }}>Commande introuvable · <Link to="/compte/commandes" style={{ color: 'var(--coral)' }}>Retour</Link></p></div>
@@ -121,12 +138,34 @@ export default function OrderDetailPage() {
         </div>
       </div>
 
+      {/* Avis : proposé quand la commande est livrée et pas encore notée. */}
+      {order.status === 'LIVRE' && (reviewableIds ?? []).includes(order._id) && (
+        <div className="card" style={{ marginTop: 24, padding: 22, display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+          <div style={{ width: 46, height: 46, borderRadius: '50%', background: 'var(--coral-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <Icon name="star" size={22} color="var(--gold)" fill="var(--gold)" sw={0} />
+          </div>
+          <div style={{ flex: 1, minWidth: 180 }}>
+            <div style={{ fontWeight: 700, fontSize: 15 }}>Content(e) de votre commande&nbsp;?</div>
+            <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 2 }}>Partagez votre expérience — votre avis aide les autres clients.</div>
+          </div>
+          <button onClick={() => setReviewOpen(true)} className="btn btn-primary">Donner mon avis</button>
+        </div>
+      )}
+
       {canCancel && (
         <button onClick={() => { if (confirm('Annuler cette commande ?')) cancel.mutate() }} disabled={cancel.isPending}
           className="btn btn-ghost lun-btn-danger" style={{ width: '100%', marginTop: 20, borderColor: 'var(--coral)' }}>
           Annuler la commande
         </button>
       )}
+
+      <ReviewModal
+        open={reviewOpen}
+        orderId={order._id}
+        orderNumber={order.orderNumber}
+        onClose={() => setReviewOpen(false)}
+        onDone={() => refetchReviewable()}
+      />
     </div>
   )
 }

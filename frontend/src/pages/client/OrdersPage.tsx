@@ -17,7 +17,7 @@ const STATUS_COLORS: Record<string, string> = {
 }
 const STATUS_LABELS: Record<string, string> = {
   EN_ATTENTE: 'En attente', CONFIRME: 'Confirmé', EN_PREPARATION: 'En préparation',
-  PRET: 'Prêt', EN_LIVRAISON: 'En route', LIVRE: 'Livré', ANNULE: 'Annulé',
+  PRET: 'Prête', EN_LIVRAISON: 'En route', LIVRE: 'Livré', ANNULE: 'Annulé',
 }
 
 // Une commande EN_ATTENTE sans paiement confirmé attend en réalité le règlement :
@@ -35,6 +35,10 @@ export default function OrdersPage() {
   const { data, isLoading } = useQuery({
     queryKey: ['my-orders', page],
     queryFn: () => ordersService.getMyOrders({ page }).then((r) => r.data),
+    // Statuts toujours à jour (l'admin les fait évoluer).
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
   })
   const orders: Order[] = data?.data ?? []
 
