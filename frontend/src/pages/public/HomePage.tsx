@@ -12,7 +12,7 @@ import { productsService } from '@/services/products.service'
 import api from '@/services/api'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useFavorites } from '@/hooks/useFavorites'
-import { CATEGORIES, AVATARS, GALLERY } from '@/utils/images'
+import { CATEGORIES, GALLERY } from '@/utils/images'
 import type { Product, Category } from '@/types'
 import Seo from '@/components/seo/Seo'
 
@@ -46,9 +46,9 @@ const STEPS: [string, string, string][] = [
 ]
 
 const TESTIMONIALS: [string, string, string, string][] = [
-  ['« Notre chambre de lune de miel était à couper le souffle. Installation impeccable. »', 'Aïcha & Romaric', 'Mariage · Calavi', AVATARS[2]],
-  ['« Devis en 24h, paiement Moov ultra simple, équipe adorable. Je recommande. »', 'Florine A.', 'Anniversaire · Cotonou', AVATARS[4]],
-  ['« La Saint-Valentin de mes rêves. Tout était parfait jusqu\'aux bougies. »', 'Kévin D.', 'Saint-Valentin · Akpakpa', AVATARS[1]],
+  ['« Notre chambre de lune de miel était à couper le souffle. Installation impeccable. »', 'Aïcha & Romaric', 'Mariage · Calavi', '/temoignages/temoin-1.webp'],
+  ['« Devis en 24h, paiement Moov ultra simple, équipe adorable. Je recommande. »', 'Florine A.', 'Anniversaire · Cotonou', '/temoignages/temoin-2.webp'],
+  ['« La Saint-Valentin de mes rêves. Tout était parfait jusqu\'aux bougies. »', 'Kévin D.', 'Saint-Valentin · Akpakpa', '/temoignages/temoin-3.webp'],
 ]
 
 // Sélection de réalisations grand format pour le carrousel de la bande « sur mesure ».
