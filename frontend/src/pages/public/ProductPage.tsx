@@ -25,6 +25,7 @@ export default function ProductPage() {
   const { slug } = useParams<{ slug: string }>()
   const [activeImg, setActiveImg] = useState(0)
   const [qty, setQty] = useState(1)
+  const [reviewSort, setReviewSort] = useState<'recent' | 'best'>('recent')
   const { addProduct } = useCartStore()
   const { isFavorite, toggle } = useFavorites()
   const { user } = useAuthStore()
@@ -162,38 +163,105 @@ export default function ProductPage() {
       </div>
 
       {/* ─── Avis clients ─────────────────────────────────────────── */}
-      <div style={{ maxWidth: 820, margin: '48px auto 0', padding: '0 4px' }}>
-        <h2 className="serif" style={{ fontSize: 26, fontWeight: 600, marginBottom: 6 }}>Avis clients</h2>
-        {(reviews?.length ?? 0) === 0 ? (
-          <p style={{ color: 'var(--muted)', fontSize: 14.5 }}>
-            Aucun avis pour ce produit pour le moment. Les avis proviennent de clients ayant reçu leur commande.
-          </p>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 18 }}>
-            {reviews!.map((r) => {
-              const name = `${r.client?.firstName ?? 'Client'} ${r.client?.lastName?.[0] ? r.client.lastName[0] + '.' : ''}`.trim()
-              return (
-                <div key={r._id} className="card" style={{ padding: 18 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
-                    <span style={{ width: 38, height: 38, borderRadius: '50%', background: 'var(--coral-soft)', color: 'var(--coral-deep)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, flexShrink: 0 }}>
-                      {name[0] ?? 'C'}
-                    </span>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, fontSize: 14.5 }}>{name}</div>
-                      <Stars value={r.rating} size={14} />
-                    </div>
-                    <span style={{ fontSize: 12, color: 'var(--muted-2)' }}>
-                      {new Date(r.approvedAt || r.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
-                    </span>
+      {(() => {
+        const list = reviews ?? []
+        const total = list.length
+        const average = total ? Math.round((list.reduce((s, r) => s + r.rating, 0) / total) * 10) / 10 : 0
+        // Répartition 5★→1★
+        const dist = [5, 4, 3, 2, 1].map((star) => ({
+          star,
+          n: list.filter((r) => Math.round(r.rating) === star).length,
+        }))
+        const sorted = [...list].sort((a, b) =>
+          reviewSort === 'best'
+            ? b.rating - a.rating
+            : new Date(b.approvedAt || b.createdAt).getTime() - new Date(a.approvedAt || a.createdAt).getTime(),
+        )
+        return (
+          <div style={{ maxWidth: 860, margin: '56px auto 0', padding: '0 4px' }}>
+            <h2 className="serif" style={{ fontSize: 27, fontWeight: 600, marginBottom: 18 }}>Avis clients</h2>
+
+            {total === 0 ? (
+              <div className="card" style={{ padding: 28, textAlign: 'center' }}>
+                <Stars value={0} size={20} />
+                <p style={{ color: 'var(--muted)', fontSize: 14.5, marginTop: 10 }}>
+                  Aucun avis pour ce produit pour le moment.<br />
+                  Les avis proviennent de clients ayant reçu leur commande.
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Résumé : grande note + répartition par étoiles */}
+                <div className="card lun-rev-summary" style={{ padding: 24, display: 'flex', gap: 32, alignItems: 'center', flexWrap: 'wrap', marginBottom: 22 }}>
+                  <div style={{ textAlign: 'center', minWidth: 130 }}>
+                    <div className="display" style={{ fontSize: 52, lineHeight: 1, color: 'var(--ink)' }}>{average.toFixed(1)}</div>
+                    <div style={{ margin: '8px 0 4px' }}><Stars value={average} size={18} /></div>
+                    <div style={{ fontSize: 13, color: 'var(--muted)' }}>{total} avis</div>
                   </div>
-                  {r.title && <div style={{ fontWeight: 700, fontSize: 14.5, marginBottom: 2 }}>{r.title}</div>}
-                  <p style={{ fontSize: 14, color: 'var(--ink)', lineHeight: 1.55, margin: 0 }}>{r.comment}</p>
+                  <div style={{ flex: 1, minWidth: 220 }}>
+                    {dist.map(({ star, n }) => {
+                      const pct = total ? Math.round((n / total) * 100) : 0
+                      return (
+                        <div key={star} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+                          <span style={{ fontSize: 12.5, color: 'var(--muted)', width: 34, flexShrink: 0 }}>{star} ★</span>
+                          <div style={{ flex: 1, height: 8, borderRadius: 999, background: 'var(--ivory-2)', overflow: 'hidden' }}>
+                            <div style={{ width: `${pct}%`, height: '100%', background: 'var(--gold)', borderRadius: 999 }} />
+                          </div>
+                          <span style={{ fontSize: 12, color: 'var(--muted-2)', width: 26, textAlign: 'right', flexShrink: 0 }}>{n}</span>
+                        </div>
+                      )
+                    })}
+                  </div>
                 </div>
-              )
-            })}
+
+                {/* Tri */}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 14 }}>
+                  {([['recent', 'Plus récents'], ['best', 'Mieux notés']] as const).map(([key, label]) => (
+                    <button key={key} type="button" onClick={() => setReviewSort(key)}
+                      style={{ padding: '7px 14px', borderRadius: 999, cursor: 'pointer', fontSize: 13, fontWeight: 600,
+                        border: '1px solid var(--line)', background: reviewSort === key ? 'var(--ink)' : 'transparent',
+                        color: reviewSort === key ? '#fff' : 'var(--muted)' }}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Liste des avis */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  {sorted.map((r) => {
+                    const name = `${r.client?.firstName ?? 'Client'} ${r.client?.lastName?.[0] ? r.client.lastName[0] + '.' : ''}`.trim()
+                    return (
+                      <div key={r._id} className="card" style={{ padding: 20 }}>
+                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+                          <span style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--coral-soft)', color: 'var(--coral-deep)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, flexShrink: 0 }}>
+                            {name[0] ?? 'C'}
+                          </span>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                              <span style={{ fontWeight: 700, fontSize: 14.5 }}>{name}</span>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, fontWeight: 700, color: 'var(--gold-deep, #9a6b12)', background: 'var(--gold-soft, #fbf1dc)', borderRadius: 999, padding: '2px 9px' }}>
+                                <Icon name="check" size={11} color="var(--gold-deep, #9a6b12)" /> Achat vérifié
+                              </span>
+                            </div>
+                            <div style={{ marginTop: 3 }}><Stars value={r.rating} size={14} /></div>
+                          </div>
+                          <span style={{ fontSize: 12, color: 'var(--muted-2)', flexShrink: 0 }}>
+                            {new Date(r.approvedAt || r.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+                          </span>
+                        </div>
+                        {r.title && <div style={{ fontWeight: 700, fontSize: 15, margin: '12px 0 3px' }}>{r.title}</div>}
+                        <p style={{ fontSize: 14.5, color: 'var(--ink)', lineHeight: 1.6, margin: r.title ? 0 : '12px 0 0' }}>{r.comment}</p>
+                      </div>
+                    )
+                  })}
+                </div>
+              </>
+            )}
           </div>
-        )}
-      </div>
+        )
+      })()}
+
+      <style>{`@media (max-width: 560px) { .lun-rev-summary { gap: 20px !important; padding: 20px !important; } }`}</style>
     </div>
   )
 }
