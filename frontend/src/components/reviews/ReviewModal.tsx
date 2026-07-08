@@ -67,10 +67,14 @@ export default function ReviewModal({
             <Icon name="star" size={22} color="var(--gold)" fill="var(--gold)" sw={0} />
           </div>
           <div>
-            <h2 style={{ fontSize: 19, fontWeight: 800, color: 'var(--ink)', margin: 0 }}>Donner mon avis</h2>
-            {orderNumber && <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>Commande {orderNumber}</div>}
+            <h2 style={{ fontSize: 19, fontWeight: 800, color: 'var(--ink)', margin: 0 }}>Merci pour votre commande&nbsp;! 🎉</h2>
+            {orderNumber && <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>Commande {orderNumber} · livrée</div>}
           </div>
         </div>
+
+        <p style={{ fontSize: 14, color: 'var(--muted)', lineHeight: 1.55, margin: '4px 0 8px' }}>
+          Votre commande a bien été livrée. Nous espérons qu'elle vous a plu&nbsp;! Partagez votre expérience en quelques mots — votre avis compte beaucoup pour nous.
+        </p>
 
         {/* Étoiles cliquables */}
         <div style={{ display: 'flex', gap: 6, margin: '14px 0 6px' }}>

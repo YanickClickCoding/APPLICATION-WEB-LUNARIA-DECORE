@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
@@ -50,6 +50,23 @@ export default function OrderDetailPage() {
     queryFn: () => reviewsService.reviewableOrders().then((r) => r.data),
   })
   const [reviewOpen, setReviewOpen] = useState(false)
+
+  // Ouvre automatiquement la boîte d'avis dès qu'on ouvre une commande LIVRÉE
+  // encore non notée (avec un message de remerciement). Une seule fois par
+  // commande : si le client ferme sans noter, on ne le harcèle pas.
+  const autoPrompted = useRef(false)
+  useEffect(() => {
+    if (autoPrompted.current) return
+    if (!order || !id) return
+    if (order.status !== 'LIVRE') return
+    if (!(reviewableIds ?? []).includes(id)) return
+    let alreadyPrompted = false
+    try { alreadyPrompted = sessionStorage.getItem(`lun-review-prompt-${id}`) === '1' } catch { /* noop */ }
+    if (alreadyPrompted) return
+    autoPrompted.current = true
+    try { sessionStorage.setItem(`lun-review-prompt-${id}`, '1') } catch { /* noop */ }
+    setReviewOpen(true)
+  }, [order, id, reviewableIds])
 
   if (isLoading) return <LoadingSpinner fullScreen />
   if (!order) return <div style={{ minHeight: '50vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><p style={{ color: 'var(--muted)' }}>Commande introuvable · <Link to="/compte/commandes" style={{ color: 'var(--coral)' }}>Retour</Link></p></div>
