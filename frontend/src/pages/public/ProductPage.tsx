@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
 import Stars from '@/components/ui/Stars'
 import { productsService } from '@/services/products.service'
+import { reviewsService } from '@/services/reviews.service'
 import { useCartStore } from '@/stores/useCartStore'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useToastStore } from '@/stores/useToastStore'
@@ -35,6 +36,13 @@ export default function ProductPage() {
     queryKey: ['product', slug],
     queryFn: () => productsService.getBySlug(slug!).then((r) => r.data),
     enabled: !!slug,
+  })
+
+  // Avis approuvés du produit (liés aux commandes qui le contiennent).
+  const { data: reviews } = useQuery({
+    queryKey: ['product-reviews', product?._id],
+    queryFn: () => reviewsService.byProduct(product!._id).then((r) => r.data),
+    enabled: !!product?._id,
   })
 
   if (isLoading) return <LoadingSpinner fullScreen />
@@ -151,6 +159,40 @@ export default function ProductPage() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* ─── Avis clients ─────────────────────────────────────────── */}
+      <div style={{ maxWidth: 820, margin: '48px auto 0', padding: '0 4px' }}>
+        <h2 className="serif" style={{ fontSize: 26, fontWeight: 600, marginBottom: 6 }}>Avis clients</h2>
+        {(reviews?.length ?? 0) === 0 ? (
+          <p style={{ color: 'var(--muted)', fontSize: 14.5 }}>
+            Aucun avis pour ce produit pour le moment. Les avis proviennent de clients ayant reçu leur commande.
+          </p>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 18 }}>
+            {reviews!.map((r) => {
+              const name = `${r.client?.firstName ?? 'Client'} ${r.client?.lastName?.[0] ? r.client.lastName[0] + '.' : ''}`.trim()
+              return (
+                <div key={r._id} className="card" style={{ padding: 18 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
+                    <span style={{ width: 38, height: 38, borderRadius: '50%', background: 'var(--coral-soft)', color: 'var(--coral-deep)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, flexShrink: 0 }}>
+                      {name[0] ?? 'C'}
+                    </span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: 14.5 }}>{name}</div>
+                      <Stars value={r.rating} size={14} />
+                    </div>
+                    <span style={{ fontSize: 12, color: 'var(--muted-2)' }}>
+                      {new Date(r.approvedAt || r.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+                    </span>
+                  </div>
+                  {r.title && <div style={{ fontWeight: 700, fontSize: 14.5, marginBottom: 2 }}>{r.title}</div>}
+                  <p style={{ fontSize: 14, color: 'var(--ink)', lineHeight: 1.55, margin: 0 }}>{r.comment}</p>
+                </div>
+              )
+            })}
+          </div>
+        )}
       </div>
     </div>
   )

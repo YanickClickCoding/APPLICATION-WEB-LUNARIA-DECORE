@@ -32,6 +32,10 @@ export const reviewsService = {
   publicApproved: (limit = 6) =>
     api.get<PublicReview[]>(`/reviews/public?limit=${limit}`),
 
+  /** Avis approuvés d'un produit. */
+  byProduct: (productId: string) =>
+    api.get<PublicReview[]>(`/reviews/product/${productId}`),
+
   /** Les avis du client connecté. */
   mine: () => api.get<MyReview[]>('/reviews/mine'),
 

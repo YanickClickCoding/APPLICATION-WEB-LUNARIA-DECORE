@@ -8,6 +8,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Review } from '../common/schemas/review.schema';
 import { Order, OrderDocument } from '../common/schemas/order.schema';
+import { Product, ProductDocument } from '../common/schemas/product.schema';
 import { NotificationsService } from '../notifications/notifications.service';
 
 type ReviewDoc = Review & { _id: string };
@@ -24,6 +25,7 @@ export class ReviewsService {
   constructor(
     @InjectModel(Review.name) private reviewModel: Model<ReviewDoc>,
     @InjectModel(Order.name) private orderModel: Model<OrderDocument>,
+    @InjectModel(Product.name) private productModel: Model<ProductDocument>,
     private notifications: NotificationsService,
   ) {}
 
@@ -135,11 +137,18 @@ export class ReviewsService {
       .filter((id) => !reviewedSet.has(id));
   }
 
-  findByProduct(productId: string) {
+  /**
+   * Avis approuvés portant sur un produit : ce sont les avis approuvés dont la
+   * commande contient ce produit (les avis sont liés à la commande, pas
+   * directement au produit).
+   */
+  async findByProduct(productId: string) {
+    const orderIds = await this.orderIdsContainingProduct(productId);
+    if (!orderIds.length) return [];
     return this.reviewModel
-      .find({ product: productId, status: 'APPROUVE' })
+      .find({ order: { $in: orderIds }, status: 'APPROUVE' })
       .populate('client', 'firstName lastName avatar')
-      .sort({ createdAt: -1 })
+      .sort({ approvedAt: -1, createdAt: -1 })
       .exec();
   }
 
@@ -150,12 +159,60 @@ export class ReviewsService {
       { new: true },
     );
     if (!r) throw new NotFoundException();
+    // Répercute la note sur chaque produit de la commande notée.
+    if ((r as { order?: unknown }).order) {
+      await this.recalcRatingsForOrder(String((r as { order?: unknown }).order));
+    }
     return r;
   }
 
   async remove(id: string) {
     const r = await this.reviewModel.findByIdAndDelete(id);
     if (!r) throw new NotFoundException();
+    // Un avis supprimé ne doit plus compter : on recalcule les produits liés.
+    if ((r as { order?: unknown }).order) {
+      await this.recalcRatingsForOrder(String((r as { order?: unknown }).order));
+    }
     return { deleted: true };
+  }
+
+  // ─── Notes produits ─────────────────────────────────────────────────
+
+  /** IDs des commandes contenant un produit donné. */
+  private async orderIdsContainingProduct(productId: string): Promise<string[]> {
+    if (!Types.ObjectId.isValid(productId)) return [];
+    const orders = await this.orderModel
+      .find({ 'items.product': new Types.ObjectId(productId) })
+      .select('_id')
+      .exec();
+    return orders.map((o) => String(o._id));
+  }
+
+  /** Recalcule average/count de chaque produit de la commande à partir des
+   *  avis APPROUVÉS des commandes qui contiennent ce produit. */
+  private async recalcRatingsForOrder(orderId: string) {
+    const order = await this.orderModel.findById(orderId).select('items').exec();
+    if (!order) return;
+    const productIds = ((order.items as { product?: Types.ObjectId }[]) ?? [])
+      .map((it) => it.product)
+      .filter(Boolean) as Types.ObjectId[];
+    for (const pid of productIds) {
+      await this.recalcRatingsForProduct(String(pid));
+    }
+  }
+
+  private async recalcRatingsForProduct(productId: string) {
+    const orderIds = await this.orderIdsContainingProduct(productId);
+    const reviews = await this.reviewModel
+      .find({ order: { $in: orderIds }, status: 'APPROUVE' })
+      .select('rating')
+      .exec();
+    const count = reviews.length;
+    const average = count
+      ? Math.round((reviews.reduce((s, r) => s + (r.rating ?? 0), 0) / count) * 10) / 10
+      : 0;
+    await this.productModel
+      .findByIdAndUpdate(productId, { $set: { ratings: { average, count } } })
+      .exec();
   }
 }

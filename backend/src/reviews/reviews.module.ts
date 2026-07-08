@@ -4,6 +4,7 @@ import { ReviewsController } from './reviews.controller';
 import { ReviewsService } from './reviews.service';
 import { Review, ReviewSchema } from '../common/schemas/review.schema';
 import { Order, OrderSchema } from '../common/schemas/order.schema';
+import { Product, ProductSchema } from '../common/schemas/product.schema';
 import { AuthModule } from '../auth/auth.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 
@@ -12,6 +13,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
     MongooseModule.forFeature([
       { name: Review.name, schema: ReviewSchema },
       { name: Order.name, schema: OrderSchema },
+      { name: Product.name, schema: ProductSchema },
     ]),
     AuthModule,
     NotificationsModule,
