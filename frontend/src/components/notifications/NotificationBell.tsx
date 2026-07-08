@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import { useNotificationsStore } from '@/stores/useNotificationsStore'
 import type { AppNotification } from '@/stores/useChatStore'
@@ -38,9 +38,14 @@ interface Props {
 
 export default function NotificationBell({ iconColor = 'var(--ink)' }: Props) {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const { items, unread, refresh, markAllRead, markRead } = useNotificationsStore()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+
+  // Ferme le panneau dès qu'on change de page (ex. ouvrir la messagerie ou un
+  // événement) : la cloche ne doit pas rester ouverte par-dessus le contenu.
+  useEffect(() => { setOpen(false) }, [pathname])
 
   useEffect(() => {
     if (!open) return
