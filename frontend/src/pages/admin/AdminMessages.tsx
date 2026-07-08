@@ -19,6 +19,7 @@ export default function AdminMessages() {
   const { onlineMap, setOnline } = useChatPresenceStore()
   const toast = useToastStore()
   const refreshNotifs = useNotificationsStore((s) => s.refresh)
+  const clearMessageNotifs = useNotificationsStore((s) => s.clearMessageNotifs)
 
   const [convs, setConvs] = useState<Conversation[]>([])
   const [active, setActive] = useState<Conversation | null>(null)
@@ -87,10 +88,12 @@ export default function AdminMessages() {
     // confirmation serveur AVANT de recharger la liste : sinon un loadConvs
     // concurrent (déclenché par un message_notification) pouvait relire l'ancien
     // compteur non nul → la pastille « revenait » une fraction de seconde.
+    // Retire tout de suite la notif « Nouveau message » de cette conv (affichage).
+    clearMessageNotifs(c._id)
     try {
       await api.post(`/conversations/${c._id}/read`)
-      // La notif cloche « Nouveau message » de cette conv est marquée lue côté
-      // serveur (markReadByDedupe) → on rafraîchit la cloche pour qu'elle se vide.
+      // La notif cloche est marquée lue côté serveur (markReadByDedupe) → refresh
+      // pour rester aligné avec la base.
       refreshNotifs()
     } catch {
       /* on recharge quand même : le reset optimiste + activeIdRef couvrent l'affichage */
@@ -181,6 +184,9 @@ export default function AdminMessages() {
           return [...cleaned, m]
         })
         socket.emit('mark_read', { conversationId: active._id })
+        // On lit en direct → la notif « Nouveau message » de cette conv quitte la cloche.
+        clearMessageNotifs(active._id)
+        api.post(`/conversations/${active._id}/read`).catch(() => {})
         scrollDown()
       }
       loadConvs()

@@ -13,6 +13,9 @@ interface NotificationsState {
   markAllRead: () => Promise<void>
   markRead: (id: string) => Promise<void>
   remove: (id: string) => Promise<void>
+  /** Retire (localement) les notifs « Nouveau message » d'une conversation :
+   *  utilisé quand cette conversation est ouverte/lue en direct. */
+  clearMessageNotifs: (conversationId: string) => void
   reset: () => void
 }
 
@@ -80,6 +83,22 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
     })
     try { await notificationsService.remove(id) } catch { /* ignore */ }
   },
+
+  clearMessageNotifs: (conversationId) =>
+    set((s) => {
+      const key = `message:${conversationId}`
+      const toRemove = s.items.filter(
+        (n) => n.type === 'NOUVEAU_MESSAGE' && n.dedupeKey === key,
+      )
+      if (toRemove.length === 0) return s
+      const removedUnread = toRemove.filter((n) => !n.isRead).length
+      return {
+        items: s.items.filter(
+          (n) => !(n.type === 'NOUVEAU_MESSAGE' && n.dedupeKey === key),
+        ),
+        unread: Math.max(0, s.unread - removedUnread),
+      }
+    }),
 
   reset: () => set({ items: [], unread: 0, loaded: false }),
 }))

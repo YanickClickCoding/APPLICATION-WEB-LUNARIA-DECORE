@@ -15,6 +15,7 @@ export default function MessagesPage() {
   const { user } = useAuthStore()
   const { socket, setActiveConversation, resetUnread } = useChatStore()
   const refreshNotifs = useNotificationsStore((s) => s.refresh)
+  const clearMessageNotifs = useNotificationsStore((s) => s.clearMessageNotifs)
   const [conv, setConv] = useState<Conversation | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
   const [text, setText] = useState('')
@@ -46,6 +47,7 @@ export default function MessagesPage() {
         // Marque la conversation lue côté serveur (REST = source de vérité) : ceci
         // marque AUSSI lue la notif cloche « Nouveau message » de cette conv
         // (markReadByDedupe). On rafraîchit ensuite la cloche pour qu'elle se vide.
+        clearMessageNotifs(convId)
         api.post(`/conversations/${convId}/read`)
           .then(() => refreshNotifs())
           .catch(() => {})
@@ -72,6 +74,9 @@ export default function MessagesPage() {
       })
       // si le message vient de l'agent, on le marque lu (on est dans la fenêtre)
       socket.emit('mark_read', { conversationId: conv._id })
+      // On lit en direct → la notif « Nouveau message » de cette conv quitte la cloche.
+      clearMessageNotifs(conv._id)
+      api.post(`/conversations/${conv._id}/read`).catch(() => {})
       scrollDown()
     }
     const onTyping = (d: { role?: string }) => {
