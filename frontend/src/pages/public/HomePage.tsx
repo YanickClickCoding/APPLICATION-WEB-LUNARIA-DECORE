@@ -9,7 +9,6 @@ import WhatsAppFab from '@/components/ui/WhatsAppFab'
 import ImageCarousel from '@/components/ui/ImageCarousel'
 import ProductCard from '@/components/product/ProductCard'
 import { productsService } from '@/services/products.service'
-import { reviewsService } from '@/services/reviews.service'
 import api from '@/services/api'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useFavorites } from '@/hooks/useFavorites'
@@ -66,27 +65,9 @@ export default function HomePage() {
     queryFn: () => productsService.getFeatured().then((r) => r.data),
   })
 
-  // Avis clients réels approuvés : on les affiche en priorité dans la section
-  // témoignages, avec repli sur les témoignages statiques s'il n'y en a pas assez.
-  const { data: publicReviews } = useQuery({
-    queryKey: ['reviews', 'public'],
-    queryFn: () => reviewsService.publicApproved(6).then((r) => r.data),
-  })
-  const reviewCards = (publicReviews ?? []).map((r) => ({
-    q: `« ${r.comment} »`,
-    who: `${r.client?.firstName ?? 'Client'} ${r.client?.lastName?.[0] ? r.client.lastName[0] + '.' : ''}`.trim(),
-    ev: r.title || 'Avis vérifié',
-    avatar: r.client?.avatar || '',
-    rating: r.rating,
-  }))
-  // Si pas (assez) d'avis réels, on complète avec les témoignages statiques.
-  const testimonials =
-    reviewCards.length >= 3
-      ? reviewCards.slice(0, 3)
-      : [
-          ...reviewCards,
-          ...TESTIMONIALS.slice(0, 3 - reviewCards.length).map(([q, who, ev, avatar]) => ({ q, who, ev, avatar, rating: 5 })),
-        ]
+  // Témoignages statiques de l'accueil (les avis clients réels s'affichent, eux,
+  // sur la fiche produit concernée — pas ici).
+  const testimonials = TESTIMONIALS.slice(0, 3).map(([q, who, ev, avatar]) => ({ q, who, ev, avatar, rating: 5 }))
 
   // Catégories réelles (familles) pour la section « Par occasion »
   const { data: categories } = useQuery<Category[]>({

@@ -145,11 +145,15 @@ export class ReviewsService {
   async findByProduct(productId: string) {
     const orderIds = await this.orderIdsContainingProduct(productId);
     if (!orderIds.length) return [];
-    return this.reviewModel
+    const reviews = await this.reviewModel
       .find({ order: { $in: orderIds }, status: 'APPROUVE' })
       .populate('client', 'firstName lastName avatar')
       .sort({ approvedAt: -1, createdAt: -1 })
       .exec();
+    // Auto-réparation : on aligne la note stockée du produit sur les avis réels
+    // (rattrape les avis approuvés avant la mise en place du recalcul).
+    this.recalcRatingsForProduct(productId).catch(() => {});
+    return reviews;
   }
 
   async approve(id: string) {
@@ -178,11 +182,17 @@ export class ReviewsService {
 
   // ─── Notes produits ─────────────────────────────────────────────────
 
-  /** IDs des commandes contenant un produit donné. */
+  /** IDs des commandes contenant un produit donné. Robuste : matche le produit
+   *  qu'il soit stocké en ObjectId ou en chaîne dans items.product. */
   private async orderIdsContainingProduct(productId: string): Promise<string[]> {
     if (!Types.ObjectId.isValid(productId)) return [];
     const orders = await this.orderModel
-      .find({ 'items.product': new Types.ObjectId(productId) })
+      .find({
+        $or: [
+          { 'items.product': new Types.ObjectId(productId) },
+          { 'items.product': productId },
+        ],
+      })
       .select('_id')
       .exec();
     return orders.map((o) => String(o._id));
