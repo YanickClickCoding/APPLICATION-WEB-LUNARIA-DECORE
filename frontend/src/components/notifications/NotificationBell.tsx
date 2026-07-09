@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import { useNotificationsStore } from '@/stores/useNotificationsStore'
+import { useAuthStore } from '@/stores/useAuthStore'
 import type { AppNotification } from '@/stores/useChatStore'
 
 // Icône + couleur par type d'événement.
@@ -18,6 +19,35 @@ const TYPE_META: Record<string, { icon: string; color: string }> = {
   PLANNING_CONFIRME: { icon: 'cal', color: '#2c9c5e' },
   DEVIS_RECU: { icon: 'cal', color: '#7b61ff' },
   NOUVEAU_MESSAGE: { icon: 'chat', color: '#ff2d8e' },
+}
+
+// Destinations ADMIN par type d'événement.
+const ADMIN_DEST: Record<string, string> = {
+  NOUVELLE_COMMANDE: '/admin/commandes',
+  NOUVEAU_PAIEMENT: '/admin/paiements',
+  NOUVELLE_PLANIFICATION: '/admin/planification',
+  NOUVEL_AVIS: '/admin/avis',
+  NOUVEAU_CLIENT: '/admin/clients',
+  NOUVEAU_MESSAGE: '/admin/messages',
+}
+// Destinations CLIENT par type d'événement.
+const CLIENT_DEST: Record<string, string> = {
+  PAIEMENT_CONFIRME: '/compte/commandes',
+  PAIEMENT_ECHOUE: '/compte/commandes',
+  COMMANDE_CONFIRMEE: '/compte/commandes',
+  COMMANDE_LIVREE: '/compte/commandes',
+  LIVRAISON_EN_ROUTE: '/compte/commandes',
+  PLANNING_CONFIRME: '/compte/planification',
+  DEVIS_RECU: '/compte/planification',
+  NOUVEAU_MESSAGE: '/compte/messages',
+}
+
+// Corrige les anciens liens (routes anglaises) vers les routes réelles.
+const LINK_FIX: Record<string, string> = {
+  '/admin/orders': '/admin/commandes',
+  '/admin/payments': '/admin/paiements',
+  '/admin/planning': '/admin/planification',
+  '/admin/reviews': '/admin/avis',
 }
 
 const timeAgo = (d: string) => {
@@ -40,6 +70,7 @@ export default function NotificationBell({ iconColor = 'var(--ink)' }: Props) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const { items, unread, refresh, markAllRead, remove } = useNotificationsStore()
+  const { user } = useAuthStore()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -63,10 +94,21 @@ export default function NotificationBell({ iconColor = 'var(--ink)' }: Props) {
 
   const onItemClick = (n: AppNotification) => {
     // Cliquer une notif la retire de la liste (elle « disparaît ») puis ouvre la
-    // ressource concernée (conversation, commande, planif…).
+    // ressource concernée. On calcule une destination FIABLE : lien corrigé s'il
+    // est périmé (routes anglaises), sinon déduite du type + rôle (rattrape les
+    // anciennes notifs sans lien / avec un lien invalide qui renvoyaient à l'accueil).
     remove(n._id)
     setOpen(false)
-    if (n.link) navigate(n.link)
+    const dest = destinationFor(n)
+    if (dest) navigate(dest)
+  }
+
+  const destinationFor = (n: AppNotification): string | null => {
+    // 1) Lien présent → on le corrige si c'est une ancienne route anglaise.
+    if (n.link) return LINK_FIX[n.link] ?? n.link
+    // 2) Pas de lien → on déduit selon le type et le rôle.
+    const isAdmin = user?.role === 'ADMIN'
+    return (isAdmin ? ADMIN_DEST[n.type] : CLIENT_DEST[n.type]) ?? null
   }
 
   return (
