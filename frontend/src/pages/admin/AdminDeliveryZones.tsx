@@ -8,6 +8,8 @@ import {
 } from '@/services/deliveryZones.service'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
+// Normalise pour une recherche accent-insensible et insensible à la casse.
+const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
 // Paliers de tarif autorisés — DOIT rester identique au backend (computeFee).
 const FEE_TIERS = [1000, 1500, 2000]
@@ -36,6 +38,8 @@ export default function AdminDeliveryZones() {
   const [savingSettings, setSavingSettings] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [seeding, setSeeding] = useState(false)
+  // Recherche locale dans le tableau des zones (nom + alias, accent-insensible)
+  const [zoneSearch, setZoneSearch] = useState('')
 
   // Modale zone
   const [modalOpen, setModalOpen] = useState(false)
@@ -236,6 +240,26 @@ export default function AdminDeliveryZones() {
         </div>
       </div>
 
+      {/* Recherche locale dans les zones */}
+      <div style={{ position: 'relative', margin: '0 0 14px', maxWidth: 420 }}>
+        <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', display: 'flex' }}>
+          <Icon name="search" size={16} color="var(--muted)" />
+        </span>
+        <input
+          value={zoneSearch}
+          onChange={(e) => setZoneSearch(e.target.value)}
+          placeholder="Rechercher une zone ou un quartier…"
+          className="field"
+          style={{ paddingLeft: 40 }}
+        />
+        {zoneSearch && (
+          <button type="button" onClick={() => setZoneSearch('')} aria-label="Effacer"
+            style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}>
+            <Icon name="close" size={15} color="var(--muted)" />
+          </button>
+        )}
+      </div>
+
       {/* Tableau des zones */}
       <div className="lun-table" style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-lg)', overflow: 'hidden' }}>
         <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 90px 90px', padding: '14px 24px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--line-2)' }}>
@@ -258,8 +282,19 @@ export default function AdminDeliveryZones() {
           </div>
         )}
 
-        {zones.map((z, i) => (
-          <div key={z._id} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 90px 90px', alignItems: 'center', padding: '14px 24px', borderBottom: i < zones.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14 }}>
+        {(() => {
+          const q = norm(zoneSearch.trim())
+          const filtered = q
+            ? zones.filter((z) => norm(z.name).includes(q) || (z.aliases ?? []).some((a) => norm(a).includes(q)))
+            : zones
+          if (zoneSearch && filtered.length === 0) {
+            return <div style={{ padding: '28px 24px', textAlign: 'center', color: 'var(--muted)' }}>Aucune zone ne correspond à « {zoneSearch} ».</div>
+          }
+          return filtered.map((z, i) => {
+            // Surligne la ligne quand une recherche est active (correspondance).
+            const match = q.length > 0
+            return (
+          <div key={z._id} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 90px 90px', alignItems: 'center', padding: '14px 24px', borderBottom: i < filtered.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14, background: match ? 'var(--coral-soft)' : 'transparent' }}>
             <div>
               <div className="serif" style={{ fontSize: 16, fontWeight: 600 }}>{z.name}</div>
               {z.aliases?.length > 0 && (
@@ -277,12 +312,14 @@ export default function AdminDeliveryZones() {
               <button type="button" onClick={() => removeZone(z)} aria-label={`Supprimer ${z.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="trash" size={17} /></button>
             </div>
           </div>
-        ))}
+            )
+          })
+        })()}
       </div>
 
       {modalOpen && (
-        <div onClick={() => setModalOpen(false)} role="dialog" aria-modal="true" aria-label="Zone de livraison" style={{ position: 'fixed', inset: 0, background: 'rgba(43,20,36,.55)', zIndex: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 520, maxHeight: '92vh', background: 'var(--paper)', borderRadius: 'var(--r-lg)', border: '1px solid var(--line-2)', boxShadow: 'var(--sh-lg)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div role="dialog" aria-modal="true" aria-label="Zone de livraison" style={{ position: 'fixed', inset: 0, background: 'rgba(43,20,36,.55)', zIndex: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div style={{ width: '100%', maxWidth: 520, maxHeight: '92vh', background: 'var(--paper)', borderRadius: 'var(--r-lg)', border: '1px solid var(--line-2)', boxShadow: 'var(--sh-lg)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             <div style={{ padding: '18px 24px', borderBottom: '1px solid var(--line-2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
               <h2 className="display" style={{ fontSize: 24, margin: 0 }}>{editing ? 'Modifier la zone' : 'Nouvelle zone'}</h2>
               <button onClick={() => setModalOpen(false)} className="btn btn-ghost btn-sm">Fermer</button>

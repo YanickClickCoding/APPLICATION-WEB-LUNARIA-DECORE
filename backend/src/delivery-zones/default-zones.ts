@@ -5,12 +5,12 @@
  * (POST /delivery-zones/seed-defaults) pour éviter toute duplication.
  *
  * Trois paliers annoncés au client : 1000, 1500, 2000 FCFA.
- * `fee` = palier de référence de la zone. `liters` = part carburant estimée
- * (aller-retour, proportionnelle à la distance). Le calcul réel = baseFee +
- * liters × prix_essence, puis le total est « collé » au palier {1000,1500,2000}
- * le plus proche (voir computeFee). Ainsi une zone lointaine (2000) peut passer
- * à 1500 voire 1000 si le prix de l'essence baisse fortement — le tarif suit
- * l'essence mais reste toujours sur l'un des 3 paliers.
+ * TARIF DE BASE = 1000 F pour TOUTES les zones (prix minimum d'une livraison).
+ * On ajoute le carburant selon la distance : `liters` (aller-retour) croît avec
+ * l'éloignement. Calcul réel = 1000 + liters × prix_essence, puis « collé » au
+ * palier {1000,1500,2000} le plus proche (computeFee). Au prix de ref 700 F/L :
+ * proche liters=0 → 1000 ; moyen liters=0.7 → 1490 → 1500 ; loin liters=1.5 →
+ * 2050 → 2000. Si l'essence baisse fort, une zone lointaine redescend de palier.
  */
 export const REF_FUEL_PRICE = 700;
 
@@ -24,7 +24,7 @@ export const DEFAULT_ZONE_TIERS: ZoneTier[] = [
   // ─── 1000 FCFA : Cotonou + Akpakpa + Calavi proche ───────────────────
   {
     fee: 1000,
-    liters: 0.9,
+    liters: 0,
     zones: [
       // Cotonou centre / ouest
       ['Haie Vive', []],
@@ -93,7 +93,7 @@ export const DEFAULT_ZONE_TIERS: ZoneTier[] = [
   // ─── 1500 FCFA : périphérie (Abattoir, PK10, Calavi lointain) ────────
   {
     fee: 1500,
-    liters: 1.4,
+    liters: 0.7,
     zones: [
       ['Abattoir', []],
       ['Le Bélier', ['Le belier', 'Belier']],
@@ -112,7 +112,7 @@ export const DEFAULT_ZONE_TIERS: ZoneTier[] = [
   // ─── 2000 FCFA : Ekpè ────────────────────────────────────────────────
   {
     fee: 2000,
-    liters: 2.0,
+    liters: 1.5,
     zones: [
       ['Ekpè', ['Ekpe']],
     ],
@@ -129,15 +129,18 @@ export function buildDefaultZones() {
     isActive: boolean;
     order: number;
   }[] = [];
+  // Tarif de base = 1000 F pour TOUTES les zones (prix minimum d'une livraison).
+  // On y ajoute ensuite le carburant (litres × prix du litre) selon la distance,
+  // puis on colle au palier {1000,1500,2000} le plus proche (voir computeFee).
+  const BASE_FEE = 1000;
   let order = 0;
   for (const tier of DEFAULT_ZONE_TIERS) {
     for (const [name, aliases] of tier.zones) {
       order += 1;
-      const baseFee = Math.max(0, tier.fee - tier.liters * REF_FUEL_PRICE);
       out.push({
         name,
         aliases,
-        baseFee: Math.round(baseFee),
+        baseFee: BASE_FEE,
         litersEstimate: tier.liters,
         isActive: true,
         order,
