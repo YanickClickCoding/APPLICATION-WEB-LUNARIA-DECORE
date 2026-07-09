@@ -13,6 +13,7 @@ import {
   DeliverySettings,
   DeliverySettingsDocument,
 } from '../common/schemas/delivery-settings.schema';
+import { buildDefaultZones } from './default-zones';
 
 /** Résultat de tarification renvoyé au client et réutilisé pour l'affichage. */
 export interface QuotedZone {
@@ -165,6 +166,34 @@ export class DeliveryZonesService {
       const { fee, fuelCost } = this.computeFee(z, settings);
       return { ...z.toObject(), fee, fuelCost };
     });
+  }
+
+  /**
+   * Importe les zones par défaut (grille Cotonou/Calavi) en un clic depuis
+   * l'admin — équivalent HTTP de `npm run seed:zones`, mais sans console ni
+   * ts-node. Idempotent et NON destructif : n'insère que les zones dont le nom
+   * n'existe pas encore, ne touche jamais aux réglages ni aux zones existantes.
+   */
+  async seedDefaults() {
+    // On garantit l'existence des réglages sans écraser ceux déjà en place.
+    await this.getSettings();
+
+    const defaults = buildDefaultZones();
+    const existing = new Set(
+      (await this.zoneModel.find({}, 'name').lean()).map((z) =>
+        String(z.name).toLowerCase(),
+      ),
+    );
+    const toInsert = defaults.filter(
+      (z) => !existing.has(z.name.toLowerCase()),
+    );
+    if (toInsert.length > 0) await this.zoneModel.insertMany(toInsert);
+
+    return {
+      created: toInsert.length,
+      skipped: defaults.length - toInsert.length,
+      total: defaults.length,
+    };
   }
 
   async create(data: Partial<DeliveryZone>) {

@@ -92,6 +92,7 @@ export default function DeliveryZonePicker({ value, onChange, error }: Props) {
           aria-expanded={open}
           aria-autocomplete="list"
           autoComplete="off"
+          spellCheck={false}
         />
         <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', display: 'flex' }}>
           {value

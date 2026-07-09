@@ -55,6 +55,14 @@ export class DeliveryZonesController {
     return this.zonesService.findAllAdmin();
   }
 
+  /** Import « en un clic » des zones par défaut (sans console/ts-node). */
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @Post('seed-defaults')
+  seedDefaults() {
+    return this.zonesService.seedDefaults();
+  }
+
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   @Post()

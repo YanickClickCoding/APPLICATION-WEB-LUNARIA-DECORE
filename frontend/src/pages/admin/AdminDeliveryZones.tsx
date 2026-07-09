@@ -32,6 +32,7 @@ export default function AdminDeliveryZones() {
   const [settingsForm, setSettingsForm] = useState({ fuelPricePerLiter: '650', minFee: '0', maxFee: '2000', roundStep: '50' })
   const [savingSettings, setSavingSettings] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
+  const [seeding, setSeeding] = useState(false)
 
   // Modale zone
   const [modalOpen, setModalOpen] = useState(false)
@@ -83,6 +84,23 @@ export default function AdminDeliveryZones() {
       toast.error('Erreur', msg)
     } finally {
       setSavingSettings(false)
+    }
+  }
+
+  const importDefaults = async () => {
+    if (!confirm('Importer les zones de livraison par défaut (Cotonou / Calavi) ?\n\nLes zones déjà présentes ne seront pas dupliquées.')) return
+    setSeeding(true)
+    setError(null)
+    try {
+      const { data } = await deliveryZonesService.seedDefaults()
+      toast.success('Zones importées', `${data.created} ajoutée(s), ${data.skipped} déjà présente(s).`)
+      await load()
+    } catch (e: any) {
+      const msg = e?.response?.data?.message ?? e?.message ?? "Échec de l'import."
+      setError(msg)
+      toast.error('Erreur', msg)
+    } finally {
+      setSeeding(false)
     }
   }
 
@@ -156,9 +174,14 @@ export default function AdminDeliveryZones() {
           <h1 className="display" style={{ fontSize: 36, margin: 0 }}>Zones de livraison</h1>
           <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>{zones.length} zone{zones.length > 1 ? 's' : ''} · {activeCount} active{activeCount > 1 ? 's' : ''}</div>
         </div>
-        <button className="btn btn-primary" onClick={openCreate} style={{ whiteSpace: 'nowrap' }}>
-          <Icon name="plus" size={17} color="#fff" /> Nouvelle zone
-        </button>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button className="btn btn-ghost" onClick={importDefaults} disabled={seeding} style={{ whiteSpace: 'nowrap' }}>
+            <Icon name="truck" size={16} color="var(--coral)" /> {seeding ? 'Import…' : 'Importer les zones par défaut'}
+          </button>
+          <button className="btn btn-primary" onClick={openCreate} style={{ whiteSpace: 'nowrap' }}>
+            <Icon name="plus" size={17} color="#fff" /> Nouvelle zone
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -226,7 +249,15 @@ export default function AdminDeliveryZones() {
         </div>
 
         {loading && zones.length === 0 && <div style={{ padding: 24, color: 'var(--muted)' }}>Chargement…</div>}
-        {!loading && zones.length === 0 && <div style={{ padding: 24, color: 'var(--muted)' }}>Aucune zone. Créez-en une ou lancez le seed.</div>}
+        {!loading && zones.length === 0 && (
+          <div style={{ padding: '32px 24px', textAlign: 'center' }}>
+            <p style={{ color: 'var(--muted)', margin: '0 0 14px' }}>Aucune zone pour l'instant.</p>
+            <button className="btn btn-primary" onClick={importDefaults} disabled={seeding}>
+              <Icon name="truck" size={16} color="#fff" /> {seeding ? 'Import…' : 'Importer les zones par défaut (Cotonou / Calavi)'}
+            </button>
+            <p style={{ fontSize: 12.5, color: 'var(--muted-2)', margin: '10px 0 0' }}>Vous pourrez ensuite les modifier ou en ajouter d'autres.</p>
+          </div>
+        )}
 
         {zones.map((z, i) => (
           <div key={z._id} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 90px 90px', alignItems: 'center', padding: '14px 24px', borderBottom: i < zones.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14 }}>

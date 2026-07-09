@@ -139,7 +139,7 @@ export default function CheckoutPage() {
                 <>
                   <h2 className="serif" style={{ fontSize: 28, fontWeight: 600, margin: '0 0 18px' }}>Adresse de livraison</h2>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
-                    <div><label style={lbl}>Nom complet</label><input className="field" value={addr.fullName} onChange={(e) => set('fullName', e.target.value)} /></div>
+                    <div><label style={lbl}>Nom complet</label><input className="field" spellCheck={false} autoComplete="name" value={addr.fullName} onChange={(e) => set('fullName', e.target.value)} /></div>
                     <div><label style={lbl}>Téléphone</label><PhoneInput value={phone} onChange={setPhone} /></div>
                   </div>
                   <div style={{ marginBottom: 16 }}>
@@ -148,9 +148,9 @@ export default function CheckoutPage() {
                   </div>
                   <div style={{ marginBottom: 16 }}>
                     <label style={lbl}>Ville</label>
-                    <input className="field" value={addr.ville} onChange={(e) => set('ville', e.target.value)} />
+                    <input className="field" spellCheck={false} autoComplete="address-level2" value={addr.ville} onChange={(e) => set('ville', e.target.value)} />
                   </div>
-                  <div><label style={lbl}>Repère / instructions</label><input className="field" value={addr.indications} onChange={(e) => set('indications', e.target.value)} placeholder="Ex : portail bleu, en face de la pharmacie…" /></div>
+                  <div><label style={lbl}>Repère / instructions</label><input className="field" spellCheck={false} value={addr.indications} onChange={(e) => set('indications', e.target.value)} placeholder="Ex : portail bleu, en face de la pharmacie…" /></div>
                 </>
               )}
               <button onClick={goToPayment} className="btn btn-primary btn-lg" style={{ marginTop: 24 }}>Continuer vers le paiement</button>
