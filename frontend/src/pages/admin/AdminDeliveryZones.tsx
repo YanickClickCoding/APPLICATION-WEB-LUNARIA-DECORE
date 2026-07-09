@@ -31,6 +31,7 @@ export default function AdminDeliveryZones() {
   // Réglages (prix essence, bornes)
   const [settingsForm, setSettingsForm] = useState({ fuelPricePerLiter: '650', minFee: '0', maxFee: '2000', roundStep: '50' })
   const [savingSettings, setSavingSettings] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
 
   // Modale zone
   const [modalOpen, setModalOpen] = useState(false)
@@ -167,7 +168,21 @@ export default function AdminDeliveryZones() {
       )}
 
       {/* Réglages globaux (essence + bornes) */}
-      <div className="card" style={{ padding: 22, marginBottom: 24 }}>
+      <div className="card" style={{ padding: 22, marginBottom: 24, position: 'relative' }}>
+        {/* Bouton d'aide dans l'angle */}
+        <button
+          type="button"
+          onClick={() => setHelpOpen(true)}
+          aria-label="Comment ça marche ?"
+          title="Comment ça marche ?"
+          style={{
+            position: 'absolute', top: 14, right: 14, width: 30, height: 30, borderRadius: '50%',
+            border: '1px solid var(--line-2)', background: 'var(--paper)', color: 'var(--coral)',
+            fontSize: 15, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }}
+        >
+          ?
+        </button>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
           <Icon name="spark" size={18} color="var(--coral)" />
           <h2 className="serif" style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>Tarification & carburant</h2>
@@ -289,6 +304,54 @@ export default function AdminDeliveryZones() {
               <button className="btn btn-primary" onClick={saveZone} disabled={saving || !form.name.trim()}>
                 {saving ? 'En cours…' : editing ? 'Enregistrer' : 'Créer'}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modale d'aide : comment utiliser la tarification */}
+      {helpOpen && (
+        <div onClick={() => setHelpOpen(false)} role="dialog" aria-modal="true" aria-label="Aide tarification" style={{ position: 'fixed', inset: 0, background: 'rgba(43,20,36,.55)', zIndex: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 560, maxHeight: '92vh', background: 'var(--paper)', borderRadius: 'var(--r-lg)', border: '1px solid var(--line-2)', boxShadow: 'var(--sh-lg)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+            <div style={{ padding: '18px 24px', borderBottom: '1px solid var(--line-2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
+              <h2 className="display" style={{ fontSize: 24, margin: 0 }}>Comment ça marche&nbsp;?</h2>
+              <button onClick={() => setHelpOpen(false)} className="btn btn-ghost btn-sm">Fermer</button>
+            </div>
+
+            <div style={{ padding: 24, overflowY: 'auto', fontSize: 14, lineHeight: 1.6, color: 'var(--ink)' }}>
+              <p style={{ margin: '0 0 16px' }}>
+                Chaque zone a un <strong>tarif de livraison calculé automatiquement</strong>. Vous n'entrez jamais le prix final à la main&nbsp;: il se déduit de deux choses, le tarif de base de la zone et le carburant.
+              </p>
+
+              <div style={{ background: 'var(--coral-soft)', borderRadius: 'var(--r-md)', padding: '14px 16px', margin: '0 0 20px', fontSize: 14.5 }}>
+                <strong>Tarif = tarif de base + (litres estimés × prix du litre)</strong>
+                <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 4 }}>
+                  puis ramené entre le minimum et le maximum.
+                </div>
+              </div>
+
+              <h3 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 8px' }}>Les 4 réglages en haut</h3>
+              <ul style={{ margin: '0 0 20px', paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <li><strong>Prix du litre</strong>&nbsp;: le prix actuel de l'essence. Quand le carburant augmente, changez juste ce chiffre et <strong>toutes les zones se réajustent d'un coup</strong>.</li>
+                <li><strong>Tarif minimum</strong>&nbsp;: le plancher. Aucune livraison ne sera facturée en dessous.</li>
+                <li><strong>Tarif maximum</strong>&nbsp;: le plafond. Même pour une zone lointaine, le client ne paiera jamais plus que ça (ex.&nbsp;2000&nbsp;F).</li>
+                <li><strong>Arrondi</strong>&nbsp;: arrondit le résultat (ex.&nbsp;50 → au multiple de 50 le plus proche, pour des prix ronds).</li>
+              </ul>
+
+              <h3 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 8px' }}>Sur chaque zone (bouton «&nbsp;Nouvelle zone&nbsp;» ou ✏️)</h3>
+              <ul style={{ margin: '0 0 20px', paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <li><strong>Nom</strong>&nbsp;: le quartier tel que le client le tapera (ex.&nbsp;Fidjrossè).</li>
+                <li><strong>Autres noms / quartiers</strong>&nbsp;: variantes et quartiers voisins, séparés par des virgules. Ils aident la recherche du client mais n'apparaissent pas comme des zones séparées.</li>
+                <li><strong>Tarif de base</strong>&nbsp;: la part fixe de la zone (avant carburant).</li>
+                <li><strong>Litres estimés</strong>&nbsp;: le carburant qu'il faut pour aller-retour. Plus la zone est loin, plus ce chiffre est élevé, et plus le prix de l'essence la fait varier.</li>
+              </ul>
+              <p style={{ fontSize: 13.5, color: 'var(--muted)', margin: 0 }}>
+                💡 En modifiant une zone, la boîte rose vous montre <strong>en direct</strong> le tarif exact qui sera facturé au client. La colonne «&nbsp;Tarif calculé&nbsp;» du tableau affiche ce prix pour chaque zone.
+              </p>
+            </div>
+
+            <div style={{ padding: '16px 24px', borderTop: '1px solid var(--line-2)', display: 'flex', justifyContent: 'flex-end', flexShrink: 0 }}>
+              <button className="btn btn-primary" onClick={() => setHelpOpen(false)}>J'ai compris</button>
             </div>
           </div>
         </div>
