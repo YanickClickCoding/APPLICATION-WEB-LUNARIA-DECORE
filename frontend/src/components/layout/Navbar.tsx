@@ -156,15 +156,19 @@ export default function Navbar({ dark = false }: NavbarProps) {
 
         {isAuthenticated ? (
           <div className="lun-nav-hide" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            {user?.role === 'ADMIN' && (
-              <button onClick={() => navigate('/admin')} className="btn btn-sm btn-ghost lun-nav-admin" style={{ borderColor: onDark ? 'var(--line-dark)' : 'var(--line)', ['--nav-fg' as string]: fg }}>
-                Admin
+            {user?.role === 'ADMIN' ? (
+              // Un admin n'a PAS « Mon compte » (espace purement client : commandes,
+              // événements, messages perso) — il a son espace Admin.
+              <button onClick={() => navigate('/admin')} className="btn btn-sm"
+                style={{ background: onDark ? '#fff' : 'var(--night)', color: onDark ? 'var(--night)' : '#fff' }}>
+                <Icon name="grid" size={15} color={onDark ? 'var(--night)' : '#fff'} /> Admin
+              </button>
+            ) : (
+              <button onClick={() => navigate('/compte')} className="btn btn-sm"
+                style={{ background: onDark ? '#fff' : 'var(--night)', color: onDark ? 'var(--night)' : '#fff' }}>
+                <Icon name="user" size={15} color={onDark ? 'var(--night)' : '#fff'} /> Mon compte
               </button>
             )}
-            <button onClick={() => navigate('/compte')} className="btn btn-sm"
-              style={{ background: onDark ? '#fff' : 'var(--night)', color: onDark ? 'var(--night)' : '#fff' }}>
-              <Icon name="user" size={15} color={onDark ? 'var(--night)' : '#fff'} /> Mon compte
-            </button>
           </div>
         ) : (
           <button onClick={() => navigate('/connexion')} className="btn btn-sm lun-nav-hide"
@@ -184,7 +188,17 @@ export default function Navbar({ dark = false }: NavbarProps) {
       </div>
 
       {menuOpen && (
-        <div className="lun-mobile-menu">
+        <div className="lun-mobile-scrim" onClick={() => setMenuOpen(false)} aria-hidden="true" />
+      )}
+      {menuOpen && (
+        <div className="lun-mobile-menu" role="dialog" aria-modal="true" aria-label="Menu">
+          <div className="lun-mobile-menu-head">
+            <Logo size={18} />
+            <button onClick={() => setMenuOpen(false)} aria-label="Fermer le menu"
+              style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', padding: 4 }}>
+              <Icon name="close" size={22} color="var(--ink)" />
+            </button>
+          </div>
           {LINKS.map((l) =>
             l.children ? (
               <div key={l.label} className="lun-mobile-group">
@@ -217,9 +231,10 @@ export default function Navbar({ dark = false }: NavbarProps) {
                   </NavLink>
                 </>
               )}
-              <button onClick={() => { setMenuOpen(false); navigate('/compte') }} className="btn btn-dark" style={{ marginTop: 10 }}>Mon compte</button>
-              {user?.role === 'ADMIN' && (
-                <button onClick={() => { setMenuOpen(false); navigate('/admin') }} className="btn btn-ghost" style={{ marginTop: 6 }}>Admin</button>
+              {user?.role === 'ADMIN' ? (
+                <button onClick={() => { setMenuOpen(false); navigate('/admin') }} className="btn btn-dark" style={{ marginTop: 10 }}>Admin</button>
+              ) : (
+                <button onClick={() => { setMenuOpen(false); navigate('/compte') }} className="btn btn-dark" style={{ marginTop: 10 }}>Mon compte</button>
               )}
             </>
           )}

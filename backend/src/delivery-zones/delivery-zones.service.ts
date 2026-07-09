@@ -147,7 +147,8 @@ export class DeliveryZonesService {
     const zones = await this.zoneModel
       .find(filter)
       .sort({ order: 1, name: 1 })
-      .limit(Math.min(limit, 20))
+      // Plafond large : la liste sans terme doit pouvoir montrer TOUTES les zones.
+      .limit(Math.min(limit, 300))
       .exec();
     return zones.map((z) => this.toQuoted(z, settings));
   }

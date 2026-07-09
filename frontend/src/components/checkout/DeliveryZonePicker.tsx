@@ -32,13 +32,14 @@ export default function DeliveryZonePicker({ value, onChange, error }: Props) {
     return () => clearTimeout(t)
   }, [raw])
 
-  // Recherche. On charge aussi une liste de départ (q vide) à l'ouverture.
+  // Recherche. À l'ouverture (q vide) on charge TOUTES les zones ; en tapant, on
+  // filtre. Limite haute pour ne pas tronquer la liste complète des quartiers.
   useEffect(() => {
     if (!open) return
     let cancelled = false
     setLoading(true)
     deliveryZonesService
-      .search(q, 10)
+      .search(q, q ? 20 : 200)
       .then((r) => { if (!cancelled) { setResults(r.data ?? []); setHighlight(0) } })
       .catch(() => { if (!cancelled) setResults([]) })
       .finally(() => { if (!cancelled) setLoading(false) })
