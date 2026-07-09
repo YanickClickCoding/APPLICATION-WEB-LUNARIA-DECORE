@@ -13,7 +13,7 @@ import {
   DeliverySettings,
   DeliverySettingsDocument,
 } from '../common/schemas/delivery-settings.schema';
-import { buildDefaultZones } from './default-zones';
+import { buildDefaultZones, REF_FUEL_PRICE } from './default-zones';
 
 /** Résultat de tarification renvoyé au client et réutilisé pour l'affichage. */
 export interface QuotedZone {
@@ -69,14 +69,9 @@ export class DeliveryZonesService {
   // paie toujours 1000, 1500 ou 2000, jamais un montant intermédiaire.
   private static readonly FEE_TIERS = [1000, 1500, 2000];
 
-  /** Ramène un montant au palier autorisé le plus proche (dans les bornes). */
-  private snapToTier(raw: number, minFee: number, maxFee: number): number {
-    const tiers = DeliveryZonesService.FEE_TIERS.filter(
-      (t) => t >= minFee && t <= maxFee,
-    );
-    const usable = tiers.length ? tiers : DeliveryZonesService.FEE_TIERS;
-    // Palier le plus proche du montant calculé.
-    return usable.reduce((best, t) =>
+  /** Ramène un montant au palier autorisé le plus proche (1000/1500/2000). */
+  private snapToTier(raw: number): number {
+    return DeliveryZonesService.FEE_TIERS.reduce((best, t) =>
       Math.abs(t - raw) < Math.abs(best - raw) ? t : best,
     );
   }
@@ -86,22 +81,22 @@ export class DeliveryZonesService {
    * pour valider le montant à la création de commande (anti-fraude) : les deux
    * passent forcément ici, donc le prix ne peut jamais diverger.
    *
-   *   raw  = baseFee + litersEstimate × prixLitre
+   *   raw   = baseFee (palier de la zone) + litres × (prixLitre − REF_FUEL_PRICE)
    *   frais = palier autorisé {1000,1500,2000} le plus proche de raw
-   * Ainsi le tarif suit le prix de l'essence (une zone lointaine peut passer de
-   * 2000 à 1500 si l'essence baisse fort) mais reste sur l'un des 3 paliers.
+   * baseFee EST déjà le palier de la zone (1000/1500/2000 selon la distance).
+   * Au prix de référence de l'essence, chaque zone reste sur son palier. Si
+   * l'essence MONTE fort, l'écart positif pousse la zone vers le palier supérieur ;
+   * si elle BAISSE fort, l'écart négatif la ramène au palier inférieur.
    */
   computeFee(
     zone: Pick<DeliveryZone, 'baseFee' | 'litersEstimate'>,
-    settings: Pick<
-      DeliverySettings,
-      'fuelPricePerLiter' | 'minFee' | 'maxFee' | 'roundStep'
-    >,
+    settings: Pick<DeliverySettings, 'fuelPricePerLiter'>,
   ): { fee: number; fuelCost: number } {
-    const fuelCostRaw = (zone.litersEstimate ?? 0) * settings.fuelPricePerLiter;
-    const raw = (zone.baseFee ?? 0) + fuelCostRaw;
-    const fee = this.snapToTier(raw, settings.minFee, settings.maxFee);
-    return { fee, fuelCost: Math.round(fuelCostRaw) };
+    const liters = zone.litersEstimate ?? 1;
+    const delta = liters * (settings.fuelPricePerLiter - REF_FUEL_PRICE);
+    const raw = (zone.baseFee ?? 0) + delta;
+    const fee = this.snapToTier(raw);
+    return { fee, fuelCost: Math.round(liters * settings.fuelPricePerLiter) };
   }
 
   private toQuoted(

@@ -14,8 +14,8 @@ export class DeliverySettings {
   /** Clé du singleton — toujours 'default'. */
   @Prop({ required: true, unique: true, default: 'default' }) key: string;
 
-  /** Prix courant du litre d'essence en FCFA (réglable par l'admin). */
-  @Prop({ required: true, min: 0, default: 650 }) fuelPricePerLiter: number;
+  /** Prix courant d'1 L d'essence en FCFA (réglable par l'admin). */
+  @Prop({ required: true, min: 0, default: 725 }) fuelPricePerLiter: number;
 
   /** Plancher du tarif de livraison en FCFA (0 = pas de plancher). */
   @Prop({ required: true, min: 0, default: 0 }) minFee: number;
