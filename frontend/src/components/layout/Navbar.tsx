@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { NavLink, useNavigate, useLocation } from 'react-router-dom'
 import Logo from '@/components/ui/Logo'
 import Icon from '@/components/ui/Icon'
@@ -40,6 +41,8 @@ export default function Navbar({ dark = false }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [openMenu, setOpenMenu] = useState<string | null>(null)
+  // Section repliée ouverte dans le tiroir mobile (Services / À propos), façon admin.
+  const [openMobileGroup, setOpenMobileGroup] = useState<string | null>(null)
   const { isAuthenticated, user } = useAuthStore()
   const { itemCount, openCart } = useCartStore()
   const { unreadTotal, setUnreadTotal } = useChatStore()
@@ -71,6 +74,19 @@ export default function Navbar({ dark = false }: NavbarProps) {
     window.addEventListener('scroll', onScroll)
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
+
+  // Ferme le tiroir à chaque changement de page.
+  useEffect(() => { setMenuOpen(false) }, [pathname])
+
+  // Tiroir ouvert : ferme avec Échap et bloque le scroll de la page derrière.
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false) }
+    document.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
+  }, [menuOpen])
 
   const onDark = dark && !scrolled
   const fg = onDark ? '#fff' : 'var(--ink)'
@@ -187,39 +203,56 @@ export default function Navbar({ dark = false }: NavbarProps) {
         </button>
       </div>
 
-      {menuOpen && (
-        <div className="lun-mobile-scrim" onClick={() => setMenuOpen(false)} aria-hidden="true" />
-      )}
-      {menuOpen && (
-        <div className="lun-mobile-menu" role="dialog" aria-modal="true" aria-label="Menu">
-          <div className="lun-mobile-menu-head">
-            <Logo size={18} />
-            <button onClick={() => setMenuOpen(false)} aria-label="Fermer le menu"
-              style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', padding: 4 }}>
-              <Icon name="close" size={22} color="var(--ink)" />
-            </button>
-          </div>
-          {LINKS.map((l) =>
-            l.children ? (
-              <div key={l.label} className="lun-mobile-group">
-                <span className="lun-mobile-grouplabel">{l.label}</span>
-                {l.children.map((c) => (
-                  <NavLink key={c.to} to={c.to} onClick={() => setMenuOpen(false)} className="lun-mobile-link lun-mobile-sublink">
-                    {c.label}
+      {/* ── Tiroir mobile ──────────────────────────────────────────────
+          Rendu via un PORTAL sur <body> : le header porte un backdrop-filter,
+          ce qui en fait un « containing block » pour position:fixed — un tiroir
+          rendu DANS le header se recale donc sur le header et se fait couper au
+          scroll (il « disparaît »). Sur le body, plus aucun ancêtre ne le
+          contraint → il reste ancré au viewport, visible en permanence.
+          Structure = celle du tiroir admin (sections repliables), mais BLANC. */}
+      {menuOpen && createPortal(
+        <>
+          <div className="lun-mobile-scrim" onClick={() => setMenuOpen(false)} aria-hidden="true" />
+          <aside className="lun-mobile-menu" role="dialog" aria-modal="true" aria-label="Menu">
+            <div className="lun-mobile-menu-head">
+              <Logo size={18} />
+              <button onClick={() => setMenuOpen(false)} aria-label="Fermer le menu"
+                style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', padding: 4 }}>
+                <Icon name="close" size={22} color="var(--ink)" />
+              </button>
+            </div>
+
+            <div className="lun-mobile-body">
+              {LINKS.map((l) =>
+                l.children ? (
+                  // Section repliable (comme les groupes du tiroir admin)
+                  <div key={l.label}>
+                    <button type="button" className="lun-mobile-grouptrigger"
+                      aria-expanded={openMobileGroup === l.label}
+                      onClick={() => setOpenMobileGroup(openMobileGroup === l.label ? null : l.label)}>
+                      <span style={{ flex: 1 }}>{l.label}</span>
+                      <Icon name="chevd" size={15} color="var(--muted)"
+                        style={{ transform: openMobileGroup === l.label ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
+                    </button>
+                    {openMobileGroup === l.label && (
+                      <div className="lun-mobile-subwrap">
+                        {l.children.map((c) => (
+                          <NavLink key={c.to} to={c.to} onClick={() => setMenuOpen(false)}
+                            className="lun-mobile-link lun-mobile-sublink">
+                            {c.label}
+                          </NavLink>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <NavLink key={l.to} to={l.to!} end={l.to === '/'} onClick={() => setMenuOpen(false)} className="lun-mobile-link">
+                    {l.label}
                   </NavLink>
-                ))}
-              </div>
-            ) : (
-              <NavLink key={l.to} to={l.to!} end={l.to === '/'} onClick={() => setMenuOpen(false)} className="lun-mobile-link">
-                {l.label}
-              </NavLink>
-            ),
-          )}
-          {!isAuthenticated ? (
-            <button onClick={() => { setMenuOpen(false); navigate('/connexion') }} className="btn btn-dark" style={{ marginTop: 10 }}>Se connecter</button>
-          ) : (
-            <>
-              {user?.role !== 'ADMIN' && (
+                ),
+              )}
+
+              {isAuthenticated && user?.role !== 'ADMIN' && (
                 <>
                   <NavLink to="/compte/favoris" onClick={() => setMenuOpen(false)} className="lun-mobile-link" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <Icon name="heart" size={17} color="var(--muted)" /> Favoris
@@ -231,14 +264,20 @@ export default function Navbar({ dark = false }: NavbarProps) {
                   </NavLink>
                 </>
               )}
-              {user?.role === 'ADMIN' ? (
-                <button onClick={() => { setMenuOpen(false); navigate('/admin') }} className="btn btn-dark" style={{ marginTop: 10 }}>Admin</button>
+            </div>
+
+            <div className="lun-mobile-foot">
+              {!isAuthenticated ? (
+                <button onClick={() => { setMenuOpen(false); navigate('/connexion') }} className="btn btn-dark" style={{ width: '100%' }}>Se connecter</button>
+              ) : user?.role === 'ADMIN' ? (
+                <button onClick={() => { setMenuOpen(false); navigate('/admin') }} className="btn btn-dark" style={{ width: '100%' }}>Admin</button>
               ) : (
-                <button onClick={() => { setMenuOpen(false); navigate('/compte') }} className="btn btn-dark" style={{ marginTop: 10 }}>Mon compte</button>
+                <button onClick={() => { setMenuOpen(false); navigate('/compte') }} className="btn btn-dark" style={{ width: '100%' }}>Mon compte</button>
               )}
-            </>
-          )}
-        </div>
+            </div>
+          </aside>
+        </>,
+        document.body,
       )}
     </header>
   )

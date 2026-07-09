@@ -111,7 +111,7 @@ export default function PlanningPage() {
             </div>
           )
         ) : (
-          <div className="card" style={{ overflow: 'hidden', boxShadow: 'var(--sh-sm)' }}>
+          <div className="card lun-scroll-x" style={{ overflow: 'hidden', boxShadow: 'var(--sh-sm)' }}>
             {events.map((e) => (
               <button key={e._id} type="button" className="lun-row" onClick={() => navigate(`/compte/planification/${e._id}`)}
                 aria-label={`Événement ${e.eventType}, ${e.planningNumber}, ${STATUS_LABEL[e.status]}`}>

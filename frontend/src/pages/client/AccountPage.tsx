@@ -106,7 +106,7 @@ export default function AccountPage() {
             <button onClick={() => navigate('/catalogue')} className="btn btn-primary">Découvrir la boutique</button>
           </div>
         ) : (
-          <div className="card" style={{ overflow: 'hidden', boxShadow: 'var(--sh-sm)' }}>
+          <div className="card lun-scroll-x" style={{ overflow: 'hidden', boxShadow: 'var(--sh-sm)' }}>
             {orders.map((o) => (
               <button key={o._id} type="button" className="lun-row" onClick={() => navigate(`/compte/commandes/${o._id}`)}
                 aria-label={`Commande ${o.orderNumber}, ${STATUS_LABELS[o.status] ?? o.status}, ${fmt(o.total)}`}>

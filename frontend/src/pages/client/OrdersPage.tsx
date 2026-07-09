@@ -61,7 +61,7 @@ export default function OrdersPage() {
             <button onClick={() => navigate('/catalogue')} className="btn btn-primary">Découvrir la boutique</button>
           </div>
         ) : (
-          <div className="card" style={{ overflow: 'hidden', boxShadow: 'var(--sh-sm)' }}>
+          <div className="card lun-scroll-x" style={{ overflow: 'hidden', boxShadow: 'var(--sh-sm)' }}>
             {orders.map((o) => (
               <div key={o._id} style={{ borderBottom: '1px solid var(--line-2)' }}>
                 <button type="button" className="lun-row" style={{ borderBottom: 'none' }} onClick={() => navigate(`/compte/commandes/${o._id}`)}
