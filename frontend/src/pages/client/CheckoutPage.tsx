@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import PhoneInput from '@/components/ui/PhoneInput'
 import DeliveryZonePicker from '@/components/checkout/DeliveryZonePicker'
+import PaymentLogos from '@/components/checkout/PaymentLogos'
 import { useCartStore } from '@/stores/useCartStore'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useToastStore } from '@/stores/useToastStore'
@@ -160,23 +161,47 @@ export default function CheckoutPage() {
           {step === 1 && (
             <>
               <h2 className="serif" style={{ fontSize: 28, fontWeight: 600, margin: '0 0 18px' }}>Moyen de paiement</h2>
-              <div className="card" style={{ padding: 22, display: 'flex', gap: 16, alignItems: 'flex-start' }}>
-                <div style={{ width: 46, height: 46, borderRadius: 12, background: 'var(--coral-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <Icon name="shield" size={22} color="var(--coral)" />
+
+              <div className="card" style={{ padding: 0, overflow: 'hidden', border: '1px solid var(--line)' }}>
+                {/* Bandeau sécurité */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '16px 22px', background: 'linear-gradient(90deg, rgba(62,196,122,.12), rgba(62,196,122,.03))', borderBottom: '1px solid var(--line)' }}>
+                  <div style={{ width: 40, height: 40, borderRadius: '50%', background: '#e9f9f0', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <Icon name="shield" size={20} color="#22a35a" />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 15.5, fontWeight: 800, color: '#1a7a43' }}>Paiement 100 % sécurisé</div>
+                    <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>Transaction chiffrée · traitée par KKiaPay</div>
+                  </div>
                 </div>
-                <div>
-                  <div style={{ fontSize: 15.5, fontWeight: 700 }}>Paiement sécurisé via KKiaPay</div>
-                  <p style={{ fontSize: 13.5, color: 'var(--muted)', marginTop: 6, lineHeight: 1.5 }}>
-                    À l'étape suivante, une fenêtre sécurisée s'ouvrira. Vous pourrez payer avec
-                    <strong> MTN MoMo</strong>, <strong>Moov Money</strong>, <strong>Celtiis</strong> ou par <strong>carte bancaire</strong>.
-                  </p>
-                  <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-                    {['MTN MoMo', 'Moov Money', 'Carte Visa/Mastercard'].map((m) => (
-                      <span key={m} style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--muted)', border: '1px solid var(--line)', borderRadius: 999, padding: '4px 10px' }}>{m}</span>
+
+                {/* Logos des moyens de paiement */}
+                <div style={{ padding: '18px 22px' }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 10 }}>
+                    Payez avec le moyen de votre choix
+                  </div>
+                  <PaymentLogos />
+
+                  {/* Garanties */}
+                  <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', marginTop: 16 }}>
+                    {[
+                      ['check', 'Chiffrement bancaire (SSL)'],
+                      ['check', 'Aucune donnée carte conservée'],
+                      ['check', 'Confirmation immédiate'],
+                    ].map(([ic, txt]) => (
+                      <span key={txt} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--muted)' }}>
+                        <Icon name={ic} size={14} color="#3ec47a" /> {txt}
+                      </span>
                     ))}
                   </div>
                 </div>
+
+                {/* Montant à payer, mis en avant */}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 22px', background: 'var(--coral-soft)', borderTop: '1px solid var(--line)' }}>
+                  <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>Montant à payer</span>
+                  <span className="display" style={{ fontSize: 26, color: 'var(--coral-deep)' }}>{fmt(grand)}</span>
+                </div>
               </div>
+
               <div style={{ marginTop: 20 }}>
                 <label style={lbl}>Téléphone de contact</label>
                 <PhoneInput value={phone} onChange={setPhone} />
@@ -214,9 +239,11 @@ export default function CheckoutPage() {
                     <span style={{ fontWeight: 600, textAlign: 'right' }}>{[zone?.name, addr.ville].filter(Boolean).join(', ') || '—'}</span>
                   </div>
                 )}
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
-                  <span style={{ color: 'var(--muted)' }}>Paiement</span>
-                  <span style={{ fontWeight: 600 }}>KKiaPay · MoMo / carte</span>
+                <div style={{ borderTop: '1px solid var(--line)', marginTop: 4, paddingTop: 14 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700, color: '#1a7a43', marginBottom: 10 }}>
+                    <Icon name="shield" size={15} color="#3ec47a" /> Paiement sécurisé
+                  </div>
+                  <PaymentLogos size="sm" />
                 </div>
               </div>
               <p style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 12, lineHeight: 1.5 }}>
