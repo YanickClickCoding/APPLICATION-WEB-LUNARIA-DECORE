@@ -63,12 +63,33 @@ export class DeliveryZonesService {
 
   // ─── Calcul du tarif ──────────────────────────────────────────
 
+  // Paliers de tarif autorisés (FCFA) : le tarif final est TOUJOURS l'un d'eux.
+  // Le calcul (base + carburant) fait varier le montant selon le prix de
+  // l'essence, mais on le « colle » ensuite au palier le plus proche → le client
+  // paie toujours 1000, 1500 ou 2000, jamais un montant intermédiaire.
+  private static readonly FEE_TIERS = [1000, 1500, 2000];
+
+  /** Ramène un montant au palier autorisé le plus proche (dans les bornes). */
+  private snapToTier(raw: number, minFee: number, maxFee: number): number {
+    const tiers = DeliveryZonesService.FEE_TIERS.filter(
+      (t) => t >= minFee && t <= maxFee,
+    );
+    const usable = tiers.length ? tiers : DeliveryZonesService.FEE_TIERS;
+    // Palier le plus proche du montant calculé.
+    return usable.reduce((best, t) =>
+      Math.abs(t - raw) < Math.abs(best - raw) ? t : best,
+    );
+  }
+
   /**
    * Calcul central du tarif d'une zone. Utilisé pour l'affichage (public) ET
    * pour valider le montant à la création de commande (anti-fraude) : les deux
    * passent forcément ici, donc le prix ne peut jamais diverger.
    *
-   *   frais = round( baseFee + litersEstimate × prixLitre )  borné [min, max]
+   *   raw  = baseFee + litersEstimate × prixLitre
+   *   frais = palier autorisé {1000,1500,2000} le plus proche de raw
+   * Ainsi le tarif suit le prix de l'essence (une zone lointaine peut passer de
+   * 2000 à 1500 si l'essence baisse fort) mais reste sur l'un des 3 paliers.
    */
   computeFee(
     zone: Pick<DeliveryZone, 'baseFee' | 'litersEstimate'>,
@@ -79,9 +100,7 @@ export class DeliveryZonesService {
   ): { fee: number; fuelCost: number } {
     const fuelCostRaw = (zone.litersEstimate ?? 0) * settings.fuelPricePerLiter;
     const raw = (zone.baseFee ?? 0) + fuelCostRaw;
-    const step = settings.roundStep > 0 ? settings.roundStep : 1;
-    let fee = Math.round(raw / step) * step;
-    fee = Math.max(settings.minFee, Math.min(settings.maxFee, fee));
+    const fee = this.snapToTier(raw, settings.minFee, settings.maxFee);
     return { fee, fuelCost: Math.round(fuelCostRaw) };
   }
 

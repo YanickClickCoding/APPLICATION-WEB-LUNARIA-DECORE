@@ -9,14 +9,17 @@ import {
 
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
 
-/** Aperçu du tarif calculé (même formule que le backend) pour le formulaire. */
+// Paliers de tarif autorisés — DOIT rester identique au backend (computeFee).
+const FEE_TIERS = [1000, 1500, 2000]
+
+/** Aperçu du tarif calculé (même formule que le backend) pour le formulaire :
+ *  base + carburant, puis ramené au palier {1000,1500,2000} le plus proche. */
 function preview(baseFee: number, liters: number, s: DeliverySettings | null) {
   if (!s) return null
-  const step = s.roundStep > 0 ? s.roundStep : 1
   const raw = baseFee + liters * s.fuelPricePerLiter
-  let fee = Math.round(raw / step) * step
-  fee = Math.max(s.minFee, Math.min(s.maxFee, fee))
-  return fee
+  const usable = FEE_TIERS.filter((t) => t >= s.minFee && t <= s.maxFee)
+  const tiers = usable.length ? usable : FEE_TIERS
+  return tiers.reduce((best, t) => (Math.abs(t - raw) < Math.abs(best - raw) ? t : best))
 }
 
 const emptyForm = { name: '', aliases: '', baseFee: '0', litersEstimate: '0', isActive: true, order: '0' }
@@ -211,8 +214,8 @@ export default function AdminDeliveryZones() {
           <h2 className="serif" style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>Tarification & carburant</h2>
         </div>
         <p style={{ fontSize: 13, color: 'var(--muted)', margin: '0 0 16px', lineHeight: 1.5 }}>
-          Le tarif d'une zone = <strong>tarif de base + (litres estimés × prix du litre)</strong>, borné entre le minimum et le maximum.
-          Changez le prix de l'essence pour réajuster toutes les zones d'un coup.
+          Le tarif d'une zone = <strong>tarif de base + (litres estimés × prix du litre)</strong>, puis <strong>ramené au palier le plus proche&nbsp;: 1000, 1500 ou 2000&nbsp;F</strong>.
+          Changez le prix de l'essence pour réajuster toutes les zones d'un coup — une zone lointaine peut descendre d'un palier si le carburant baisse fortement.
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 14, alignItems: 'end' }}>
           <label style={inputLbl}>
@@ -226,10 +229,6 @@ export default function AdminDeliveryZones() {
           <label style={inputLbl}>
             Tarif maximum (F)
             <input type="number" min={0} className="field" value={settingsForm.maxFee} onChange={(e) => setSettingsForm((f) => ({ ...f, maxFee: e.target.value }))} />
-          </label>
-          <label style={inputLbl}>
-            Arrondi (F)
-            <input type="number" min={1} className="field" value={settingsForm.roundStep} onChange={(e) => setSettingsForm((f) => ({ ...f, roundStep: e.target.value }))} />
           </label>
           <button className="btn btn-primary" onClick={saveSettings} disabled={savingSettings} style={{ height: 46 }}>
             {savingSettings ? 'Enregistrement…' : 'Enregistrer'}
@@ -313,7 +312,7 @@ export default function AdminDeliveryZones() {
                 <div style={{ background: 'var(--coral-soft)', borderRadius: 'var(--r-md)', padding: '12px 16px', fontSize: 14 }}>
                   Tarif facturé au client : <strong style={{ color: 'var(--coral-deep)' }}>{fmt(formPreview)}</strong>
                   <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-                    {fmt(Number(form.baseFee) || 0)} + {Number(form.litersEstimate) || 0} L × {fmt(settings!.fuelPricePerLiter)} · borné [{fmt(settings!.minFee)} – {fmt(settings!.maxFee)}]
+                    {fmt(Number(form.baseFee) || 0)} + {Number(form.litersEstimate) || 0} L × {fmt(settings!.fuelPricePerLiter)} · ramené au palier (1000 / 1500 / 2000 F)
                   </div>
                 </div>
               )}
@@ -351,22 +350,25 @@ export default function AdminDeliveryZones() {
 
             <div style={{ padding: 24, overflowY: 'auto', fontSize: 14, lineHeight: 1.6, color: 'var(--ink)' }}>
               <p style={{ margin: '0 0 16px' }}>
-                Chaque zone a un <strong>tarif de livraison calculé automatiquement</strong>. Vous n'entrez jamais le prix final à la main&nbsp;: il se déduit de deux choses, le tarif de base de la zone et le carburant.
+                Chaque zone a un <strong>tarif de livraison calculé automatiquement</strong>. Vous n'entrez jamais le prix final à la main&nbsp;: il se déduit du tarif de base de la zone et du carburant, puis il est <strong>ramené à l'un des trois paliers</strong>.
               </p>
 
               <div style={{ background: 'var(--coral-soft)', borderRadius: 'var(--r-md)', padding: '14px 16px', margin: '0 0 20px', fontSize: 14.5 }}>
                 <strong>Tarif = tarif de base + (litres estimés × prix du litre)</strong>
                 <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 4 }}>
-                  puis ramené entre le minimum et le maximum.
+                  puis <strong>ramené au palier le plus proche&nbsp;: 1000, 1500 ou 2000&nbsp;F</strong>. Le client ne paie jamais un montant intermédiaire.
                 </div>
               </div>
 
-              <h3 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 8px' }}>Les 4 réglages en haut</h3>
+              <div style={{ background: 'var(--gold-soft, #fbf1dc)', borderRadius: 'var(--r-md)', padding: '12px 16px', margin: '0 0 20px', fontSize: 13.5, lineHeight: 1.55 }}>
+                <strong>Pourquoi des paliers&nbsp;?</strong> Le prix suit le coût réel de l'essence, mais reste toujours sur 1000, 1500 ou 2000&nbsp;F. Exemple&nbsp;: une zone éloignée facturée 2000&nbsp;F peut <strong>redescendre à 1500 voire 1000&nbsp;F</strong> si le prix du carburant baisse fortement — et remonter s'il augmente.
+              </div>
+
+              <h3 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 8px' }}>Les réglages en haut</h3>
               <ul style={{ margin: '0 0 20px', paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <li><strong>Prix du litre</strong>&nbsp;: le prix actuel de l'essence. Quand le carburant augmente, changez juste ce chiffre et <strong>toutes les zones se réajustent d'un coup</strong>.</li>
-                <li><strong>Tarif minimum</strong>&nbsp;: le plancher. Aucune livraison ne sera facturée en dessous.</li>
-                <li><strong>Tarif maximum</strong>&nbsp;: le plafond. Même pour une zone lointaine, le client ne paiera jamais plus que ça (ex.&nbsp;2000&nbsp;F).</li>
-                <li><strong>Arrondi</strong>&nbsp;: arrondit le résultat (ex.&nbsp;50 → au multiple de 50 le plus proche, pour des prix ronds).</li>
+                <li><strong>Prix du litre</strong>&nbsp;: le prix actuel de l'essence. Changez-le et <strong>toutes les zones se réajustent d'un coup</strong> (en montant ou descendant de palier).</li>
+                <li><strong>Tarif minimum</strong>&nbsp;: le plancher (ex.&nbsp;1000&nbsp;F). Aucune livraison en dessous.</li>
+                <li><strong>Tarif maximum</strong>&nbsp;: le plafond (ex.&nbsp;2000&nbsp;F). Le client ne paiera jamais plus.</li>
               </ul>
 
               <h3 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 8px' }}>Sur chaque zone (bouton «&nbsp;Nouvelle zone&nbsp;» ou ✏️)</h3>
@@ -374,10 +376,10 @@ export default function AdminDeliveryZones() {
                 <li><strong>Nom</strong>&nbsp;: le quartier tel que le client le tapera (ex.&nbsp;Fidjrossè).</li>
                 <li><strong>Autres noms / quartiers</strong>&nbsp;: variantes et quartiers voisins, séparés par des virgules. Ils aident la recherche du client mais n'apparaissent pas comme des zones séparées.</li>
                 <li><strong>Tarif de base</strong>&nbsp;: la part fixe de la zone (avant carburant).</li>
-                <li><strong>Litres estimés</strong>&nbsp;: le carburant qu'il faut pour aller-retour. Plus la zone est loin, plus ce chiffre est élevé, et plus le prix de l'essence la fait varier.</li>
+                <li><strong>Litres estimés</strong>&nbsp;: le carburant pour l'aller-retour. Plus la zone est loin, plus ce chiffre est élevé — et plus le prix de l'essence peut la faire changer de palier.</li>
               </ul>
               <p style={{ fontSize: 13.5, color: 'var(--muted)', margin: 0 }}>
-                💡 En modifiant une zone, la boîte rose vous montre <strong>en direct</strong> le tarif exact qui sera facturé au client. La colonne «&nbsp;Tarif calculé&nbsp;» du tableau affiche ce prix pour chaque zone.
+                💡 En modifiant une zone, la boîte rose vous montre <strong>en direct</strong> le palier qui sera facturé au client. La colonne «&nbsp;Tarif calculé&nbsp;» du tableau affiche ce prix (toujours 1000, 1500 ou 2000&nbsp;F) pour chaque zone.
               </p>
             </div>
 
