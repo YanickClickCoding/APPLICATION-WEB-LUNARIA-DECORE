@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
+import PlanCTA from '@/components/ui/PlanCTA'
 import api from '@/services/api'
 import { productsService } from '@/services/products.service'
 import type { Category, Product } from '@/types'
@@ -17,7 +17,6 @@ interface GalleryItem {
 }
 
 export default function GaleriePage() {
-  const navigate = useNavigate()
   const [filter, setFilter] = useState('Toutes')
   const [lightbox, setLightbox] = useState<number | null>(null)
 
@@ -109,9 +108,9 @@ export default function GaleriePage() {
       {/* CTA */}
       <div className="bg-coral lun-gal-cta">
         <h2 className="display lun-gal-cta-title">Votre prochain souvenir ici&nbsp;?</h2>
-        <button onClick={() => navigate('/compte/planification')} className="btn btn-lg" style={{ background: '#fff', color: 'var(--coral)', marginTop: 24 }}>
+        <PlanCTA className="btn btn-lg" style={{ background: '#fff', color: 'var(--coral)', marginTop: 24 }}>
           Planifier ma décoration <Icon name="arrow" size={18} color="var(--coral)" />
-        </button>
+        </PlanCTA>
       </div>
 
       {/* Lightbox */}

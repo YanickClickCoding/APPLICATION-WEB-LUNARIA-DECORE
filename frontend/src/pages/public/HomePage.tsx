@@ -7,6 +7,7 @@ import Icon from '@/components/ui/Icon'
 import Stars from '@/components/ui/Stars'
 import WhatsAppFab from '@/components/ui/WhatsAppFab'
 import ImageCarousel from '@/components/ui/ImageCarousel'
+import PlanCTA from '@/components/ui/PlanCTA'
 import ProductCard from '@/components/product/ProductCard'
 import { productsService } from '@/services/products.service'
 import api from '@/services/api'
@@ -145,7 +146,7 @@ export default function HomePage() {
             </p>
             <div className="hero-anim lun-hero-cta">
               <button onClick={() => navigate('/catalogue')} className="btn btn-primary btn-lg">Explorer la boutique <Icon name="arrow" size={18} color="#fff" /></button>
-              <button onClick={() => navigate('/compte/planification')} className="btn btn-lg btn-glass">Demander un devis</button>
+              <PlanCTA className="btn btn-lg btn-glass">Demander un devis</PlanCTA>
             </div>
             <div className="hero-anim lun-hero-stats">
               {[['1 200+', 'événements décorés'], ['4.9/5', 'satisfaction client'], ['48h', 'devis & installation']].map(([a, b]) => (
@@ -240,9 +241,9 @@ export default function HomePage() {
             <p className="lead" style={{ marginTop: 18 }}>
               Décrivez votre événement — date, lieu, budget, inspirations. Notre équipe revient vers vous avec une offre personnalisée sous 48h.
             </p>
-            <button onClick={() => navigate('/compte/planification')} className="btn btn-gold btn-lg" style={{ marginTop: 30 }}>
+            <PlanCTA className="btn btn-gold btn-lg" style={{ marginTop: 30 }}>
               Lancer ma planification <Icon name="arrow" size={18} color="var(--night)" />
-            </button>
+            </PlanCTA>
           </div>
         </div>
       </div>
@@ -279,7 +280,7 @@ export default function HomePage() {
         <h2 className="display lun-cta-title">Prête à faire briller votre événement&nbsp;?</h2>
         <div className="lun-cta-actions">
           {isAuthenticated ? (
-            <button onClick={() => navigate('/compte/planification')} className="btn btn-lg" style={{ background: '#fff', color: 'var(--coral)' }}>Planifier un événement</button>
+            <PlanCTA className="btn btn-lg" style={{ background: '#fff', color: 'var(--coral)' }}>Planifier un événement</PlanCTA>
           ) : (
             <button onClick={() => navigate('/inscription')} className="btn btn-lg" style={{ background: '#fff', color: 'var(--coral)' }}>Créer mon compte</button>
           )}

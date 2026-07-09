@@ -109,8 +109,10 @@ export default function App() {
           </Route>
         </Route>
 
-        {/* ── Compte (client, accessible aussi à l'admin pour le suivi) ── */}
-        <Route element={<ProtectedRoute role="CLIENT" />}>
+        {/* ── Compte : strictement client (mes commandes, mes événements,
+            messages perso…). L'admin qui y arrive est renvoyé vers /admin :
+            cet espace ne le concerne pas — il a son back-office. ── */}
+        <Route element={<ProtectedRoute role="CLIENT" clientOnly />}>
           <Route element={<ClientLayout />}>
             <Route path="/compte"                     element={<AccountPage />} />
             <Route path="/compte/commandes"           element={<OrdersPage />} />

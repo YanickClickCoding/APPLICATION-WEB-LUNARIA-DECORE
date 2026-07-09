@@ -1,0 +1,46 @@
+========================================================
+ENVOI D'EMAIL DE CONFIRMATION - GRATUIT OU PAYANT ?
+========================================================
+
+Envoyer un email est gratuit ou payant SELON LE CANAL utilise.
+
+
+--------------------------------------------------------
+TABLEAU DES METHODES
+--------------------------------------------------------
+
+Methode                          | Cout      | Remarque
+---------------------------------|-----------|------------------------------------------------
+Gmail / SMTP perso (Nodemailer)  | Gratuit   | ~500 emails/jour via un compte Gmail.
+                                 |           | Parfait pour demarrer / faibles volumes.
+Brevo (ex-Sendinblue)            | Gratuit   | 300 emails/jour gratuits a vie.
+                                 |           | Base en Europe, marche bien depuis l'Afrique.
+Resend                           | Gratuit   | 3 000 emails/mois, 100/jour gratuits.
+                                 |           | Tres simple a integrer.
+Mailgun / SendGrid / Amazon SES  | Freemium  | Petit palier gratuit puis payant.
+                                 |           | SES ~ 0,10 $ / 1 000 emails.
+
+
+En clair : pour LUNARIA, tu peux envoyer les emails de confirmation
+GRATUITEMENT, soit avec un compte Gmail + Nodemailer, soit avec
+Brevo/Resend qui ont une offre gratuite largement suffisante pour
+un site qui demarre.
+
+
+--------------------------------------------------------
+CE QUI COUTE, EVENTUELLEMENT
+--------------------------------------------------------
+
+- Un nom de domaine pour l'adresse d'envoi (ex. noreply@lunaria-decore.com)
+  ~10 $/an. PAS obligatoire : tu peux envoyer depuis une adresse Gmail au debut.
+
+- Les gros volumes (dizaines de milliers d'emails/mois)
+  la tu passes sur un plan payant.
+
+
+--------------------------------------------------------
+CONCLUSION
+--------------------------------------------------------
+
+Pour le contexte du Benin et un site e-commerce qui debute :
+Brevo ou Nodemailer + Gmail = 0 FCFA.

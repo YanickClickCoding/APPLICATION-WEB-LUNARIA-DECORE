@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
+import PlanCTA from '@/components/ui/PlanCTA'
 import Stars from '@/components/ui/Stars'
 import api from '@/services/api'
 import type { DecorationService } from '@/types'
@@ -45,9 +46,9 @@ export default function ServicesPage() {
           <p style={{ fontSize: 18, color: 'rgba(255,255,255,.72)', maxWidth: 520, marginTop: 22, lineHeight: 1.7 }}>
             De la chambre romantique au mariage grandiose, nos prestations sur mesure transforment vos espaces en souvenirs inoubliables.
           </p>
-          <button onClick={() => navigate('/compte/planification')} className="btn btn-gold btn-lg" style={{ marginTop: 32 }}>
+          <PlanCTA className="btn btn-gold btn-lg" style={{ marginTop: 32 }}>
             Lancer ma planification <Icon name="arrow" size={18} color="var(--night)" />
-          </button>
+          </PlanCTA>
         </div>
       </div>
 
@@ -108,9 +109,9 @@ export default function ServicesPage() {
               </div>
             ))}
           </div>
-          <button onClick={() => navigate('/compte/planification')} className="btn btn-primary btn-lg" style={{ marginTop: 44 }}>
+          <PlanCTA className="btn btn-primary btn-lg" style={{ marginTop: 44 }}>
             Commencer maintenant <Icon name="arrow" size={18} color="#fff" />
-          </button>
+          </PlanCTA>
         </div>
       </div>
 

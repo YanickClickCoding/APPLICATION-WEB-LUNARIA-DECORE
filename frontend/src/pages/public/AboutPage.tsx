@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
+import PlanCTA from '@/components/ui/PlanCTA'
 import { SERVICES } from '@/utils/images'
 import Seo from '@/components/seo/Seo'
 
@@ -95,7 +96,7 @@ export default function AboutPage() {
       <div className="bg-coral lun-cta">
         <h2 className="display lun-cta-title">Parlons de votre prochain événement</h2>
         <div className="lun-cta-actions">
-          <button onClick={() => navigate('/compte/planification')} className="btn btn-lg" style={{ background: '#fff', color: 'var(--coral)' }}>Demander un devis</button>
+          <PlanCTA className="btn btn-lg" style={{ background: '#fff', color: 'var(--coral)' }}>Demander un devis</PlanCTA>
           <button onClick={() => navigate('/catalogue')} className="btn btn-lg btn-glass">Parcourir la boutique</button>
         </div>
       </div>

@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
+import PlanCTA from '@/components/ui/PlanCTA'
 import { CONTACT } from '@/utils/contact'
 import Seo from '@/components/seo/Seo'
 
@@ -29,12 +30,12 @@ export default function ContactPage() {
       <div className="bg-ivory section">
         <div className="container">
           <div className="lun-contact-cta-row" style={{ marginBottom: 28 }}>
-            <button onClick={() => navigate('/compte/planification')} className="btn btn-primary">
+            <PlanCTA className="btn btn-primary">
               Demander un devis <Icon name="arrow" size={16} color="#fff" />
-            </button>
-            <button onClick={() => navigate('/compte/messages')} className="btn btn-ghost btn-sm">
+            </PlanCTA>
+            <PlanCTA to="/compte/messages" className="btn btn-ghost btn-sm">
               Nous envoyer un message
-            </button>
+            </PlanCTA>
           </div>
 
           {/* Carte — coordonnées complètes désormais dans le footer */}

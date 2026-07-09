@@ -1,6 +1,7 @@
-import { useParams, Link, useNavigate } from 'react-router-dom'
+import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
+import PlanCTA from '@/components/ui/PlanCTA'
 import Stars from '@/components/ui/Stars'
 import api from '@/services/api'
 import type { DecorationService } from '@/types'
@@ -11,7 +12,6 @@ const fmt = (n: number) => n.toLocaleString('fr-FR')
 
 export default function ServicePage() {
   const { slug } = useParams<{ slug: string }>()
-  const navigate = useNavigate()
 
   const { data: service, isLoading } = useQuery<DecorationService>({
     queryKey: ['service', slug],
@@ -96,9 +96,9 @@ export default function ServicePage() {
           </div>
           {service.duration && <div style={{ fontSize: 13, color: 'var(--muted)' }}><Icon name="cal" size={14} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 6 }} />{service.duration}</div>}
 
-          <button onClick={() => navigate('/compte/planification')} className="btn btn-primary btn-lg" style={{ width: '100%', marginTop: 24 }}>
+          <PlanCTA className="btn btn-primary btn-lg" style={{ width: '100%', marginTop: 24 }}>
             Réserver cette prestation <Icon name="arrow" size={18} color="#fff" />
-          </button>
+          </PlanCTA>
           <Link to="/services" style={{ display: 'block', textAlign: 'center', fontSize: 13, color: 'var(--muted)', marginTop: 14, textDecoration: 'none' }}>
             Voir toutes les prestations
           </Link>

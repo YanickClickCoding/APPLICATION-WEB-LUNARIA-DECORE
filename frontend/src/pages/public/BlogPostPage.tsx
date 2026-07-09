@@ -1,6 +1,7 @@
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
+import PlanCTA from '@/components/ui/PlanCTA'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import { blogService } from '@/services/blog.service'
 import Seo from '@/components/seo/Seo'
@@ -69,9 +70,9 @@ export default function BlogPostPage() {
 
       <div className="bg-coral lun-gal-cta">
         <h2 className="display lun-gal-cta-title">Envie de créer votre propre décor&nbsp;?</h2>
-        <button onClick={() => navigate('/compte/planification')} className="btn btn-lg" style={{ background: '#fff', color: 'var(--coral)', marginTop: 24 }}>
+        <PlanCTA className="btn btn-lg" style={{ background: '#fff', color: 'var(--coral)', marginTop: 24 }}>
           Planifier ma décoration <Icon name="arrow" size={18} color="var(--coral)" />
-        </button>
+        </PlanCTA>
       </div>
     </div>
   )

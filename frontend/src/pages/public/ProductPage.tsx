@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { useParams, Link, useNavigate } from 'react-router-dom'
+import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
+import PlanCTA from '@/components/ui/PlanCTA'
 import { productsService } from '@/services/products.service'
 import { useCartStore } from '@/stores/useCartStore'
 import { useAuthStore } from '@/stores/useAuthStore'
@@ -28,7 +29,6 @@ export default function ProductPage() {
   const { user } = useAuthStore()
   const isAdmin = user?.role === 'ADMIN'
   const toast = useToastStore()
-  const navigate = useNavigate()
 
   const { data: product, isLoading } = useQuery({
     queryKey: ['product', slug],
@@ -146,9 +146,9 @@ export default function ProductPage() {
               Vue administrateur — l'achat est réservé aux comptes clients.
             </div>
           )}
-          <button onClick={() => navigate('/compte/planification')} className="btn btn-ghost btn-lg" style={{ width: '100%', marginTop: 12 }}>
+          <PlanCTA className="btn btn-ghost btn-lg" style={{ width: '100%', marginTop: 12 }}>
             Demander une décoration sur mesure
-          </button>
+          </PlanCTA>
 
           <div className="lun-fiche-reassure">
             {REASSURANCE.map(([ic, t]) => (
