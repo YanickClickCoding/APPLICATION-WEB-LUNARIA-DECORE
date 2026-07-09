@@ -56,9 +56,9 @@ export const deliveryZonesService = {
   updateSettings: (data: Partial<DeliverySettings>) =>
     api.patch<DeliverySettings>('/delivery-zones/settings', data),
 
-  /** Importe les zones par défaut (Cotonou/Calavi) — idempotent. */
+  /** (Ré)importe la grille par défaut (Cotonou/Calavi) — remplace tout. */
   seedDefaults: () =>
-    api.post<{ created: number; skipped: number; total: number }>(
+    api.post<{ created: number; removed: number; total: number }>(
       '/delivery-zones/seed-defaults',
     ),
 }

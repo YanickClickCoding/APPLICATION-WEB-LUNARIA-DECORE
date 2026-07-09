@@ -95,12 +95,12 @@ export default function AdminDeliveryZones() {
   }
 
   const importDefaults = async () => {
-    if (!confirm('Importer les zones de livraison par défaut (Cotonou / Calavi) ?\n\nLes zones déjà présentes ne seront pas dupliquées.')) return
+    if (!confirm('Réimporter la grille de zones par défaut (Cotonou / Calavi) ?\n\n⚠️ Cela REMPLACE toutes les zones actuelles par la grille officielle (tarif de base 1000 F, sans doublon). Les zones ajoutées ou modifiées à la main seront perdues.')) return
     setSeeding(true)
     setError(null)
     try {
       const { data } = await deliveryZonesService.seedDefaults()
-      toast.success('Zones importées', `${data.created} ajoutée(s), ${data.skipped} déjà présente(s).`)
+      toast.success('Zones réimportées', `${data.created} zone(s) créée(s)${data.removed ? ` · ${data.removed} ancienne(s) remplacée(s)` : ''}.`)
       await load()
     } catch (e: any) {
       const msg = e?.response?.data?.message ?? e?.message ?? "Échec de l'import."

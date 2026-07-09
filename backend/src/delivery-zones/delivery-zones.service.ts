@@ -188,31 +188,24 @@ export class DeliveryZonesService {
   }
 
   /**
-   * Importe les zones par défaut (grille Cotonou/Calavi) en un clic depuis
-   * l'admin — équivalent HTTP de `npm run seed:zones`, mais sans console ni
-   * ts-node. Idempotent et NON destructif : n'insère que les zones dont le nom
-   * n'existe pas encore, ne touche jamais aux réglages ni aux zones existantes.
+   * (Ré)importe la grille de zones par défaut (Cotonou/Calavi) en un clic depuis
+   * l'admin. REMPLACE INTÉGRALEMENT les zones : supprime tout puis recrée la
+   * grille propre (base 1000 F, litres par palier). Ne touche pas aux réglages
+   * (prix essence, bornes). À utiliser pour réappliquer le barème officiel.
    */
   async seedDefaults() {
     // On garantit l'existence des réglages sans écraser ceux déjà en place.
     await this.getSettings();
 
     const defaults = buildDefaultZones();
-    const existing = new Set(
-      (await this.zoneModel.find({}, 'name').lean()).map((z) =>
-        String(z.name).toLowerCase(),
-      ),
-    );
-    const toInsert = defaults.filter(
-      (z) => !existing.has(z.name.toLowerCase()),
-    );
-    if (toInsert.length > 0) await this.zoneModel.insertMany(toInsert);
+    // REMPLACEMENT INTÉGRAL : on supprime toutes les zones existantes (y compris
+    // les anciens doublons/orphelins d'un barème précédent) puis on recrée la
+    // grille officielle propre (base 1000 F, litres par palier, sans doublon).
+    const removed = await this.zoneModel.countDocuments();
+    await this.zoneModel.deleteMany({});
+    await this.zoneModel.insertMany(defaults);
 
-    return {
-      created: toInsert.length,
-      skipped: defaults.length - toInsert.length,
-      total: defaults.length,
-    };
+    return { removed, created: defaults.length, total: defaults.length };
   }
 
   async create(data: Partial<DeliveryZone>) {
