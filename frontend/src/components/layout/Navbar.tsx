@@ -35,6 +35,16 @@ const LINKS: NavItem[] = [
   },
 ]
 
+// Liens de l'espace client, affichés dans le tiroir mobile pour un client
+// connecté (mêmes entrées que la sidebar de la page compte).
+const ACCOUNT_LINKS: { icon: string; label: string; to: string }[] = [
+  { icon: 'box', label: 'Mes commandes', to: '/compte/commandes' },
+  { icon: 'cal', label: 'Mes événements', to: '/compte/planification' },
+  { icon: 'heart', label: 'Favoris', to: '/compte/favoris' },
+  { icon: 'chat', label: 'Messages', to: '/compte/messages' },
+  { icon: 'user', label: 'Profil', to: '/compte/parametres' },
+]
+
 interface NavbarProps { dark?: boolean }
 
 export default function Navbar({ dark = false }: NavbarProps) {
@@ -43,7 +53,7 @@ export default function Navbar({ dark = false }: NavbarProps) {
   const [openMenu, setOpenMenu] = useState<string | null>(null)
   // Section repliée ouverte dans le tiroir mobile (Services / À propos), façon admin.
   const [openMobileGroup, setOpenMobileGroup] = useState<string | null>(null)
-  const { isAuthenticated, user } = useAuthStore()
+  const { isAuthenticated, user, logout } = useAuthStore()
   const { itemCount, openCart } = useCartStore()
   const { unreadTotal, setUnreadTotal } = useChatStore()
   const notifUnread = useNotificationsStore((s) => s.unread)
@@ -146,8 +156,10 @@ export default function Navbar({ dark = false }: NavbarProps) {
         <button onClick={() => navigate('/catalogue?focus=search')} className="lun-icon-btn" aria-label="Rechercher">
           <Icon name="search" size={20} color={fg} />
         </button>
+        {/* Favoris + cloche : visibles AUSSI sur mobile (le client n'a plus de
+            bouton « Mon compte » dans le header — il passe par le tiroir). */}
         {isAuthenticated && user?.role !== 'ADMIN' && (
-          <button onClick={() => navigate('/compte/favoris')} className="lun-icon-btn lun-nav-hide" aria-label="Favoris">
+          <button onClick={() => navigate('/compte/favoris')} className="lun-icon-btn" aria-label="Favoris">
             <Icon name="heart" size={20} color={fg} />
             {(user?.favorites?.length ?? 0) > 0 && <span className="lun-badge">{user!.favorites!.length}</span>}
           </button>
@@ -159,7 +171,7 @@ export default function Navbar({ dark = false }: NavbarProps) {
           </button>
         )}
         {isAuthenticated && user?.role !== 'ADMIN' && (
-          <div className="lun-nav-hide"><NotificationBell iconColor={fg} /></div>
+          <NotificationBell iconColor={fg} />
         )}
         {user?.role !== 'ADMIN' && (
           <button onClick={openCart} className="lun-icon-btn" aria-label="Panier">
@@ -252,16 +264,24 @@ export default function Navbar({ dark = false }: NavbarProps) {
                 ),
               )}
 
+              {/* Espace client : tous les liens du compte, directement dans le
+                  tiroir (le header n'a plus de bouton « Mon compte »). */}
               {isAuthenticated && user?.role !== 'ADMIN' && (
                 <>
-                  <NavLink to="/compte/favoris" onClick={() => setMenuOpen(false)} className="lun-mobile-link" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <Icon name="heart" size={17} color="var(--muted)" /> Favoris
-                    {(user?.favorites?.length ?? 0) > 0 && <span className="lun-badge" style={{ position: 'static', marginLeft: 'auto' }}>{user!.favorites!.length}</span>}
-                  </NavLink>
-                  <NavLink to="/compte/messages" onClick={() => setMenuOpen(false)} className="lun-mobile-link" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <Icon name="chat" size={17} color="var(--muted)" /> Messages
-                    {unreadTotal > 0 && <span className="lun-badge" style={{ position: 'static', marginLeft: 'auto' }}>{unreadTotal}</span>}
-                  </NavLink>
+                  <div className="lun-mobile-sectionlabel">Mon espace</div>
+                  {ACCOUNT_LINKS.map(({ icon, label, to }) => {
+                    const badge =
+                      to === '/compte/messages' ? unreadTotal :
+                      to === '/compte/favoris' ? (user?.favorites?.length ?? 0) : 0
+                    return (
+                      <NavLink key={to} to={to} onClick={() => setMenuOpen(false)}
+                        className="lun-mobile-link" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <Icon name={icon} size={17} color="var(--muted)" />
+                        <span style={{ flex: 1 }}>{label}</span>
+                        {badge > 0 && <span className="lun-badge" style={{ position: 'static' }}>{badge}</span>}
+                      </NavLink>
+                    )
+                  })}
                 </>
               )}
             </div>
@@ -272,7 +292,10 @@ export default function Navbar({ dark = false }: NavbarProps) {
               ) : user?.role === 'ADMIN' ? (
                 <button onClick={() => { setMenuOpen(false); navigate('/admin') }} className="btn btn-dark" style={{ width: '100%' }}>Admin</button>
               ) : (
-                <button onClick={() => { setMenuOpen(false); navigate('/compte') }} className="btn btn-dark" style={{ width: '100%' }}>Mon compte</button>
+                <button onClick={() => { setMenuOpen(false); logout(); navigate('/') }}
+                  className="btn btn-ghost" style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, color: 'var(--coral-deep)' }}>
+                  <Icon name="logout" size={17} color="var(--coral-deep)" /> Déconnexion
+                </button>
               )}
             </div>
           </aside>

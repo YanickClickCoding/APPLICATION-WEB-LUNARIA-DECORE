@@ -82,7 +82,6 @@ export default function AccountPage() {
   const navigate = useNavigate()
   const { data } = useQuery({ queryKey: ['my-orders-summary'], queryFn: () => ordersService.getMyOrders({ page: 1 }).then((r) => r.data) })
   const orders: Order[] = data?.data ?? []
-  const inProgress = orders.filter((o) => !['LIVRE', 'ANNULE'].includes(o.status)).length
 
   return (
     <div className="lun-acc">
@@ -90,15 +89,6 @@ export default function AccountPage() {
       <div style={{ flex: 1, minWidth: 0 }}>
         <h1 className="display" style={{ fontSize: 40, margin: '0 0 6px' }}>Mes commandes</h1>
         <div style={{ fontSize: 14, color: 'var(--muted)', marginBottom: 24 }}>Suivez vos commandes et événements en cours.</div>
-
-        <div className="lun-acc-stats" style={{ display: 'flex', gap: 16, marginBottom: 24, flexWrap: 'wrap' }}>
-          {[[String(orders.length), 'commandes'], [String(inProgress), 'en cours'], [String(orders.length), 'événements'], ['4.9', 'note moy.']].map(([n, l]) => (
-            <div key={l} style={{ flex: 1, minWidth: 120, background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-md)', padding: '18px 20px' }}>
-              <div className="display" style={{ fontSize: 32 }}>{n}</div>
-              <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{l}</div>
-            </div>
-          ))}
-        </div>
 
         {orders.length === 0 ? (
           <div className="card" style={{ padding: 48, textAlign: 'center' }}>
