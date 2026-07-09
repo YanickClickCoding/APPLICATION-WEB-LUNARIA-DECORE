@@ -90,30 +90,12 @@
 .lun-trust-item { display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 600; color: var(--ink); }
 
 /* ── Bandeau réassurance — version MOBILE ─────────────────────────────
-   Pleine largeur (bord à bord, plus de carte flottante à marges), fond
-   dégradé doux, items en grille 2×2 avec icône en pastille dorée. */
+   On garde l'ancien rendu (items en liste), mais le bandeau s'étend jusqu'aux
+   bords de l'écran (plus de marges latérales) pour une meilleure conformité. */
 @media (max-width: 720px) {
-  .lun-trust-wrap { margin-top: -20px; padding: 0; max-width: none; }
+  .lun-trust-wrap { padding: 0; max-width: none; }
   .lun-trust {
     border-radius: 0; border-left: none; border-right: none;
-    box-shadow: 0 8px 24px rgba(20,10,16,.06);
-  }
-  .lun-trust-row {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 0;
-    padding: 4px 0;
-    background: linear-gradient(180deg, var(--paper), var(--ivory));
-  }
-  .lun-trust-item {
-    flex-direction: column; align-items: center; text-align: center; gap: 8px;
-    padding: 18px 12px; font-size: 12.5px; line-height: 1.35;
-  }
-  /* Séparateurs discrets entre les 4 cases de la grille */
-  .lun-trust-item:nth-child(odd)  { border-right: 1px solid var(--line-2); }
-  .lun-trust-item:nth-child(-n+2) { border-bottom: 1px solid var(--line-2); }
-  /* Icône dans une pastille dorée pour un rendu plus « premium » */
-  .lun-trust-item > svg {
-    box-sizing: content-box; padding: 9px; border-radius: 50%;
-    background: var(--gold-soft, rgba(214,171,90,.16)); color: var(--gold);
   }
 }
 
@@ -343,7 +325,9 @@
 
 @media (max-width: 860px) {
   .lun-acc { flex-direction: column; padding: 28px var(--gutter-sm); gap: 22px; }
-  .lun-acc-side { width: 100%; position: static; top: auto; }
+  /* Sur mobile, la navigation du compte est déjà dans le tiroir (menu burger) :
+     on masque la sidebar pour n'afficher QUE la page (ex. « Mes événements »). */
+  .lun-acc-side { display: none; }
 }
 /* Grilles de formulaire 2 colonnes -> 1 colonne sur mobile */
 @media (max-width: 560px) {
@@ -790,7 +774,10 @@
 }
 @media (max-width: 900px) {
   .lun-nav { padding: 16px 20px; }
-  .lun-nav-links, .lun-nav-hide { display: none; }
+  /* !important : certains éléments .lun-nav-hide portent un display:flex INLINE
+     (ex. le bloc « Mon compte »), qui sans ça écrase la classe → le bouton
+     restait visible sur mobile et poussait le logo hors de l'écran. */
+  .lun-nav-links, .lun-nav-hide { display: none !important; }
   .lun-burger { display: flex; }
 }
 
