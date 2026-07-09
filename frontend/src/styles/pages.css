@@ -766,19 +766,19 @@
 @media (max-width: 900px) { .lun-footer { padding: 48px 20px 28px; } }
 
 /* ═══════════════════ TABLEAUX — survol des lignes ═══════════════════ */
-/* Conteneur de tableau : effet de survol sur chaque ligne (sauf l'en-tête = 1er enfant). */
-.lun-table > div:not(:first-child) {
-  transition: background .15s ease;
-}
-.lun-table > div:not(:first-child):hover {
-  background: var(--ivory-2);
-}
-/* Tableaux natifs <table> */
+/* Chaque ligne d'un tableau (sauf l'en-tête = 1er enfant) s'éclaire au survol.
+   S'applique à TOUS les tableaux admin, qui portent tous la classe .lun-table
+   et dont les lignes sont des enfants directs (<div> en grid ou <tr>). */
+.lun-table > div:not(:first-child),
 .lun-table tbody tr {
-  transition: background .15s ease;
+  transition: background-color .15s ease, box-shadow .15s ease;
 }
+.lun-table > div:not(:first-child):hover,
 .lun-table tbody tr:hover {
-  background: var(--ivory-2);
+  /* !important : bat un éventuel background inline sur la ligne (ex. lignes en
+     alerte), sinon le survol serait invisible sur ces lignes-là. */
+  background-color: var(--ivory-2) !important;
+  box-shadow: inset 3px 0 0 var(--coral);
 }
 @media (prefers-reduced-motion: reduce) {
   .lun-table > div, .lun-table tbody tr { transition: none; }
