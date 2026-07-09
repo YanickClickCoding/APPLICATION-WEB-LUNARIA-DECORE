@@ -76,7 +76,7 @@ export default function BlogPage() {
                     <div className="lun-feat-body">
                       <div className="lun-feat-cat">{fmtDate(post.publishedAt)}</div>
                       <div className="serif lun-feat-name" style={{ marginTop: 6 }}>{post.title}</div>
-                      {post.excerpt && <p style={{ color: 'var(--muted)', marginTop: 10, lineHeight: 1.6, fontSize: 14.5 }}>{post.excerpt}</p>}
+                      {post.excerpt && <p style={{ color: 'var(--muted)', marginTop: 10, lineHeight: 1.6, fontSize: 14.5, display: '-webkit-box', WebkitLineClamp: 4, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{post.excerpt}</p>}
                     </div>
                   </div>
                 ))}

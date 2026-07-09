@@ -169,7 +169,7 @@ export default function AdminBlog() {
               </div>
               <div style={{ padding: 16 }}>
                 <div className="serif" style={{ fontSize: 17, fontWeight: 600, marginBottom: 6 }}>{p.title}</div>
-                {p.excerpt && <p style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 14, lineHeight: 1.5 }}>{p.excerpt}</p>}
+                {p.excerpt && <p style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 14, lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 4, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{p.excerpt}</p>}
                 <div style={{ display: 'flex', gap: 10 }}>
                   <button onClick={() => setEditing(p)} className="btn btn-ghost btn-sm" style={{ flex: 1 }}>
                     <Icon name="edit" size={13} /> Modifier
