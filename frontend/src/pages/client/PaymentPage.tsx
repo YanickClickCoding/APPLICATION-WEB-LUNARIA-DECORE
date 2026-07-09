@@ -9,6 +9,18 @@ import { loadKkiapay, type KkiapaySuccessResponse } from '@/lib/kkiapay'
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
 type UI = 'processing' | 'widget' | 'verifying' | 'success' | 'failed'
 
+/**
+ * KKiaPay affiche déjà son propre sélecteur d'indicatif (+229). Il faut donc
+ * lui transmettre le numéro LOCAL sans préfixe, sinon on obtient « +229 +229… »
+ * → « numéro invalide ». On retire l'indicatif Bénin et tout non-chiffre.
+ */
+function localPhone(raw?: string): string | undefined {
+  if (!raw) return undefined
+  let d = raw.replace(/\D/g, '') // ne garder que les chiffres
+  if (d.startsWith('229')) d = d.slice(3) // enlève l'indicatif pays
+  return d || undefined
+}
+
 export default function PaymentPage() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
@@ -55,7 +67,7 @@ export default function PaymentPage() {
         sandbox: init.sandbox,
         position: 'center',
         theme: '#ef6a4f',
-        phone: user?.phone,
+        phone: localPhone(user?.phone),
         name: `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim() || undefined,
         email: user?.email,
         data: init.paymentId,
@@ -97,6 +109,12 @@ export default function PaymentPage() {
         <div className="eyebrow" style={{ marginTop: 26 }}>Paiement sécurisé</div>
         <div className="display" style={{ fontSize: 52, margin: '8px 0 4px' }}>{fmt(amount)}</div>
         <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>Mobile Money ou carte bancaire · via KKiaPay</div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginTop: 12, padding: '10px 12px', background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: 'var(--r-sm)' }}>
+          <Icon name="ring" size={15} color="#c2410c" style={{ marginTop: 1, flexShrink: 0 }} />
+          <p style={{ fontSize: 12, color: '#9a3412', lineHeight: 1.5, margin: 0 }}>
+            Des frais de transaction de <strong>1,9 %</strong> seront ajoutés à ce montant par l'opérateur. Le total final s'affiche dans la fenêtre de paiement avant validation.
+          </p>
+        </div>
 
         <div style={{ marginTop: 30, minHeight: 160 }}>
           {status === 'processing' && (

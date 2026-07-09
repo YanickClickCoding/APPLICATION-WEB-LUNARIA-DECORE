@@ -197,8 +197,16 @@ export default function CheckoutPage() {
 
                 {/* Montant à payer, mis en avant */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 22px', background: 'var(--coral-soft)', borderTop: '1px solid var(--line)' }}>
-                  <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>Montant à payer</span>
+                  <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>Montant de la commande</span>
                   <span className="display" style={{ fontSize: 26, color: 'var(--coral-deep)' }}>{fmt(grand)}</span>
+                </div>
+
+                {/* Avertissement frais de transaction à la charge du client */}
+                <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '13px 22px', background: '#fff7ed', borderTop: '1px solid #fed7aa' }}>
+                  <Icon name="ring" size={16} color="#c2410c" style={{ marginTop: 1, flexShrink: 0 }} />
+                  <p style={{ fontSize: 12.5, color: '#9a3412', lineHeight: 1.5, margin: 0 }}>
+                    Des <strong>frais de transaction de 1,9 %</strong> (prélevés par l'opérateur de paiement) seront <strong>ajoutés à ce montant</strong> dans la fenêtre de paiement. Le total exact à régler vous y sera affiché avant de valider.
+                  </p>
                 </div>
               </div>
 
