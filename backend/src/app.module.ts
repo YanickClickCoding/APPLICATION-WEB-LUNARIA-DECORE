@@ -16,6 +16,7 @@ import { OrdersModule } from './orders/orders.module';
 import { PlanningModule } from './planning/planning.module';
 import { PaymentsModule } from './payments/payments.module';
 import { DeliveryModule } from './delivery/delivery.module';
+import { DeliveryZonesModule } from './delivery-zones/delivery-zones.module';
 import { MessagingModule } from './messaging/messaging.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { ReviewsModule } from './reviews/reviews.module';
@@ -49,6 +50,7 @@ import { MailModule } from './mail/mail.module';
     PlanningModule,
     PaymentsModule,
     DeliveryModule,
+    DeliveryZonesModule,
     MessagingModule,
     NotificationsModule,
     ReviewsModule,

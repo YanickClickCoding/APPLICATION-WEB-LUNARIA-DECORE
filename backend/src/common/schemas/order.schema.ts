@@ -41,6 +41,8 @@ export class Order {
   @Prop({ type: Object }) deliveryAddress: object;
   @Prop({ enum: ['DOMICILE', 'RETRAIT_BOUTIQUE', 'INSTALLATION_SITE'] })
   deliveryType: string;
+  @Prop({ type: Types.ObjectId, ref: 'DeliveryZone' })
+  deliveryZone: Types.ObjectId;
   @Prop({ type: Types.ObjectId, ref: 'Payment' }) payment: Types.ObjectId;
   @Prop({ type: Types.ObjectId, ref: 'Delivery' }) delivery: Types.ObjectId;
   @Prop() notes: string;

@@ -6,6 +6,7 @@ import { Order, OrderSchema } from '../common/schemas/order.schema';
 import { AuthModule } from '../auth/auth.module';
 import { MessagingModule } from '../messaging/messaging.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { DeliveryZonesModule } from '../delivery-zones/delivery-zones.module';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
     AuthModule,
     MessagingModule,
     NotificationsModule,
+    DeliveryZonesModule,
   ],
   controllers: [OrdersController],
   providers: [OrdersService],

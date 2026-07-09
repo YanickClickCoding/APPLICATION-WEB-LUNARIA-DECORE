@@ -5,6 +5,11 @@ export const ordersService = {
   create: (data: {
     deliveryAddress: object
     deliveryType: string
+    deliveryZoneId?: string
+    items?: unknown[]
+    subtotal?: number
+    deliveryFee?: number
+    total?: number
     promoCode?: string
     notes?: string
   }) => api.post<Order>('/orders', data),

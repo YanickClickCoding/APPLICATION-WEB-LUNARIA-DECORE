@@ -2,12 +2,17 @@ import {
   Injectable,
   NotFoundException,
   ForbiddenException,
+  BadRequestException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Order, OrderDocument } from '../common/schemas/order.schema';
 import { MessagingGateway } from '../messaging/messaging.gateway';
 import { NotificationsService } from '../notifications/notifications.service';
+import { DeliveryZonesService } from '../delivery-zones/delivery-zones.service';
+
+/** Supplément forfaitaire de la prestation d'installation (montage sur site). */
+export const INSTALLATION_SURCHARGE = 7000;
 
 interface CreateOrderDto {
   userId: string;
@@ -24,6 +29,8 @@ interface CreateOrderDto {
   total: number;
   deliveryAddress: object;
   deliveryType: string;
+  /** Zone de livraison choisie (obligatoire pour DOMICILE / INSTALLATION_SITE). */
+  deliveryZoneId?: string;
   promoCode?: string;
   discount?: number;
   notes?: string;
@@ -35,13 +42,45 @@ export class OrdersService {
     @InjectModel(Order.name) private orderModel: Model<OrderDocument>,
     private gateway: MessagingGateway,
     private notifications: NotificationsService,
+    private deliveryZones: DeliveryZonesService,
   ) {}
 
+  /**
+   * Recalcule le montant de livraison côté serveur — NE JAMAIS faire confiance
+   * au `deliveryFee` envoyé par le client (contournable). Le fee provient de la
+   * zone (source de vérité) + éventuel supplément installation.
+   *   - RETRAIT_BOUTIQUE : 0
+   *   - DOMICILE : frais de la zone
+   *   - INSTALLATION_SITE : frais de la zone + supplément installation
+   */
+  private async resolveDeliveryFee(dto: CreateOrderDto): Promise<number> {
+    if (dto.deliveryType === 'RETRAIT_BOUTIQUE') return 0;
+
+    if (!dto.deliveryZoneId)
+      throw new BadRequestException('Zone de livraison requise.');
+    const quote = await this.deliveryZones.quoteZone(dto.deliveryZoneId);
+
+    if (dto.deliveryType === 'INSTALLATION_SITE')
+      return quote.fee + INSTALLATION_SURCHARGE;
+    return quote.fee;
+  }
+
   async create(dto: CreateOrderDto) {
+    // Sécurité : le fee (et donc le total) sont recalculés serveur-side.
+    const deliveryFee = await this.resolveDeliveryFee(dto);
+    const subtotal = Number(dto.subtotal) || 0;
+    const discount = Number(dto.discount) || 0;
+    const total = Math.max(0, subtotal + deliveryFee - discount);
+
     const orderNumber = `LUN-${new Date().getFullYear()}-${String(Date.now()).slice(-5)}`;
     const order = await this.orderModel.create({
       ...dto,
       client: dto.userId,
+      deliveryZone: dto.deliveryZoneId || undefined,
+      deliveryFee,
+      subtotal,
+      discount,
+      total,
       orderNumber,
       statusHistory: [{ status: 'EN_ATTENTE', date: new Date() }],
     });
@@ -59,7 +98,7 @@ export class OrdersService {
       .createForAdmins({
         type: 'NOUVELLE_COMMANDE',
         title: 'Nouvelle commande',
-        body: `${clientName} · ${orderNumber} · ${dto.total.toLocaleString('fr-FR')} FCFA`,
+        body: `${clientName} · ${orderNumber} · ${total.toLocaleString('fr-FR')} FCFA`,
         link: '/admin/commandes',
         data: { orderId: String(order._id), orderNumber },
         dedupeKey: `order-new:${String(order._id)}`,

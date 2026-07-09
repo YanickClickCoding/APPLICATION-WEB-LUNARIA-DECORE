@@ -41,6 +41,7 @@ const navGroups: NavGroup[] = [
       { label: 'Commandes',     to: '/admin/commandes',     icon: 'cart', notifTypes: ['NOUVELLE_COMMANDE'] },
       { label: 'Planifications', to: '/admin/planification', icon: 'cal', notifTypes: ['NOUVELLE_PLANIFICATION'] },
       { label: 'Paiements',     to: '/admin/paiements',     icon: 'card', notifTypes: ['NOUVEAU_PAIEMENT'] },
+      { label: 'Zones de livraison', to: '/admin/zones-livraison', icon: 'truck' },
       { label: 'Promotions',    to: '/admin/promotions',    icon: 'tag' },
     ],
   },

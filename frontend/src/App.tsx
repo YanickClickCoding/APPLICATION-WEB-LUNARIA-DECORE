@@ -51,6 +51,7 @@ const AdminServices   = lazy(() => import('@/pages/admin/AdminServices'))
 const AdminOrders     = lazy(() => import('@/pages/admin/AdminOrders'))
 const AdminPlanning   = lazy(() => import('@/pages/admin/AdminPlanning'))
 const AdminDelivery   = lazy(() => import('@/pages/admin/AdminDelivery'))
+const AdminDeliveryZones = lazy(() => import('@/pages/admin/AdminDeliveryZones'))
 const AdminPayments   = lazy(() => import('@/pages/admin/AdminPayments'))
 const AdminMessages   = lazy(() => import('@/pages/admin/AdminMessages'))
 const AdminUsers      = lazy(() => import('@/pages/admin/AdminUsers'))
@@ -135,6 +136,7 @@ export default function App() {
             <Route path="/admin/commandes/:id"  element={<AdminOrders />} />
             <Route path="/admin/planification"  element={<AdminPlanning />} />
             <Route path="/admin/livraisons"     element={<AdminDelivery />} />
+            <Route path="/admin/zones-livraison" element={<AdminDeliveryZones />} />
             <Route path="/admin/paiements"      element={<AdminPayments />} />
             <Route path="/admin/messages"       element={<AdminMessages />} />
             <Route path="/admin/clients"        element={<AdminUsers />} />

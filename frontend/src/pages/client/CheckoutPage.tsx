@@ -2,17 +2,25 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import PhoneInput from '@/components/ui/PhoneInput'
+import DeliveryZonePicker from '@/components/checkout/DeliveryZonePicker'
 import { useCartStore } from '@/stores/useCartStore'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { ordersService } from '@/services/orders.service'
+import type { DeliveryZoneQuote } from '@/services/deliveryZones.service'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
 
-const DELIVERY_TYPES: [string, string, string, number][] = [
-  ['truck', 'Livraison à domicile', 'DOMICILE', 5000],
-  ['box', 'Retrait en boutique', 'RETRAIT_BOUTIQUE', 0],
-  ['spark', 'Livraison + installation', 'INSTALLATION_SITE', 12000],
+// Supplément de la prestation d'installation (doit rester aligné avec le
+// backend : INSTALLATION_SURCHARGE dans orders.service.ts).
+const INSTALLATION_SURCHARGE = 7000
+
+// [icône, libellé, valeur, description du tarif]. Les frais de livraison
+// dépendent désormais de la zone choisie (calcul auto), plus d'un forfait fixe.
+const DELIVERY_TYPES: [string, string, string, string][] = [
+  ['truck', 'Livraison à domicile', 'DOMICILE', 'Selon votre zone'],
+  ['box', 'Retrait en boutique', 'RETRAIT_BOUTIQUE', 'Gratuit'],
+  ['spark', 'Livraison + installation', 'INSTALLATION_SITE', `Zone + ${fmt(INSTALLATION_SURCHARGE)}`],
 ]
 // Libellés qui reflètent la saisie côté client : le paiement réel n'a lieu
 // qu'après ces étapes (fenêtre KKiaPay), donc aucune étape ne doit laisser
@@ -28,9 +36,14 @@ export default function CheckoutPage() {
   const [step, setStep] = useState(0)
   const [deliveryType, setDeliveryType] = useState('DOMICILE')
   const [phone, setPhone] = useState(user?.phone ?? '')
-  const [addr, setAddr] = useState({ fullName: `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim(), quartier: '', ville: 'Cotonou', indications: '' })
+  const [addr, setAddr] = useState({ fullName: `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim(), ville: 'Cotonou', indications: '' })
+  const [zone, setZone] = useState<DeliveryZoneQuote | null>(null)
+  const [zoneError, setZoneError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const set = (k: string, v: string) => setAddr((a) => ({ ...a, [k]: v }))
+
+  // Une zone n'est requise que si on se déplace chez le client.
+  const needsZone = deliveryType !== 'RETRAIT_BOUTIQUE'
 
   if (items.length === 0) {
     return (
@@ -42,15 +55,34 @@ export default function CheckoutPage() {
     )
   }
 
-  const fee = DELIVERY_TYPES.find((d) => d[2] === deliveryType)![3]
+  // Frais = 0 pour un retrait ; sinon frais de la zone (+ supplément si
+  // installation). Le backend recalcule ce montant, ceci n'est qu'un aperçu.
+  const zoneFee = zone?.fee ?? 0
+  const fee = !needsZone ? 0 : zoneFee + (deliveryType === 'INSTALLATION_SITE' ? INSTALLATION_SURCHARGE : 0)
   const grand = total + fee
 
+  // Étape 0 → 1 : bloque si une zone est requise mais non choisie.
+  const goToPayment = () => {
+    if (needsZone && !zone) {
+      setZoneError('Veuillez sélectionner votre zone de livraison.')
+      return
+    }
+    setZoneError(null)
+    setStep(1)
+  }
+
   const placeOrder = async () => {
+    if (needsZone && !zone) {
+      setStep(0)
+      setZoneError('Veuillez sélectionner votre zone de livraison.')
+      return
+    }
     setLoading(true)
     try {
       const { data: order } = await ordersService.create({
-        deliveryAddress: { ...addr, phone },
+        deliveryAddress: { ...addr, quartier: zone?.name ?? '', phone },
         deliveryType,
+        deliveryZoneId: zone?._id,
         items: items.map((i) => ({
           product: i.product?._id, service: i.service?._id,
           name: i.product?.name ?? i.service?.name ?? '', price: i.price, quantity: i.quantity,
@@ -59,7 +91,9 @@ export default function CheckoutPage() {
         subtotal: total, deliveryFee: fee, total: grand,
       } as never)
       clear()
-      navigate(`/paiement/new?orderId=${order._id}&amount=${grand}`)
+      // On repart du montant renvoyé par le backend (source de vérité).
+      const amount = order.total ?? grand
+      navigate(`/paiement/new?orderId=${order._id}&amount=${amount}`)
     } catch {
       toast.error('Erreur', 'Impossible de créer la commande.')
     } finally { setLoading(false) }
@@ -93,29 +127,33 @@ export default function CheckoutPage() {
                 {DELIVERY_TYPES.map(([ic, t, val, p]) => {
                   const on = deliveryType === val
                   return (
-                    <button key={val} onClick={() => setDeliveryType(val)} style={{ textAlign: 'left', border: `1.5px solid ${on ? 'var(--coral)' : 'var(--line)'}`, borderRadius: 'var(--r-md)', padding: '18px 16px', background: on ? 'var(--coral-soft)' : 'var(--paper)', cursor: 'pointer' }}>
+                    <button key={val} onClick={() => { setDeliveryType(val); setZoneError(null) }} style={{ textAlign: 'left', border: `1.5px solid ${on ? 'var(--coral)' : 'var(--line)'}`, borderRadius: 'var(--r-md)', padding: '18px 16px', background: on ? 'var(--coral-soft)' : 'var(--paper)', cursor: 'pointer' }}>
                       <Icon name={ic} size={22} color={on ? 'var(--coral)' : 'var(--ink)'} />
                       <div style={{ fontSize: 14.5, fontWeight: 700, marginTop: 10 }}>{t}</div>
-                      <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 2 }}>{p === 0 ? 'Gratuit' : fmt(p)}</div>
+                      <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 2 }}>{p}</div>
                     </button>
                   )
                 })}
               </div>
-              {deliveryType !== 'RETRAIT_BOUTIQUE' && (
+              {needsZone && (
                 <>
                   <h2 className="serif" style={{ fontSize: 28, fontWeight: 600, margin: '0 0 18px' }}>Adresse de livraison</h2>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
                     <div><label style={lbl}>Nom complet</label><input className="field" value={addr.fullName} onChange={(e) => set('fullName', e.target.value)} /></div>
                     <div><label style={lbl}>Téléphone</label><PhoneInput value={phone} onChange={setPhone} /></div>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
-                    <div><label style={lbl}>Quartier</label><input className="field" value={addr.quartier} onChange={(e) => set('quartier', e.target.value)} placeholder="Fidjrossè" /></div>
-                    <div><label style={lbl}>Ville</label><input className="field" value={addr.ville} onChange={(e) => set('ville', e.target.value)} /></div>
+                  <div style={{ marginBottom: 16 }}>
+                    <label style={lbl}>Zone de livraison</label>
+                    <DeliveryZonePicker value={zone} onChange={(z) => { setZone(z); if (z) setZoneError(null) }} error={zoneError} />
+                  </div>
+                  <div style={{ marginBottom: 16 }}>
+                    <label style={lbl}>Ville</label>
+                    <input className="field" value={addr.ville} onChange={(e) => set('ville', e.target.value)} />
                   </div>
                   <div><label style={lbl}>Repère / instructions</label><input className="field" value={addr.indications} onChange={(e) => set('indications', e.target.value)} placeholder="Ex : portail bleu, en face de la pharmacie…" /></div>
                 </>
               )}
-              <button onClick={() => setStep(1)} className="btn btn-primary btn-lg" style={{ marginTop: 24 }}>Continuer vers le paiement</button>
+              <button onClick={goToPayment} className="btn btn-primary btn-lg" style={{ marginTop: 24 }}>Continuer vers le paiement</button>
             </>
           )}
 
@@ -170,10 +208,10 @@ export default function CheckoutPage() {
                   <span style={{ color: 'var(--muted)' }}>Livraison</span>
                   <span style={{ fontWeight: 600 }}>{DELIVERY_TYPES.find((d) => d[2] === deliveryType)![1]}</span>
                 </div>
-                {deliveryType !== 'RETRAIT_BOUTIQUE' && (
+                {needsZone && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 12 }}>
                     <span style={{ color: 'var(--muted)' }}>Adresse</span>
-                    <span style={{ fontWeight: 600, textAlign: 'right' }}>{[addr.quartier, addr.ville].filter(Boolean).join(', ') || '—'}</span>
+                    <span style={{ fontWeight: 600, textAlign: 'right' }}>{[zone?.name, addr.ville].filter(Boolean).join(', ') || '—'}</span>
                   </div>
                 )}
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
