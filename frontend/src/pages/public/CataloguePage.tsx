@@ -21,6 +21,13 @@ const SORT_OPTIONS: { key: SortKey; label: string }[] = [
 export default function CataloguePage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [search, setSearch] = useState('')
+  // Valeur débouncée : la requête ne part qu'après 300 ms sans frappe, pour
+  // chercher « au fur et à mesure » sans lancer une requête à chaque lettre.
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 300)
+    return () => clearTimeout(t)
+  }, [search])
   const [sortOpen, setSortOpen] = useState(false)
   const sortRef = useRef<HTMLDivElement>(null)
   const [catOpen, setCatOpen] = useState(false)
@@ -50,8 +57,8 @@ export default function CataloguePage() {
   })
 
   const { data, isLoading, isFetching } = useQuery({
-    queryKey: ['products', { page, category: categoryId, search, sort }],
-    queryFn: () => productsService.getAll({ page, limit: 12, category: categoryId, search: search || undefined, sort }).then((r) => r.data),
+    queryKey: ['products', { page, category: categoryId, search: debouncedSearch, sort }],
+    queryFn: () => productsService.getAll({ page, limit: 12, category: categoryId, search: debouncedSearch || undefined, sort }).then((r) => r.data),
     placeholderData: keepPreviousData,
   })
 

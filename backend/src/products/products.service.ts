@@ -78,7 +78,26 @@ export class ProductsService {
         query._id = null;
       }
     }
-    if (search) query.$text = { $search: search };
+    if (search) {
+      // Recherche « contient » (partielle, insensible à la casse) plutôt que
+      // $text (qui exige des MOTS entiers indexés → « rub » ne trouvait pas
+      // « ruban »). On échappe les caractères spéciaux regex (anti-injection).
+      const safe = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const rx = { $regex: safe, $options: 'i' };
+      const textOr = [
+        { name: rx },
+        { description: rx },
+        { shortDescription: rx },
+        { tags: rx },
+      ];
+      // Combine avec un éventuel $or de catégorie sans l'écraser.
+      if (query.$or) {
+        query.$and = [{ $or: query.$or }, { $or: textOr }];
+        delete query.$or;
+      } else {
+        query.$or = textOr;
+      }
+    }
     if (minPrice || maxPrice) {
       query.price = {
         ...(minPrice ? { $gte: minPrice } : {}),

@@ -32,7 +32,13 @@ export class BlogService {
   async findPublished(filter: FindAllFilter = {}) {
     const { page = 1, limit = 9, search } = filter;
     const query: Record<string, unknown> = { isPublished: true };
-    if (search) query.$text = { $search: search };
+    if (search) {
+      // Recherche partielle « contient » (insensible casse) au lieu de $text
+      // (mots entiers). Caractères regex échappés (anti-injection).
+      const safe = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const rx = { $regex: safe, $options: 'i' };
+      query.$or = [{ title: rx }, { excerpt: rx }, { content: rx }, { tags: rx }];
+    }
 
     const total = await this.postModel.countDocuments(query);
     const data = await this.postModel
