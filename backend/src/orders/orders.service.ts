@@ -63,6 +63,11 @@ export class OrdersService {
     const priced = await Promise.all(
       items.map(async (item) => {
         const quantity = Math.trunc(Number(item.quantity));
+        // Garde-fou : un id non valide ferait lever une CastError (500 opaque)
+        // au lieu d'un message clair. On vérifie le format avant la requête.
+        const ref = item.product ?? item.service;
+        if (ref && !Types.ObjectId.isValid(ref))
+          throw new BadRequestException('Article invalide dans le panier.');
         if (item.product) {
           const p = await this.productModel.findById(item.product);
           if (!p || p.isArchived || !p.isAvailable)

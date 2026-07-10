@@ -84,10 +84,14 @@ export default function CheckoutPage() {
         deliveryAddress: { ...addr, quartier: zone?.name ?? '', phone },
         deliveryType,
         deliveryZoneId: zone?._id,
+        // On n'envoie QUE l'identifiant + la quantité : le backend re-résout
+        // nom / prix / image depuis la base (source de vérité anti-fraude), donc
+        // inutile — et risqué — de transmettre ces champs. En prime, ça évite
+        // qu'une URL d'image externe très longue fasse échouer la validation
+        // (@MaxLength) et casse la création de commande.
         items: items.map((i) => ({
           product: i.product?._id, service: i.service?._id,
-          name: i.product?.name ?? i.service?.name ?? '', price: i.price, quantity: i.quantity,
-          image: i.product?.images?.[0] ?? i.service?.images?.[0],
+          quantity: i.quantity,
         })),
         subtotal: total, deliveryFee: fee, total: grand,
       } as never)
@@ -95,8 +99,14 @@ export default function CheckoutPage() {
       // On repart du montant renvoyé par le backend (source de vérité).
       const amount = order.total ?? grand
       navigate(`/paiement/new?orderId=${order._id}&amount=${amount}`)
-    } catch {
-      toast.error('Erreur', 'Impossible de créer la commande.')
+    } catch (err) {
+      // On remonte le message réel du backend (ex. « article plus disponible »,
+      // « zone requise ») au lieu d'un texte générique qui masque la vraie cause.
+      const msg =
+        (err as { response?: { data?: { message?: string | string[] } } })
+          ?.response?.data?.message
+      const text = Array.isArray(msg) ? msg[0] : msg
+      toast.error('Erreur', text || 'Impossible de créer la commande.')
     } finally { setLoading(false) }
   }
 
