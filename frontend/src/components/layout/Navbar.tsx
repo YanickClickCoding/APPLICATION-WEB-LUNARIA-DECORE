@@ -93,15 +93,34 @@ export default function Navbar({ dark = false }: NavbarProps) {
     if (!menuOpen) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false) }
     document.addEventListener('keydown', onKey)
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+
+    // Verrou de scroll robuste sur mobile : `overflow: hidden` seul ne bloque
+    // PAS le scroll tactile (la page de fond « remonte » derrière le tiroir).
+    // On fige donc le body en position: fixed en mémorisant la position, puis
+    // on la restaure à la fermeture — sinon la page saute en haut.
+    const scrollY = window.scrollY
+    const body = document.body
+    const prev = {
+      overflow: body.style.overflow,
+      position: body.style.position,
+      top: body.style.top,
+      width: body.style.width,
+    }
+    body.style.overflow = 'hidden'
+    body.style.position = 'fixed'
+    body.style.top = `-${scrollY}px`
+    body.style.width = '100%'
     // Marque le body pendant l'ouverture du tiroir : sert à masquer la bascule
     // flottante « Vue Client/Admin » (RoleSwitcher) qui sinon reste par-dessus.
-    document.body.classList.add('lun-menu-open')
+    body.classList.add('lun-menu-open')
     return () => {
       document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prev
-      document.body.classList.remove('lun-menu-open')
+      body.style.overflow = prev.overflow
+      body.style.position = prev.position
+      body.style.top = prev.top
+      body.style.width = prev.width
+      body.classList.remove('lun-menu-open')
+      window.scrollTo(0, scrollY)
     }
   }, [menuOpen])
 
