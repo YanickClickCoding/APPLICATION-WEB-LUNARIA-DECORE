@@ -5,6 +5,7 @@ import Icon from '@/components/ui/Icon'
 import { blogService } from '@/services/blog.service'
 import { productsService } from '@/services/products.service'
 import { useToastStore } from '@/stores/useToastStore'
+import { isBadImageUrl } from '@/utils/isImageUrl'
 import type { BlogPost } from '@/types'
 
 const lbl = { fontSize: 12.5, fontWeight: 600 as const, color: 'var(--muted)', marginBottom: 6, display: 'block' }
@@ -54,16 +55,8 @@ function PostForm({ post, onClose }: { post?: BlogPost; onClose: () => void }) {
     onError: () => toast.error('Erreur', 'Enregistrement impossible'),
   })
 
-  // Avertit si la couverture est un lien qui n'est PAS une image directe (ex.
-  // page facebook.com/photo.php). Un vrai lien image finit par .jpg/.png/… ou
-  // vient d'un hébergeur connu (Cloudinary, Unsplash, upload local).
-  const isLikelyImageUrl = (u: string) => {
-    if (u.startsWith('/') || u.startsWith('data:image/')) return true
-    if (/\.(jpe?g|png|webp|gif|avif|svg)(\?|#|$)/i.test(u)) return true
-    return /(res\.cloudinary\.com|images\.unsplash\.com|cdn\.|fbcdn\.net|imgur\.com\/[\w]+\.)/i.test(u)
-  }
-  const coverIsBadUrl =
-    /^https?:\/\//i.test(form.coverImage) && !isLikelyImageUrl(form.coverImage)
+  // Avertit si la couverture est un lien qui n'est PAS une image directe.
+  const coverIsBadUrl = isBadImageUrl(form.coverImage)
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Article de blog"

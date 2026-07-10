@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import { productsService } from '@/services/products.service'
 import api from '@/services/api'
+import { isBadImageUrl } from '@/utils/isImageUrl'
 import type { Category, Product } from '@/types'
 
 type ProductStatus = 'ACTIF' | 'RUPTURE' | 'BROUILLON'
@@ -246,15 +247,8 @@ export default function AdminProducts() {
   const imageList = form.images.split(/[\n,]/).map((s) => s.trim()).filter(Boolean)
   const setImageList = (urls: string[]) => setForm((f) => ({ ...f, images: urls.join('\n') }))
 
-  // Un lien direct vers une IMAGE finit par .jpg/.png/… OU vient d'un hébergeur
-  // d'images connu (Cloudinary, Unsplash…). Un lien de PAGE (facebook.com/photo.php,
-  // instagram.com/p/…, un post) n'est PAS une image : il s'affichera cassé.
-  const isLikelyImageUrl = (u: string) => {
-    if (u.startsWith('/') || u.startsWith('data:image/')) return true // upload local
-    if (/\.(jpe?g|png|webp|gif|avif|svg)(\?|#|$)/i.test(u)) return true
-    return /(res\.cloudinary\.com|images\.unsplash\.com|cdn\.|imgur\.com\/[\w]+\.)/i.test(u)
-  }
-  const badImageUrls = imageList.filter((u) => /^https?:\/\//i.test(u) && !isLikelyImageUrl(u))
+  // Liens collés qui ne sont PAS des images directes (ex. page facebook.com/photo.php).
+  const badImageUrls = imageList.filter((u) => isBadImageUrl(u))
 
   const uploading = pendingPreviews.some((p) => p.status === 'uploading')
 

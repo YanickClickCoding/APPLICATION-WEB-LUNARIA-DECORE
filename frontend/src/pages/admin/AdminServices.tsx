@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
 import api from '@/services/api'
+import { productsService } from '@/services/products.service'
 import { useToastStore } from '@/stores/useToastStore'
+import { isBadImageUrl } from '@/utils/isImageUrl'
 import type { DecorationService, Category } from '@/types'
 
 const lbl = { fontSize: 12.5, fontWeight: 600 as const, color: 'var(--muted)', marginBottom: 6, display: 'block' }
@@ -11,6 +13,7 @@ const lbl = { fontSize: 12.5, fontWeight: 600 as const, color: 'var(--muted)', m
 function ServiceForm({ service, categories, onClose }: { service?: DecorationService; categories: Category[]; onClose: () => void }) {
   const qc = useQueryClient()
   const toast = useToastStore()
+  const fileRef = useRef<HTMLInputElement>(null)
   const isEdit = !!service
 
   const [form, setForm] = useState({
@@ -22,9 +25,30 @@ function ServiceForm({ service, categories, onClose }: { service?: DecorationSer
     category: typeof service?.category === 'object' ? service.category._id : (service?.category ?? ''),
     duration: service?.duration ?? '',
     includes: service?.includes?.join('\n') ?? '',
+    // 1re image = image principale du service (affichée en boutique).
+    images: service?.images?.join('\n') ?? '',
     isFeatured: service?.isFeatured ?? false,
   })
   const set = (k: string, v: unknown) => setForm((f) => ({ ...f, [k]: v }))
+
+  const imageList = form.images.split(/[\n,]/).map((s) => s.trim()).filter(Boolean)
+  const badImageUrls = imageList.filter((u) => isBadImageUrl(u))
+
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
+  const handleUpload = async (files: FileList | null) => {
+    if (!files || files.length === 0) return
+    setUploading(true)
+    setUploadError(null)
+    try {
+      const { data } = await productsService.uploadImages(Array.from(files))
+      if (data.urls?.length) set('images', [...imageList, ...data.urls].join('\n'))
+    } catch (e: any) {
+      setUploadError(e?.response?.data?.message ?? e?.message ?? 'Échec du téléversement.')
+    } finally {
+      setUploading(false)
+    }
+  }
 
   const save = useMutation({
     mutationFn: () => {
@@ -32,6 +56,7 @@ function ServiceForm({ service, categories, onClose }: { service?: DecorationSer
         ...form,
         basePrice: Number(form.basePrice),
         includes: form.includes.split('\n').map((s) => s.trim()).filter(Boolean),
+        images: imageList,
       }
       return isEdit ? api.patch(`/services/${service!._id}`, body) : api.post('/services', body)
     },
@@ -66,6 +91,50 @@ function ServiceForm({ service, categories, onClose }: { service?: DecorationSer
             <div><label style={lbl}>Durée</label><input className="field" value={form.duration} onChange={(e) => set('duration', e.target.value)} placeholder="2h d'installation" /></div>
           </div>
           <div><label style={lbl}>Inclus (un par ligne)</label><textarea rows={4} className="field" style={{ resize: 'none' }} value={form.includes} onChange={(e) => set('includes', e.target.value)} placeholder={'20 bougies LED\nPétales de roses\nGuirlande 5m'} /></div>
+
+          {/* Photos du service (la 1re sert de photo principale) */}
+          <div>
+            <label style={lbl}>Photos <span style={{ fontWeight: 400, color: 'var(--muted-2)' }}>— la 1re sert de photo principale</span></label>
+            {imageList.length > 0 && (
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+                {imageList.map((url, i) => (
+                  <div key={i} style={{ position: 'relative', width: 84, height: 84, borderRadius: 'var(--r-sm)', overflow: 'hidden', border: i === 0 ? '2px solid var(--coral)' : '1px solid var(--line-2)' }}>
+                    <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    <button type="button" onClick={() => set('images', imageList.filter((_, j) => j !== i).join('\n'))} aria-label="Retirer"
+                      style={{ position: 'absolute', top: 3, right: 3, width: 20, height: 20, borderRadius: '50%', background: 'rgba(0,0,0,.55)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon name="close" size={11} color="#fff" />
+                    </button>
+                    {i === 0 && <span style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: 'var(--coral)', color: '#fff', fontSize: 9, fontWeight: 800, textAlign: 'center', padding: '1px 0' }}>PRINCIPALE</span>}
+                  </div>
+                ))}
+              </div>
+            )}
+            <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => handleUpload(e.target.files)} />
+            <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading} className="btn btn-ghost btn-sm">
+              {uploading ? 'Téléversement…' : imageList.length ? 'Ajouter d’autres photos' : 'Ajouter une photo'}
+            </button>
+            {uploadError && <p style={{ color: 'var(--coral)', fontSize: 12.5, marginTop: 6 }}>{uploadError}</p>}
+
+            {/* Repli : coller des URLs d'images */}
+            <details style={{ marginTop: 12 }}>
+              <summary style={{ fontSize: 12.5, color: 'var(--muted)', cursor: 'pointer' }}>Ou coller des URLs d’images</summary>
+              <textarea
+                value={form.images}
+                onChange={(e) => set('images', e.target.value)}
+                className="field"
+                rows={3}
+                placeholder={'https://exemple.com/photo1.jpg\nhttps://exemple.com/photo2.jpg'}
+                style={{ resize: 'vertical', fontFamily: 'var(--mono)', fontSize: 12.5, width: '100%', marginTop: 8 }}
+              />
+              {badImageUrls.length > 0 && (
+                <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 'var(--r-sm)', background: '#fff4f4', border: '1px solid #f3c2c2', fontSize: 12.5, color: '#a12b2b', lineHeight: 1.5 }}>
+                  <strong>Un lien collé n’est pas une image et ne s’affichera pas.</strong><br />
+                  Un lien de page Facebook / Instagram est une page web, pas un fichier image. Faites clic droit sur l’image → « Copier l’adresse de l’image » (l’URL doit finir par <code>.jpg</code>, <code>.png</code> ou <code>.webp</code>), ou téléversez la photo ci-dessus.
+                </div>
+              )}
+            </details>
+          </div>
+
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <button type="button" role="switch" aria-checked={form.isFeatured} aria-label="Service vedette"
               onClick={() => set('isFeatured', !form.isFeatured)}

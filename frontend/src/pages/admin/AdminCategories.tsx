@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import Icon from '@/components/ui/Icon'
 import api from '@/services/api'
 import { productsService } from '@/services/products.service'
+import { isBadImageUrl } from '@/utils/isImageUrl'
 import type { Category } from '@/types'
 
 export default function AdminCategories() {
@@ -180,6 +181,23 @@ export default function AdminCategories() {
                     )}
                   </div>
                 </div>
+                {/* Repli : coller un lien direct vers une image */}
+                <details style={{ marginTop: 4 }}>
+                  <summary style={{ fontSize: 12.5, color: 'var(--muted)', cursor: 'pointer', fontWeight: 400 }}>Ou coller une URL d’image</summary>
+                  <input
+                    className="field"
+                    value={form.image}
+                    onChange={(e) => setForm((f) => ({ ...f, image: e.target.value.trim() }))}
+                    placeholder="https://exemple.com/photo.jpg"
+                    style={{ fontFamily: 'var(--mono)', fontSize: 12.5, marginTop: 8 }}
+                  />
+                  {isBadImageUrl(form.image) && (
+                    <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 'var(--r-sm)', background: '#fff4f4', border: '1px solid #f3c2c2', fontSize: 12.5, color: '#a12b2b', lineHeight: 1.5, fontWeight: 400 }}>
+                      <strong>Ce lien n’est pas une image et ne s’affichera pas.</strong><br />
+                      Faites clic droit sur l’image → « Copier l’adresse de l’image » (l’URL doit finir par <code>.jpg</code>, <code>.png</code> ou <code>.webp</code>), ou téléversez la photo ci-dessus.
+                    </div>
+                  )}
+                </details>
               </div>
 
               <div style={{ display: 'flex', gap: 14, alignItems: 'flex-end' }}>
