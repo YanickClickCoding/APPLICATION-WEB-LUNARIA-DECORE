@@ -18,6 +18,7 @@ const TYPE_META: Record<string, { icon: string; color: string }> = {
   LIVRAISON_EN_ROUTE: { icon: 'truck', color: '#7b61ff' },
   PLANNING_CONFIRME: { icon: 'cal', color: '#2c9c5e' },
   DEVIS_RECU: { icon: 'cal', color: '#7b61ff' },
+  PLANIFICATION_MAJ: { icon: 'cal', color: '#7b61ff' },
   NOUVEAU_MESSAGE: { icon: 'chat', color: '#ff2d8e' },
 }
 
@@ -26,6 +27,7 @@ const ADMIN_DEST: Record<string, string> = {
   NOUVELLE_COMMANDE: '/admin/commandes',
   NOUVEAU_PAIEMENT: '/admin/paiements',
   NOUVELLE_PLANIFICATION: '/admin/planification',
+  PLANIFICATION_MAJ: '/admin/planification',
   NOUVEL_AVIS: '/admin/avis',
   NOUVEAU_CLIENT: '/admin/clients',
   NOUVEAU_MESSAGE: '/admin/messages',
@@ -39,6 +41,7 @@ const CLIENT_DEST: Record<string, string> = {
   LIVRAISON_EN_ROUTE: '/compte/commandes',
   PLANNING_CONFIRME: '/compte/planification',
   DEVIS_RECU: '/compte/planification',
+  PLANIFICATION_MAJ: '/compte/planification',
   NOUVEAU_MESSAGE: '/compte/messages',
 }
 

@@ -146,12 +146,14 @@ export class PlanningService {
       date: new Date(),
     });
     const saved = await planning.save();
-    // Devis proposé par l'admin → le client le voit en temps réel (sans refresh).
+    // Devis proposé par l'admin → le client le voit en temps réel (sans refresh)
+    // + notification cloche « Devis reçu ».
     this.emitStatus(saved);
     this.notifyClient(
       saved,
-      'Devis proposé',
+      'Devis reçu',
       `${saved.planningNumber} · ${(quoteData.amount ?? 0).toLocaleString('fr-FR')} F`,
+      'DEVIS_RECU',
     );
     return saved;
   }
@@ -172,6 +174,20 @@ export class PlanningService {
     });
     const saved = await planning.save();
     this.emitStatus(saved);
+    // Notifie les admins (cloche) que le client a répondu au devis.
+    this.notifications
+      .createForAdmins({
+        type: 'PLANIFICATION_MAJ',
+        title: accept ? 'Devis accepté' : 'Devis refusé',
+        body: `${saved.planningNumber} · ${saved.eventType ?? ''}`.trim(),
+        link: '/admin/planification',
+        data: {
+          planningId: String(saved._id),
+          planningNumber: saved.planningNumber,
+        },
+        dedupeKey: `planning-response:${String(saved._id)}`,
+      })
+      .catch(() => {});
     return saved;
   }
 
@@ -188,13 +204,19 @@ export class PlanningService {
     return saved;
   }
 
-  /** Émission socket temps réel du statut vers le client propriétaire. */
+  /**
+   * Émission socket temps réel du statut. On prévient le client propriétaire ET
+   * les admins : quand le client accepte un devis, l'admin voit son détail se
+   * mettre à jour en direct (bouton « Modifier le devis » → « Confirmer le projet »).
+   */
   private emitStatus(planning: PlanningDocument) {
-    this.gateway.notifyPlanningStatus(String(planning.client), {
+    const payload = {
       planningId: String(planning._id),
       status: planning.status,
       planningNumber: planning.planningNumber,
-    });
+    };
+    this.gateway.notifyPlanningStatus(String(planning.client), payload);
+    this.gateway.notifyAdmins('planning_status', payload);
   }
 
   /** Notification métier (cloche) au client, best-effort. */
@@ -202,10 +224,11 @@ export class PlanningService {
     planning: PlanningDocument,
     title: string,
     body: string,
+    type = 'PLANIFICATION_MAJ',
   ) {
     this.notifications
       .createForUser(String(planning.client), {
-        type: 'PLANIFICATION_MAJ',
+        type,
         title,
         body,
         link: `/compte/planification/${String(planning._id)}`,

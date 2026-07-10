@@ -117,6 +117,10 @@ export default function ChatListener() {
       )
       qc.invalidateQueries({ queryKey: ['planning', e.planningId] })
       qc.invalidateQueries({ queryKey: ['my-plannings'] })
+      // Côté admin : détail (singulier) ET liste — pour que le bouton d'action
+      // (« Modifier le devis » → « Confirmer le projet ») se mette à jour en direct
+      // quand le client accepte.
+      qc.invalidateQueries({ queryKey: ['admin-planning', e.planningId] })
       qc.invalidateQueries({ queryKey: ['admin-plannings'] })
 
       const label = PLANNING_STATUS_LABELS[e.status] ?? e.status
