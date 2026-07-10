@@ -85,19 +85,14 @@
 
 /* ═══════════════════ HOME — RÉASSURANCE ═══════════════════ */
 .lun-trust-wrap { position: relative; z-index: 10; margin-top: -36px; max-width: var(--maxw); margin-left: auto; margin-right: auto; padding: 0 var(--gutter); }
+/* Sur mobile : mêmes coins arrondis/bordure que desktop, mais gouttière réduite
+   pour que la carte respire sans être trop étroite. */
+@media (max-width: 720px) {
+  .lun-trust-wrap { padding: 0 var(--gutter-sm); }
+}
 .lun-trust { border-radius: var(--r-md); box-shadow: var(--sh-md); border: 1px solid var(--line-2); overflow: hidden; }
 .lun-trust-row { display: flex; justify-content: space-between; gap: 24px; padding: 24px 36px; flex-wrap: wrap; background: var(--paper); }
 .lun-trust-item { display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 600; color: var(--ink); }
-
-/* ── Bandeau réassurance — version MOBILE ─────────────────────────────
-   On garde l'ancien rendu (items en liste), mais le bandeau s'étend jusqu'aux
-   bords de l'écran (plus de marges latérales) pour une meilleure conformité. */
-@media (max-width: 720px) {
-  .lun-trust-wrap { padding: 0; max-width: none; }
-  .lun-trust {
-    border-radius: 0; border-left: none; border-right: none;
-  }
-}
 
 /* ═══════════════════ HOME — CATÉGORIES ═══════════════════ */
 .lun-cat-tile { height: 200px; }

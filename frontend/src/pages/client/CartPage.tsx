@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
+import PaymentMethods from '@/components/payment/PaymentMethods'
 import { useCartStore } from '@/stores/useCartStore'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
@@ -78,10 +79,7 @@ export default function CartPage() {
           <button onClick={() => navigate('/commande')} className="btn btn-primary btn-lg" style={{ width: '100%' }}>
             Passer la commande <Icon name="arrow" size={18} color="#fff" />
           </button>
-          <div style={{ display: 'flex', justifyContent: 'center', gap: 14, marginTop: 18 }}>
-            <span className="tag" style={{ background: 'var(--ivory-2)', color: 'var(--muted)' }}>MTN MoMo</span>
-            <span className="tag" style={{ background: 'var(--ivory-2)', color: 'var(--muted)' }}>Moov Money</span>
-          </div>
+          <PaymentMethods align="center" style={{ marginTop: 18 }} />
         </div>
       </div>
 
