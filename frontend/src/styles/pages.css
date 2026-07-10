@@ -200,19 +200,24 @@
 @media (max-width: 760px) {
   /* Carrousel horizontal : chaque étape prend ~80% de l'écran, scroll-snap +
      défilement auto (voir HomePage.tsx). */
+  /* Carrousel pleine largeur : on annule la gouttière de la section pour occuper
+     tout l'écran, et on ajoute un padding latéral égal à la moitié de l'espace
+     restant (100% - largeur carte) pour que la 1re ET la dernière carte soient
+     PARFAITEMENT CENTRÉES à l'état initial (pas seulement au scroll-snap). */
   .lun-timeline {
     display: flex;
     grid-template-columns: none;
     gap: 20px;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
+    scroll-padding-inline: 10%;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    padding: 4px 4px 12px;
-    margin-left: calc(var(--gutter) * -1);
-    margin-right: calc(var(--gutter) * -1);
-    padding-left: var(--gutter);
-    padding-right: var(--gutter);
+    padding: 4px 10% 12px; /* 10% = (100% - 80%) / 2 → carte centrée */
+    /* On annule EXACTEMENT la gouttière mobile du .container (var(--gutter-sm))
+       pour occuper toute la largeur sans déborder. */
+    margin-left: calc(var(--gutter-sm) * -1);
+    margin-right: calc(var(--gutter-sm) * -1);
   }
   .lun-timeline::-webkit-scrollbar { display: none; }
   .lun-timeline-line { display: none; }
@@ -324,7 +329,11 @@
 }
 
 @media (max-width: 860px) {
-  .lun-acc { flex-direction: column; padding: 28px var(--gutter-sm); gap: 22px; }
+  /* En colonne, on force les enfants à s'étirer à 100 % et à pouvoir rétrécir
+     (min-width:0) : sinon le contenu (cartes/tableaux) prenait sa largeur de
+     contenu et DÉBORDAIT à droite hors de l'écran. */
+  .lun-acc { flex-direction: column; align-items: stretch; padding: 28px var(--gutter-sm); gap: 22px; }
+  .lun-acc > * { width: 100%; min-width: 0; max-width: 100%; }
   /* Sur mobile, la navigation du compte est déjà dans le tiroir (menu burger) :
      on masque la sidebar pour n'afficher QUE la page (ex. « Mes événements »). */
   .lun-acc-side { display: none; }
@@ -794,6 +803,10 @@
   }
 }
 
+/* Bascule flottante « Vue Client/Admin » : masquée quand le tiroir mobile est
+   ouvert (sinon elle flotte par-dessus le menu). */
+body.lun-menu-open .lun-roleswitch { display: none !important; }
+
 /* ═══════════════════ FOOTER ═══════════════════ */
 .lun-footer { background: var(--surface-dark); color: #fff; padding: 64px var(--gutter) 36px; }
 .lun-footer-top { display: flex; justify-content: space-between; gap: 60px; flex-wrap: wrap; }
@@ -811,8 +824,13 @@
 .lun-footer-bottom { display: flex; justify-content: space-between; font-size: 12.5px; color: rgba(255,255,255,.45); flex-wrap: wrap; gap: 12px; }
 @media (max-width: 900px) { .lun-footer { padding: 48px 20px 28px; } }
 
-/* ═══════════════════ TABLEAUX — survol des lignes ═══════════════════ */
-/* Chaque ligne d'un tableau (sauf l'en-tête = 1er enfant) s'éclaire au survol.
+/* ═══════════════════ TABLEAUX ═══════════════════ */
+/* Par défaut (desktop) : coins arrondis proprement clippés. Sur mobile, le
+   média-query plus bas passe overflow-x en auto pour le défilement latéral. */
+.lun-table { overflow: hidden; }
+
+/* — Survol des lignes —
+   Chaque ligne d'un tableau (sauf l'en-tête = 1er enfant) s'éclaire au survol.
    S'applique à TOUS les tableaux admin, qui portent tous la classe .lun-table
    et dont les lignes sont des enfants directs (<div> en grid ou <tr>). */
 .lun-table > div:not(:first-child),

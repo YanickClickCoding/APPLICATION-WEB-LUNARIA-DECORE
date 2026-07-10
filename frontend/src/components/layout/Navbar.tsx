@@ -95,7 +95,14 @@ export default function Navbar({ dark = false }: NavbarProps) {
     document.addEventListener('keydown', onKey)
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
+    // Marque le body pendant l'ouverture du tiroir : sert à masquer la bascule
+    // flottante « Vue Client/Admin » (RoleSwitcher) qui sinon reste par-dessus.
+    document.body.classList.add('lun-menu-open')
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prev
+      document.body.classList.remove('lun-menu-open')
+    }
   }, [menuOpen])
 
   const onDark = dark && !scrolled

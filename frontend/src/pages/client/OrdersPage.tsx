@@ -64,7 +64,7 @@ export default function OrdersPage() {
           // Modèle « tableau » identique à l'admin : lignes en grille à colonnes
           // fixes → le conteneur .lun-table défile latéralement sur mobile au lieu
           // de déborder/tronquer (voir règle .lun-table dans pages.css).
-          <div className="lun-table" style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-lg)', overflow: 'hidden', boxShadow: 'var(--sh-sm)' }}>
+          <div className="lun-table" style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh-sm)' }}>
             <div style={{ display: 'grid', gridTemplateColumns: '64px 1fr 130px 120px 40px', alignItems: 'center', gap: 14, padding: '13px 22px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--line-2)' }}>
               <span></span><span>Commande</span><span>Statut</span><span style={{ textAlign: 'right' }}>Total</span><span></span>
             </div>

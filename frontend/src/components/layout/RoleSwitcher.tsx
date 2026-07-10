@@ -18,7 +18,7 @@ export default function RoleSwitcher() {
   if (!isAuthenticated || user?.role !== 'ADMIN' || onAdmin) return null
 
   return (
-    <div style={{
+    <div className="lun-roleswitch" style={{
       position: 'fixed', bottom: 20, left: '50%', transform: 'translateX(-50%)', zIndex: 1000,
       display: 'flex', alignItems: 'center', gap: 4, padding: 5,
       background: 'var(--night)', borderRadius: 'var(--r-pill)',
