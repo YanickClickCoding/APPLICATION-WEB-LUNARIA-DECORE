@@ -114,25 +114,8 @@ export default function ProductPage() {
               ))}
             </div>
           )}
-        </div>
 
-        {/* Infos */}
-        <div className="lun-fiche-info">
-          <div className="eyebrow">{cat}</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <h1 className="display lun-fiche-title" style={{ margin: 0 }}>{product.name}</h1>
-            {product.isFeatured && (
-              <span className="tag" style={{ background: 'var(--coral-soft)', color: 'var(--coral-deep)', fontWeight: 700 }}>Best-seller</span>
-            )}
-          </div>
-
-          {/* Ligne compacte : note + nombre d'avis (toujours affichée). */}
-          <div className="lun-fiche-rate">
-            <Stars value={avgRating} size={16} />
-            <span className="lun-fiche-rate-txt">{avgRating.toFixed(1)} · {reviewCount} avis</span>
-          </div>
-
-          {/* Bloc résumé : grande note + répartition par étoiles. */}
+          {/* Bloc résumé des avis, sous la photo : grande note + répartition. */}
           <div className="lun-fiche-rate-box">
             <div className="lun-fiche-rate-score">
               <div className="display lun-fiche-rate-num">{avgRating.toFixed(1)}</div>
@@ -154,6 +137,23 @@ export default function ProductPage() {
                 )
               })}
             </div>
+          </div>
+        </div>
+
+        {/* Infos */}
+        <div className="lun-fiche-info">
+          <div className="eyebrow">{cat}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <h1 className="display lun-fiche-title" style={{ margin: 0 }}>{product.name}</h1>
+            {product.isFeatured && (
+              <span className="tag" style={{ background: 'var(--coral-soft)', color: 'var(--coral-deep)', fontWeight: 700 }}>Best-seller</span>
+            )}
+          </div>
+
+          {/* Ligne compacte : note + nombre d'avis (toujours affichée). */}
+          <div className="lun-fiche-rate">
+            <Stars value={avgRating} size={16} />
+            <span className="lun-fiche-rate-txt">{avgRating.toFixed(1)} · {reviewCount} avis</span>
           </div>
 
           <p className="lun-fiche-desc">{product.description}</p>
