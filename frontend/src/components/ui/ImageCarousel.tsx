@@ -1,58 +1,165 @@
-import { useEffect, useState } from 'react'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useReducedMotion } from 'framer-motion'
 
 interface ImageCarouselProps {
   images: string[]
-  /** Intervalle entre deux images, en ms (défaut 4 s). */
+  /** Intervalle entre deux images, en ms (défaut 3,5 s). */
   interval?: number
   className?: string
   alt?: string
 }
 
-/** Carrousel d'images en crossfade automatique (réalisations qui défilent). */
-export default function ImageCarousel({ images, interval = 4000, className, alt = '' }: ImageCarouselProps) {
+/**
+ * Carrousel d'images à défilement horizontal VISIBLE (les images glissent).
+ * - Auto-défilement même quand « réduire les animations » est activé : dans ce
+ *   cas on saute d'une image à l'autre sans transition, mais ça défile quand
+ *   même (avant, reduce-motion coupait tout → sur mobile on ne voyait rien).
+ * - Flèches + puces cliquables ; pause au survol/toucher.
+ */
+export default function ImageCarousel({
+  images,
+  interval = 3500,
+  className,
+  alt = '',
+}: ImageCarouselProps) {
   const [index, setIndex] = useState(0)
+  const [paused, setPaused] = useState(false)
   const reduce = useReducedMotion()
+  const count = images.length
 
+  const go = useCallback(
+    (dir: number) => setIndex((i) => (i + dir + count) % count),
+    [count],
+  )
+
+  // Auto-défilement : on N'annule PLUS en reduce-motion (seule la transition
+  // CSS est désactivée plus bas), pour que le défilement reste perceptible.
+  const pausedRef = useRef(paused)
+  pausedRef.current = paused
   useEffect(() => {
-    if (images.length < 2 || reduce) return
-    const id = setInterval(() => setIndex((i) => (i + 1) % images.length), interval)
+    if (count < 2) return
+    const id = setInterval(() => {
+      if (!pausedRef.current) setIndex((i) => (i + 1) % count)
+    }, interval)
     return () => clearInterval(id)
-  }, [images.length, interval, reduce])
+  }, [count, interval])
 
   return (
-    <div className={className} style={{ position: 'relative' }}>
-      <AnimatePresence mode="sync">
-        <motion.img
-          key={images[index]}
-          src={images[index]}
-          alt={alt}
-          initial={reduce ? undefined : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={reduce ? undefined : { opacity: 0 }}
-          transition={{ duration: 0.9, ease: 'easeInOut' }}
-          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
-        />
-      </AnimatePresence>
+    <div
+      className={className}
+      style={{ position: 'relative', overflow: 'hidden' }}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onTouchStart={() => setPaused(true)}
+      onTouchEnd={() => setPaused(false)}
+    >
+      {/* Piste : toutes les images côte à côte, on translate horizontalement. */}
+      <div
+        style={{
+          display: 'flex',
+          height: '100%',
+          width: `${count * 100}%`,
+          transform: `translateX(-${index * (100 / count)}%)`,
+          transition: reduce ? 'none' : 'transform .7s cubic-bezier(.4,0,.2,1)',
+        }}
+      >
+        {images.map((src, i) => (
+          <img
+            key={i}
+            src={src}
+            alt={i === index ? alt : ''}
+            loading={i === 0 ? 'eager' : 'lazy'}
+            style={{
+              width: `${100 / count}%`,
+              height: '100%',
+              objectFit: 'cover',
+              flexShrink: 0,
+              display: 'block',
+            }}
+          />
+        ))}
+      </div>
 
-      {/* Puces indicatrices */}
-      {images.length > 1 && (
-        <div style={{ position: 'absolute', bottom: 14, left: 0, right: 0, display: 'flex', justifyContent: 'center', gap: 8, zIndex: 2 }}>
-          {images.map((_, i) => (
-            <button
-              key={i}
-              type="button"
-              aria-label={`Voir la réalisation ${i + 1}`}
-              onClick={() => setIndex(i)}
-              style={{
-                width: i === index ? 22 : 8, height: 8, borderRadius: 999, border: 'none', cursor: 'pointer', padding: 0,
-                background: i === index ? 'var(--gold-bright)' : 'rgba(255,255,255,.55)',
-                transition: 'width .3s var(--ease), background .3s var(--ease)',
-              }}
-            />
-          ))}
-        </div>
+      {count > 1 && (
+        <>
+          {/* Flèches */}
+          <button
+            type="button"
+            aria-label="Réalisation précédente"
+            onClick={() => go(-1)}
+            style={arrowStyle('left')}
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            aria-label="Réalisation suivante"
+            onClick={() => go(1)}
+            style={arrowStyle('right')}
+          >
+            ›
+          </button>
+
+          {/* Puces indicatrices */}
+          <div
+            style={{
+              position: 'absolute',
+              bottom: 14,
+              left: 0,
+              right: 0,
+              display: 'flex',
+              justifyContent: 'center',
+              gap: 8,
+              zIndex: 2,
+            }}
+          >
+            {images.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-label={`Voir la réalisation ${i + 1}`}
+                onClick={() => setIndex(i)}
+                style={{
+                  width: i === index ? 22 : 8,
+                  height: 8,
+                  borderRadius: 999,
+                  border: 'none',
+                  cursor: 'pointer',
+                  padding: 0,
+                  background:
+                    i === index ? 'var(--gold-bright)' : 'rgba(255,255,255,.6)',
+                  transition: 'width .3s var(--ease), background .3s var(--ease)',
+                }}
+              />
+            ))}
+          </div>
+        </>
       )}
     </div>
   )
+}
+
+/** Style commun des flèches gauche/droite. */
+function arrowStyle(side: 'left' | 'right'): React.CSSProperties {
+  return {
+    position: 'absolute',
+    top: '50%',
+    [side]: 12,
+    transform: 'translateY(-50%)',
+    width: 40,
+    height: 40,
+    borderRadius: '50%',
+    border: 'none',
+    cursor: 'pointer',
+    zIndex: 2,
+    background: 'rgba(0,0,0,.35)',
+    color: '#fff',
+    fontSize: 24,
+    lineHeight: 1,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backdropFilter: 'blur(4px)',
+    WebkitBackdropFilter: 'blur(4px)',
+  }
 }
