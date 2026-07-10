@@ -36,6 +36,13 @@
 .btn-glass:hover { background: var(--night); color: #fff; }
 
 /* ─────────── Bouton favori (cœur) + envol de cœurs « TikTok » ─────────── */
+/* Base : le bouton sert d'ancre aux cœurs qui s'envolent (position: relative)
+   et ne clippe pas ses enfants. On N'IMPOSE PAS de position en dur ici pour
+   ne pas écraser un placement absolu passé par la carte parente (.lun-prodcard-fav). */
+.lun-fav-btn { overflow: visible; }
+/* Quand le bouton n'est pas positionné en absolu par sa carte, il doit rester
+   en « relative » pour ancrer les cœurs. .lun-prodcard-fav (absolute) gagne. */
+.lun-fav-btn:not(.lun-prodcard-fav) { position: relative; }
 /* Sur la fiche produit, le bouton porte aussi .btn.btn-ghost : on NEUTRALISE
    le hover (qui le noircissait) — un favori ne doit pas réagir au survol. */
 .lun-fav-btn.btn-ghost:hover,

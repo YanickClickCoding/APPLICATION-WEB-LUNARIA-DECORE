@@ -51,7 +51,6 @@ export default function FavoriteButton({ productId, className = '', size = 20, h
       className={`lun-fav-btn ${fav ? 'is-fav' : ''} ${className}`}
       aria-label={fav ? 'Retirer des favoris' : 'Ajouter aux favoris'}
       aria-pressed={fav}
-      style={{ position: 'relative', overflow: 'visible' }}
     >
       <Icon name="heart" size={size} color={fav ? 'var(--coral)' : 'var(--ink)'} fill={fav ? 'var(--coral)' : 'none'} />
       {/* Cœurs qui s'envolent */}
