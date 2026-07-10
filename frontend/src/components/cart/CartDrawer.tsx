@@ -83,7 +83,7 @@ export default function CartDrawer() {
             <Link to="/commande" onClick={closeCart} className="btn btn-primary btn-lg" style={{ width: '100%' }}>
               Passer la commande <Icon name="arrow" size={18} color="#fff" />
             </Link>
-            <PaymentMethods align="center" style={{ marginTop: 14 }} />
+            <PaymentMethods style={{ marginTop: 14 }} />
           </div>
         )}
       </aside>

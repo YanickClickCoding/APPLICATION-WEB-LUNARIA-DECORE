@@ -205,20 +205,29 @@
     gap: 20px;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
-    scroll-padding-inline: 10%;
+    scroll-padding-inline: 7%;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    padding: 4px 10% 12px; /* 10% = (100% - 80%) / 2 → carte centrée */
+    padding: 4px 7% 12px; /* 7% = (100% - 86%) / 2 → carte centrée */
+    position: relative;
     /* On annule EXACTEMENT la gouttière mobile du .container (var(--gutter-sm))
        pour occuper toute la largeur sans déborder. */
     margin-left: calc(var(--gutter-sm) * -1);
     margin-right: calc(var(--gutter-sm) * -1);
   }
   .lun-timeline::-webkit-scrollbar { display: none; }
-  .lun-timeline-line { display: none; }
+  /* Ligne pointillée de liaison entre les étapes (les « tirets ») : conservée
+     sur mobile aussi, tracée derrière les cartes, à la hauteur des pastilles. */
+  .lun-timeline-line {
+    display: block; position: absolute; left: 0; right: 0; top: 34px;
+    border-top: 2px dashed var(--line); z-index: 0;
+  }
   .lun-tl-step {
-    flex: 0 0 80%;
+    /* 86% de large + scroll-padding 7% de chaque côté = carte parfaitement
+       centrée à l'état initial ET à chaque snap. */
+    flex: 0 0 86%;
     scroll-snap-align: center;
+    position: relative; z-index: 1;
   }
 }
 

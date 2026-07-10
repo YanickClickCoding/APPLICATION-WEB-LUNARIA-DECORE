@@ -79,7 +79,7 @@ export default function CartPage() {
           <button onClick={() => navigate('/commande')} className="btn btn-primary btn-lg" style={{ width: '100%' }}>
             Passer la commande <Icon name="arrow" size={18} color="#fff" />
           </button>
-          <PaymentMethods align="center" style={{ marginTop: 18 }} />
+          <PaymentMethods style={{ marginTop: 18 }} />
         </div>
       </div>
 

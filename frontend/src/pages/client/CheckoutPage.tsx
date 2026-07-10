@@ -176,23 +176,10 @@ export default function CheckoutPage() {
 
                 {/* Logos des moyens de paiement */}
                 <div style={{ padding: '18px 22px' }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 10 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 12 }}>
                     Payez avec le moyen de votre choix
                   </div>
                   <PaymentLogos />
-
-                  {/* Garanties */}
-                  <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', marginTop: 16 }}>
-                    {[
-                      ['check', 'Chiffrement bancaire (SSL)'],
-                      ['check', 'Aucune donnée carte conservée'],
-                      ['check', 'Confirmation immédiate'],
-                    ].map(([ic, txt]) => (
-                      <span key={txt} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--muted)' }}>
-                        <Icon name={ic} size={14} color="#3ec47a" /> {txt}
-                      </span>
-                    ))}
-                  </div>
                 </div>
 
                 {/* Montant à payer, mis en avant */}
@@ -205,7 +192,7 @@ export default function CheckoutPage() {
                 <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '13px 22px', background: '#fff7ed', borderTop: '1px solid #fed7aa' }}>
                   <Icon name="ring" size={16} color="#c2410c" style={{ marginTop: 1, flexShrink: 0 }} />
                   <p style={{ fontSize: 12.5, color: '#9a3412', lineHeight: 1.5, margin: 0 }}>
-                    Des <strong>frais de transaction de 1,9 %</strong> (prélevés par l'opérateur de paiement) seront <strong>ajoutés à ce montant</strong> dans la fenêtre de paiement. Le total exact à régler vous y sera affiché avant de valider.
+                    <strong>+1,9 % de frais</strong> ajoutés par l'opérateur ; le total exact s'affiche avant de valider.
                   </p>
                 </div>
               </div>
@@ -286,7 +273,16 @@ export default function CheckoutPage() {
         </div>
       </div>
 
-      <style>{`@media (max-width: 900px) { .lun-co { padding: 32px 20px !important; } .lun-co-grid { flex-direction: column !important; } .lun-co-modes { grid-template-columns: 1fr !important; } .lun-co-recap { width: 100%; } }`}</style>
+      <style>{`@media (max-width: 900px) {
+        .lun-co { padding: 32px 20px !important; }
+        /* En colonne, on force les 2 blocs (formulaire + récap) à 100 % et à
+           pouvoir rétrécir (min-width:0) : sinon ils prenaient leur largeur de
+           contenu et DÉBORDAIENT à droite hors de l'écran. */
+        .lun-co-grid { flex-direction: column !important; }
+        .lun-co-grid > * { width: 100% !important; min-width: 0 !important; max-width: 100% !important; }
+        .lun-co-modes { grid-template-columns: 1fr !important; }
+        .lun-co-recap { width: 100%; }
+      }`}</style>
     </div>
   )
 }
