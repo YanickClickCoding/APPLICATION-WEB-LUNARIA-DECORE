@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
@@ -52,8 +52,8 @@ const TESTIMONIALS: [string, string, string, string][] = [
   ['« La Saint-Valentin de mes rêves. Tout était parfait jusqu\'aux bougies. »', 'Kévin D.', 'Saint-Valentin · Akpakpa', '/temoignages/temoin-3.webp'],
 ]
 
-// Sélection de réalisations grand format pour le carrousel de la bande « sur mesure ».
-const BAND_GALLERY = GALLERY.slice(0, 6).map((g) => g.src)
+// Repli : images de stock si aucun produit n'a encore de photo en base.
+const BAND_GALLERY_FALLBACK = GALLERY.slice(0, 6).map((g) => g.src)
 
 export default function HomePage() {
   const navigate = useNavigate()
@@ -65,6 +65,24 @@ export default function HomePage() {
     queryKey: ['products', 'featured'],
     queryFn: () => productsService.getFeatured().then((r) => r.data),
   })
+
+  // Réalisations du carrousel « sur mesure » : mêmes vraies photos que la page
+  // /galerie (produits en base ayant une image). Repli sur les images de stock
+  // tant qu'aucun produit n'a encore de photo.
+  const { data: galleryProducts } = useQuery({
+    queryKey: ['products', 'band-gallery'],
+    queryFn: () => productsService.getAll({ limit: 60 }).then((r) => r.data),
+  })
+  const bandGallery = useMemo(() => {
+    const list: Product[] = Array.isArray(galleryProducts?.data)
+      ? galleryProducts.data
+      : []
+    const imgs = list
+      .map((p) => p.images?.[0])
+      .filter((src): src is string => Boolean(src))
+      .slice(0, 8)
+    return imgs.length >= 2 ? imgs : BAND_GALLERY_FALLBACK
+  }, [galleryProducts])
 
   // Témoignages statiques de l'accueil (les avis clients réels s'affichent, eux,
   // sur la fiche produit concernée — pas ici).
@@ -234,7 +252,7 @@ export default function HomePage() {
       {/* ═══ BANDE SERVICE SUR MESURE ═══ */}
       <div className="bg-ivory section reveal-sec">
         <div className="container lun-band-inner">
-          <ImageCarousel className="lun-band-img" alt="Réalisation LUNARIA" images={BAND_GALLERY} />
+          <ImageCarousel className="lun-band-img" alt="Réalisation LUNARIA" images={bandGallery} />
           <div className="lun-band-copy">
             <div className="eyebrow" style={{ color: 'var(--gold)' }}>Décoration clé-en-main</div>
             <h2 className="display lun-band-title">Un projet sur mesure&nbsp;? <em className="it" style={{ color: 'var(--gold)' }}>Parlons-en.</em></h2>
