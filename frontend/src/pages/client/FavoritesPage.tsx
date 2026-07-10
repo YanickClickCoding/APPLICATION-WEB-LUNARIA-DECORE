@@ -6,6 +6,8 @@ import api from '@/services/api'
 import type { Product } from '@/types'
 import ProductCard from '@/components/product/ProductCard'
 import { AccountSidebar } from './AccountPage'
+import { useClientPaging } from '@/hooks/useClientPaging'
+import Pagination from '@/components/admin/Pagination'
 
 export default function FavoritesPage() {
   const navigate = useNavigate()
@@ -19,6 +21,7 @@ export default function FavoritesPage() {
     },
     enabled: !!user,
   })
+  const { page, setPage, totalPages, pageItems, total } = useClientPaging(products ?? [], 12)
 
   return (
     <div className="lun-acc">
@@ -37,9 +40,12 @@ export default function FavoritesPage() {
           // Mêmes dimensions/comportement que la grille de la boutique : on
           // réutilise .grid.grid-3 (3 col. → 2 → 1 selon la largeur, comme le
           // catalogue), au lieu d'une grille favoris ad hoc.
-          <div className="grid grid-3" style={{ gap: 22 }}>
-            {products.map((p) => <ProductCard key={p._id} product={p} />)}
-          </div>
+          <>
+            <div className="grid grid-3" style={{ gap: 22 }}>
+              {pageItems.map((p) => <ProductCard key={p._id} product={p} />)}
+            </div>
+            <Pagination page={page} totalPages={totalPages} onChange={setPage} total={total} pageSize={12} />
+          </>
         )}
       </div>
       <style>{`

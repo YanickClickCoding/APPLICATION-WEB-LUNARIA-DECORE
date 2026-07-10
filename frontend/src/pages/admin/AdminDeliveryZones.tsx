@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Icon from '@/components/ui/Icon'
 import { useToastStore } from '@/stores/useToastStore'
+import Pagination from '@/components/admin/Pagination'
 import {
   deliveryZonesService,
   type DeliveryZone,
@@ -40,6 +41,8 @@ export default function AdminDeliveryZones() {
   const [seeding, setSeeding] = useState(false)
   // Recherche locale dans le tableau des zones (nom + alias, accent-insensible)
   const [zoneSearch, setZoneSearch] = useState('')
+  const [zonePage, setZonePage] = useState(1)
+  const ZONES_PER_PAGE = 15
 
   // Modale zone
   const [modalOpen, setModalOpen] = useState(false)
@@ -171,6 +174,12 @@ export default function AdminDeliveryZones() {
 
   const inputLbl = { display: 'flex', flexDirection: 'column' as const, gap: 6, fontSize: 14, fontWeight: 600 }
   const activeCount = zones.filter((z) => z.isActive).length
+  // Nombre de zones après filtre de recherche (pour la pagination).
+  const zonesFilteredCount = (() => {
+    const q = norm(zoneSearch.trim())
+    return q ? zones.filter((z) => norm(z.name).includes(q) || (z.aliases ?? []).some((a) => norm(a).includes(q))).length : zones.length
+  })()
+  const zonesTotalPages = Math.max(1, Math.ceil(zonesFilteredCount / ZONES_PER_PAGE))
 
   const formPreview = preview(Number(form.baseFee) || 0, Number(form.litersEstimate) || 0, settings)
 
@@ -282,11 +291,13 @@ export default function AdminDeliveryZones() {
           if (zoneSearch && filtered.length === 0) {
             return <div style={{ padding: '28px 24px', textAlign: 'center', color: 'var(--muted)' }}>Aucune zone ne correspond à « {zoneSearch} ».</div>
           }
-          return filtered.map((z, i) => {
+          const pageStart = (Math.min(zonePage, Math.max(1, Math.ceil(filtered.length / ZONES_PER_PAGE))) - 1) * ZONES_PER_PAGE
+          const paged = filtered.slice(pageStart, pageStart + ZONES_PER_PAGE)
+          return paged.map((z, i) => {
             // Surligne la ligne quand une recherche est active (correspondance).
             const match = q.length > 0
             return (
-          <div key={z._id} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 90px 90px', alignItems: 'center', padding: '14px 24px', borderBottom: i < filtered.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14, background: match ? 'var(--coral-soft)' : 'transparent' }}>
+          <div key={z._id} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 90px 90px', alignItems: 'center', padding: '14px 24px', borderBottom: i < paged.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14, background: match ? 'var(--coral-soft)' : 'transparent' }}>
             <div>
               <div className="serif" style={{ fontSize: 16, fontWeight: 600 }}>{z.name}</div>
               {z.aliases?.length > 0 && (
@@ -308,6 +319,8 @@ export default function AdminDeliveryZones() {
           })
         })()}
       </div>
+
+      <Pagination page={Math.min(zonePage, zonesTotalPages)} totalPages={zonesTotalPages} onChange={setZonePage} total={zonesFilteredCount} pageSize={ZONES_PER_PAGE} />
 
       {modalOpen && (
         <div role="dialog" aria-modal="true" aria-label="Zone de livraison" style={{ position: 'fixed', inset: 0, background: 'rgba(43,20,36,.55)', zIndex: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>

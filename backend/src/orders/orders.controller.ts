@@ -54,8 +54,9 @@ export class OrdersController {
     @Query('page') page: number,
     @Query('limit') limit: number,
     @Query('status') status: string,
+    @Query('search') search: string,
   ) {
-    return this.ordersService.findAll(page, limit, status);
+    return this.ordersService.findAll(page, limit, status, search);
   }
 
   @UseGuards(RolesGuard)

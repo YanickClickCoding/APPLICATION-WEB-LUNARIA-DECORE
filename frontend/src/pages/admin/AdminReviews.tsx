@@ -1,7 +1,10 @@
+import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
 import api from '@/services/api'
 import { useToastStore } from '@/stores/useToastStore'
+import { useClientPaging } from '@/hooks/useClientPaging'
+import Pagination from '@/components/admin/Pagination'
 import type { Review } from '@/types'
 
 function Stars({ value }: { value: number }) {
@@ -36,10 +39,21 @@ export default function AdminReviews() {
     onSuccess: (_d, v) => { qc.invalidateQueries({ queryKey: ['admin-reviews'] }); toast.success(v.action === 'approve' ? 'Avis approuvé' : 'Avis refusé') },
   })
 
+  const [search, setSearch] = useState('')
   const reviews = data ?? []
   const pending = reviews.filter((r) => r.status === 'EN_ATTENTE')
   const approved = reviews.filter((r) => r.status === 'APPROUVE')
-  const ordered = [...pending, ...reviews.filter((r) => r.status !== 'EN_ATTENTE')]
+  const orderedAll = [...pending, ...reviews.filter((r) => r.status !== 'EN_ATTENTE')]
+
+  // Recherche live : nom du client, titre ou contenu du commentaire.
+  const q = search.trim().toLowerCase()
+  const filtered = !q ? orderedAll : orderedAll.filter((r) => {
+    const c = r.client as { firstName?: string; lastName?: string } | undefined
+    const who = `${c?.firstName ?? ''} ${c?.lastName ?? ''}`.toLowerCase()
+    return who.includes(q) || (r.title ?? '').toLowerCase().includes(q) || (r.comment ?? '').toLowerCase().includes(q)
+  })
+
+  const { page, setPage, totalPages, pageItems: ordered, total } = useClientPaging(filtered, 10)
 
   return (
     <div>
@@ -58,12 +72,17 @@ export default function AdminReviews() {
         </div>
       </div>
 
+      <div style={{ position: 'relative', maxWidth: 360, marginBottom: 18 }}>
+        <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', display: 'flex' }}><Icon name="search" size={16} color="var(--muted-2)" /></span>
+        <input className="field" style={{ paddingLeft: 40 }} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher un avis (client, texte)…" />
+      </div>
+
       {isLoading ? (
         <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--muted)' }}>Chargement…</div>
-      ) : reviews.length === 0 ? (
+      ) : filtered.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', padding: '60px 0', color: 'var(--muted)' }}>
           <Icon name="star" size={40} color="var(--line)" style={{ margin: '0 auto 12px' }} />
-          <div>Aucun avis pour l'instant</div>
+          <div>{search ? 'Aucun avis pour cette recherche' : "Aucun avis pour l'instant"}</div>
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -112,6 +131,8 @@ export default function AdminReviews() {
           })}
         </div>
       )}
+
+      <Pagination page={page} totalPages={totalPages} onChange={setPage} total={total} pageSize={10} />
     </div>
   )
 }

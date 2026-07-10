@@ -6,6 +6,8 @@ import api from '@/services/api'
 import { useToastStore } from '@/stores/useToastStore'
 import type { DecorationPlanning, PlanningStatus } from '@/types'
 import { AccountSidebar } from './AccountPage'
+import { useClientPaging } from '@/hooks/useClientPaging'
+import Pagination from '@/components/admin/Pagination'
 
 const EVENT_TYPES = ['Mariage', 'Anniversaire', 'Saint-Valentin', 'Baptême', 'Cérémonie', 'Autre']
 
@@ -33,7 +35,8 @@ export default function PlanningPage() {
     queryKey: ['my-plannings'],
     queryFn: () => api.get('/planning').then((r) => r.data),
   })
-  const events = data?.data ?? []
+  const allEvents = data?.data ?? []
+  const { page, setPage, totalPages, pageItems: events, total } = useClientPaging(allEvents, 10)
 
   const submit = useMutation({
     mutationFn: () => api.post('/planning', {
@@ -139,6 +142,7 @@ export default function PlanningPage() {
             ))}
           </div>
         )}
+        {allEvents.length > 0 && <Pagination page={page} totalPages={totalPages} onChange={setPage} total={total} pageSize={10} />}
       </div>
       <style>{`@keyframes lun-spin { to { transform: rotate(360deg); } }`}</style>
     </div>

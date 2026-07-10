@@ -6,6 +6,8 @@ import { blogService } from '@/services/blog.service'
 import { productsService } from '@/services/products.service'
 import { useToastStore } from '@/stores/useToastStore'
 import { isBadImageUrl } from '@/utils/isImageUrl'
+import { useClientPaging } from '@/hooks/useClientPaging'
+import Pagination from '@/components/admin/Pagination'
 import type { BlogPost } from '@/types'
 
 const lbl = { fontSize: 12.5, fontWeight: 600 as const, color: 'var(--muted)', marginBottom: 6, display: 'block' }
@@ -152,6 +154,7 @@ export default function AdminBlog() {
   const rows = (posts ?? []).filter((p) =>
     !search || p.title.toLowerCase().includes(search.toLowerCase()),
   )
+  const { page, setPage, totalPages, pageItems: pageRows, total } = useClientPaging(rows, 12)
 
   return (
     <div>
@@ -179,7 +182,7 @@ export default function AdminBlog() {
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 18 }}>
-          {rows.map((p) => (
+          {pageRows.map((p) => (
             <div key={p._id} className="card" style={{ overflow: 'hidden', boxShadow: 'var(--sh-sm)' }}>
               <div style={{ position: 'relative', aspectRatio: '16/10', background: 'var(--ivory-2)' }}>
                 {p.coverImage
@@ -206,6 +209,8 @@ export default function AdminBlog() {
           ))}
         </div>
       )}
+
+      <Pagination page={page} totalPages={totalPages} onChange={setPage} total={total} pageSize={12} />
 
       {editing && (
         <PostForm post={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />

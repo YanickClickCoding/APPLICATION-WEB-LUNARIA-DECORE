@@ -173,8 +173,14 @@ export class OrdersService {
     return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
   }
 
-  async findAll(page = 1, limit = 20, status?: string) {
-    const query = status ? { status } : {};
+  async findAll(page = 1, limit = 20, status?: string, search?: string) {
+    const query: Record<string, unknown> = {};
+    if (status) query.status = status;
+    if (search?.trim()) {
+      // Recherche par numéro de commande (échappe les caractères regex — anti-injection).
+      const safe = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      query.orderNumber = { $regex: safe, $options: 'i' };
+    }
     const skip = (page - 1) * limit;
     const total = await this.orderModel.countDocuments(query);
     const data = await this.orderModel

@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '@/services/api'
+import Icon from '@/components/ui/Icon'
 import { useToastStore } from '@/stores/useToastStore'
+import Pagination from '@/components/admin/Pagination'
 import type { Payment, User } from '@/types'
 
 const fmt = (n: number) => {
@@ -16,7 +18,14 @@ const STATUS_COLORS: Record<string, string> = {
   EN_ATTENTE: 'var(--gold)', EN_COURS: 'var(--gold)', CONFIRME: '#3ec47a', ECHOUE: 'var(--coral)', REMBOURSE: 'var(--muted)',
 }
 const TYPE_LABELS: Record<string, string> = { COMMANDE: 'Total', ACOMPTE: 'Acompte', SOLDE: 'Solde' }
-const FILTERS: [string, string][] = [['', 'Tous'], ['CONFIRME', 'Réussis'], ['EN_COURS', 'En attente'], ['ECHOUE', 'Échoués']]
+const FILTERS: [string, string][] = [
+  ['', 'Tous'],
+  ['EN_ATTENTE', 'En attente'],
+  ['CONFIRME', 'Réussis'],
+  ['ECHOUE', 'Échoués'],
+  ['REMBOURSE', 'Remboursés'],
+]
+const PAGE_SIZE = 20
 
 interface AdminPayment extends Payment {
   client?: Pick<User, 'firstName' | 'lastName' | 'phone'>
@@ -33,15 +42,19 @@ export default function AdminPayments() {
   const qc = useQueryClient()
   const toast = useToastStore()
   const [statusFilter, setStatusFilter] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
 
   const { data: stats } = useQuery<PayStats>({
     queryKey: ['admin-pay-stats'],
     queryFn: () => api.get<PayStats>('/payments/admin/stats').then((r) => r.data),
   })
   const { data, isLoading } = useQuery({
-    queryKey: ['admin-payments', statusFilter],
-    queryFn: () => api.get('/payments/admin/all', { params: { page: 1, limit: 50, status: statusFilter || undefined } }).then((r) => r.data),
+    queryKey: ['admin-payments', statusFilter, page],
+    queryFn: () => api.get('/payments/admin/all', { params: { page, limit: PAGE_SIZE, status: statusFilter || undefined } }).then((r) => r.data),
   })
+
+  const applyFilter = (v: string) => { setStatusFilter(v); setPage(1) }
 
   const confirm = useMutation({
     mutationFn: (id: string) => api.patch(`/payments/${id}/confirm`),
@@ -54,7 +67,15 @@ export default function AdminPayments() {
     onError: () => toast.error('Erreur', 'Remboursement impossible'),
   })
 
-  const rows: AdminPayment[] = data?.data ?? []
+  const allRows: AdminPayment[] = data?.data ?? []
+  const total: number = data?.total ?? 0
+  const totalPages: number = data?.totalPages ?? 1
+  // Recherche live (filtre les lignes de la page courante par n° commande / client).
+  const q = search.trim().toLowerCase()
+  const rows = !q ? allRows : allRows.filter((p) => {
+    const who = `${p.client?.firstName ?? ''} ${p.client?.lastName ?? ''}`.toLowerCase()
+    return (p.order?.orderNumber ?? '').toLowerCase().includes(q) || who.includes(q)
+  })
 
   const kpis: [string, string, string][] = [
     ['Encaissé', fmt(stats?.collected ?? 0), 'var(--coral)'],
@@ -70,9 +91,14 @@ export default function AdminPayments() {
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {FILTERS.map(([v, l]) => (
-            <button key={v} type="button" onClick={() => setStatusFilter(v)} aria-pressed={statusFilter === v} className={`chip ${statusFilter === v ? 'chip-active' : ''}`} style={{ fontSize: 12.5, padding: '7px 14px', cursor: 'pointer', font: 'inherit' }}>{l}</button>
+            <button key={v} type="button" onClick={() => applyFilter(v)} aria-pressed={statusFilter === v} className={`chip ${statusFilter === v ? 'chip-active' : ''}`} style={{ fontSize: 12.5, padding: '7px 14px', cursor: 'pointer', font: 'inherit' }}>{l}</button>
           ))}
         </div>
+      </div>
+
+      <div style={{ position: 'relative', maxWidth: 360, marginBottom: 18 }}>
+        <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', display: 'flex' }}><Icon name="search" size={16} color="var(--muted-2)" /></span>
+        <input className="field" style={{ paddingLeft: 40 }} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher (n° commande, client)…" />
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16, marginBottom: 22 }}>
@@ -91,7 +117,7 @@ export default function AdminPayments() {
         {isLoading ? (
           <div style={{ padding: '48px 24px', textAlign: 'center', color: 'var(--muted)' }}>Chargement…</div>
         ) : rows.length === 0 ? (
-          <div style={{ padding: '48px 24px', textAlign: 'center', color: 'var(--muted)' }}>Aucun paiement {statusFilter ? 'pour ce filtre' : ''}.</div>
+          <div style={{ padding: '48px 24px', textAlign: 'center', color: 'var(--muted)' }}>Aucun paiement {search ? 'pour cette recherche' : statusFilter ? 'pour ce filtre' : ''}.</div>
         ) : rows.map((p, i) => (
           <div key={p._id} style={{ display: 'grid', gridTemplateColumns: '90px 120px 1fr 130px 90px 120px 120px 110px', alignItems: 'center', padding: '14px 24px', borderBottom: i < rows.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 13.5 }}>
             <span style={{ color: 'var(--muted)' }}>{fmtDate(p.createdAt)}</span>
@@ -112,6 +138,8 @@ export default function AdminPayments() {
           </div>
         ))}
       </div>
+
+      <Pagination page={page} totalPages={totalPages} onChange={setPage} total={total} pageSize={PAGE_SIZE} />
     </div>
   )
 }

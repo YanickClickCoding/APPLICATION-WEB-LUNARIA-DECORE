@@ -5,6 +5,7 @@ import api from '@/services/api'
 import { useToastStore } from '@/stores/useToastStore'
 import type { DecorationPlanning, PlanningStatus } from '@/types'
 import { clickable } from '@/hooks/useClickable'
+import Pagination from '@/components/admin/Pagination'
 
 const fmt = (n?: number) => (n != null ? n.toLocaleString('fr-FR') + ' F' : '—')
 const fmtDate = (d?: string) => (d ? new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—')
@@ -17,7 +18,18 @@ const STATUS_COLOR: Record<string, string> = {
   EN_ATTENTE: 'var(--coral)', DEVIS_ENVOYE: 'var(--gold)', DEVIS_ACCEPTE: '#3ec47a', DEVIS_REFUSE: 'var(--muted)',
   CONFIRME: '#3ec47a', EN_COURS: 'var(--night)', TERMINE: '#3ec47a', ANNULE: 'var(--muted)',
 }
-const FILTERS: [string, string][] = [['', 'Toutes'], ['EN_ATTENTE', 'À chiffrer'], ['DEVIS_ENVOYE', 'En attente client'], ['DEVIS_ACCEPTE', 'Acceptées']]
+const FILTERS: [string, string][] = [
+  ['', 'Toutes'],
+  ['EN_ATTENTE', 'À chiffrer'],
+  ['DEVIS_ENVOYE', 'En attente client'],
+  ['DEVIS_ACCEPTE', 'Acceptées'],
+  ['DEVIS_REFUSE', 'Refusées'],
+  ['CONFIRME', 'Confirmées'],
+  ['EN_COURS', 'En cours'],
+  ['TERMINE', 'Terminées'],
+  ['ANNULE', 'Annulées'],
+]
+const PAGE_SIZE = 20
 // Statuts que l'admin peut appliquer après acceptation du devis.
 const ADVANCE: Record<string, { next: string; label: string }> = {
   DEVIS_ACCEPTE: { next: 'CONFIRME', label: 'Confirmer le projet' },
@@ -176,28 +188,43 @@ function PlanningDetail({ id, onBack }: { id: string; onBack: () => void }) {
 export default function AdminPlanning() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
 
   const { data, isLoading } = useQuery({
-    queryKey: ['admin-plannings', statusFilter],
-    queryFn: () => api.get('/planning/admin/all', { params: { page: 1, limit: 50, status: statusFilter || undefined } }).then((r) => r.data),
+    queryKey: ['admin-plannings', statusFilter, page],
+    queryFn: () => api.get('/planning/admin/all', { params: { page, limit: PAGE_SIZE, status: statusFilter || undefined } }).then((r) => r.data),
   })
 
   if (selectedId) return <PlanningDetail id={selectedId} onBack={() => setSelectedId(null)} />
 
-  const rows: DecorationPlanning[] = data?.data ?? []
+  const allRows: DecorationPlanning[] = data?.data ?? []
+  const total: number = data?.total ?? 0
+  const totalPages: number = data?.totalPages ?? 1
+  const applyFilter = (v: string) => { setStatusFilter(v); setPage(1) }
+  // Recherche live sur la page courante : n° de planning, client, type d'événement.
+  const q = search.trim().toLowerCase()
+  const rows = !q ? allRows : allRows.filter((p) => {
+    const who = `${p.client?.firstName ?? ''} ${p.client?.lastName ?? ''}`.toLowerCase()
+    return (p.planningNumber ?? '').toLowerCase().includes(q) || who.includes(q) || (p.eventType ?? '').toLowerCase().includes(q)
+  })
 
   return (
     <div className="lun-admin-page">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 22, gap: 14, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, gap: 14, flexWrap: 'wrap' }}>
         <div>
           <h1 className="display" style={{ fontSize: 36, margin: 0 }}>Devis & planifications</h1>
-          <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>{data?.total ?? 0} demande{(data?.total ?? 0) > 1 ? 's' : ''}</div>
+          <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>{total} demande{total > 1 ? 's' : ''}</div>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {FILTERS.map(([v, l]) => (
-            <span key={v} onClick={() => setStatusFilter(v)} className={`chip ${statusFilter === v ? 'chip-active' : ''}`} style={{ fontSize: 12.5, padding: '7px 14px' }}>{l}</span>
-          ))}
+        <div style={{ position: 'relative', minWidth: 240, flex: '0 1 300px' }}>
+          <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', display: 'flex' }}><Icon name="search" size={16} color="var(--muted-2)" /></span>
+          <input className="field" style={{ paddingLeft: 40 }} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher (réf., client, événement)…" />
         </div>
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>
+        {FILTERS.map(([v, l]) => (
+          <span key={v} onClick={() => applyFilter(v)} className={`chip ${statusFilter === v ? 'chip-active' : ''}`} style={{ fontSize: 12.5, padding: '7px 14px', cursor: 'pointer' }}>{l}</span>
+        ))}
       </div>
       <div className="lun-table" style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-lg)', overflow: 'hidden' }}>
         <div style={{ display: 'grid', gridTemplateColumns: '140px 1.2fr 1fr 110px 130px 140px 40px', padding: '14px 24px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--line-2)' }}>
@@ -206,7 +233,7 @@ export default function AdminPlanning() {
         {isLoading ? (
           <div style={{ padding: '48px 24px', textAlign: 'center', color: 'var(--muted)' }}>Chargement…</div>
         ) : rows.length === 0 ? (
-          <div style={{ padding: '48px 24px', textAlign: 'center', color: 'var(--muted)' }}>Aucune demande {statusFilter ? 'pour ce filtre' : ''}.</div>
+          <div style={{ padding: '48px 24px', textAlign: 'center', color: 'var(--muted)' }}>Aucune demande {search ? 'pour cette recherche' : statusFilter ? 'pour ce filtre' : ''}.</div>
         ) : rows.map((p, i) => (
           <div key={p._id} {...clickable(() => setSelectedId(p._id), `Planning ${p.planningNumber}`)} style={{ display: 'grid', gridTemplateColumns: '140px 1.2fr 1fr 110px 130px 140px 40px', alignItems: 'center', padding: '15px 24px', borderBottom: i < rows.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14, cursor: 'pointer' }}>
             <span className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>{p.planningNumber}</span>
@@ -219,6 +246,8 @@ export default function AdminPlanning() {
           </div>
         ))}
       </div>
+
+      <Pagination page={page} totalPages={totalPages} onChange={setPage} total={total} pageSize={PAGE_SIZE} />
     </div>
   )
 }

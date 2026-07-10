@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import Icon from '@/components/ui/Icon'
 import api from '@/services/api'
 import { productsService } from '@/services/products.service'
+import { useClientPaging } from '@/hooks/useClientPaging'
+import Pagination from '@/components/admin/Pagination'
 import type { Product } from '@/types'
 
 interface Movement {
@@ -26,6 +28,7 @@ export default function AdminStock() {
 
   const [modalOpen, setModalOpen] = useState(false)
   const [form, setForm] = useState({ product: '', type: 'IN' as 'IN' | 'OUT' | 'ADJUST', quantity: '1', reason: '' })
+  const [search, setSearch] = useState('')
 
   const load = async () => {
     setLoading(true)
@@ -72,9 +75,15 @@ export default function AdminStock() {
     }
   }
 
+  const filteredProducts = products.filter((p) =>
+    !search || p.name.toLowerCase().includes(search.toLowerCase()),
+  )
+  const prodPaging = useClientPaging(filteredProducts, 15)
+  const movePaging = useClientPaging(movements, 15)
+
   return (
     <div className="lun-admin-page">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 22, gap: 14, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, gap: 14, flexWrap: 'wrap' }}>
         <div>
           <h1 className="display" style={{ fontSize: 36, margin: 0 }}>Gestion du stock</h1>
           <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>{products.length} produit{products.length > 1 ? 's' : ''} · {lowStock.length} en alerte</div>
@@ -82,6 +91,11 @@ export default function AdminStock() {
         <button className="btn btn-primary" onClick={() => openMovement()} style={{ whiteSpace: 'nowrap' }}>
           <Icon name="plus" size={17} color="#fff" /> Mouvement de stock
         </button>
+      </div>
+
+      <div style={{ position: 'relative', maxWidth: 360, marginBottom: 18 }}>
+        <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', display: 'flex' }}><Icon name="search" size={16} color="var(--muted-2)" /></span>
+        <input className="field" style={{ paddingLeft: 40 }} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher un produit…" />
       </div>
 
       {error && (
@@ -109,10 +123,10 @@ export default function AdminStock() {
         <div style={{ display: 'grid', gridTemplateColumns: '2.4fr 1fr 1fr 130px', padding: '14px 24px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--line-2)' }}>
           <span>Produit</span><span>Stock</span><span>Seuil</span><span></span>
         </div>
-        {products.map((p, i) => {
+        {prodPaging.pageItems.map((p, i) => {
           const low = (p.stock ?? 0) <= ((p as any).lowStockThreshold ?? 5)
           return (
-            <div key={p._id} style={{ display: 'grid', gridTemplateColumns: '2.4fr 1fr 1fr 130px', alignItems: 'center', padding: '12px 24px', borderBottom: i < products.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14 }}>
+            <div key={p._id} style={{ display: 'grid', gridTemplateColumns: '2.4fr 1fr 1fr 130px', alignItems: 'center', padding: '12px 24px', borderBottom: i < prodPaging.pageItems.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14 }}>
               <span className="serif" style={{ fontSize: 16, fontWeight: 600 }}>{p.name}</span>
               <span style={{ fontWeight: 700, color: low ? 'var(--coral)' : 'var(--ink)' }}>{p.stock ?? 0}{low && ' ⚠'}</span>
               <span style={{ color: 'var(--muted)' }}>{(p as any).lowStockThreshold ?? 5}</span>
@@ -120,8 +134,9 @@ export default function AdminStock() {
             </div>
           )
         })}
-        {!loading && products.length === 0 && <div style={{ padding: 24, color: 'var(--muted)' }}>Aucun produit</div>}
+        {!loading && filteredProducts.length === 0 && <div style={{ padding: 24, color: 'var(--muted)' }}>{search ? 'Aucun produit pour cette recherche' : 'Aucun produit'}</div>}
       </div>
+      <Pagination page={prodPaging.page} totalPages={prodPaging.totalPages} onChange={prodPaging.setPage} total={prodPaging.total} pageSize={15} />
 
       {/* Historique des mouvements */}
       <h2 className="display" style={{ fontSize: 22, margin: '0 0 14px' }}>Historique des mouvements</h2>
@@ -129,8 +144,8 @@ export default function AdminStock() {
         <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 1.5fr', padding: '14px 24px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--line-2)' }}>
           <span>Produit</span><span>Type</span><span>Qté</span><span>Stock après</span><span>Date</span>
         </div>
-        {movements.map((m, i) => (
-          <div key={m._id} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 1.5fr', alignItems: 'center', padding: '12px 24px', borderBottom: i < movements.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14 }}>
+        {movePaging.pageItems.map((m, i) => (
+          <div key={m._id} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 1.5fr', alignItems: 'center', padding: '12px 24px', borderBottom: i < movePaging.pageItems.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14 }}>
             <span>{typeof m.product === 'object' ? m.product?.name : '—'}</span>
             <span className="tag" style={{ background: 'var(--ivory-2)', color: TYPE_COLOR[m.type], fontWeight: 700, justifySelf: 'start' }}>{TYPE_LABEL[m.type]}</span>
             <span style={{ fontWeight: 600 }}>{m.type === 'OUT' ? '−' : m.type === 'IN' ? '+' : '='}{m.quantity}</span>
@@ -140,6 +155,7 @@ export default function AdminStock() {
         ))}
         {!loading && movements.length === 0 && <div style={{ padding: 24, color: 'var(--muted)' }}>Aucun mouvement enregistré</div>}
       </div>
+      <Pagination page={movePaging.page} totalPages={movePaging.totalPages} onChange={movePaging.setPage} total={movePaging.total} pageSize={15} />
 
       {/* Modal mouvement */}
       {modalOpen && (

@@ -4,6 +4,8 @@ import Icon from '@/components/ui/Icon'
 import { productsService } from '@/services/products.service'
 import api from '@/services/api'
 import { isBadImageUrl } from '@/utils/isImageUrl'
+import { useDebounce } from '@/hooks/useDebounce'
+import Pagination from '@/components/admin/Pagination'
 import type { Category, Product } from '@/types'
 
 type ProductStatus = 'ACTIF' | 'RUPTURE' | 'BROUILLON'
@@ -48,6 +50,8 @@ export default function AdminProducts() {
   const [categoryFilter, setCategoryFilter] = useState<string>('')
   // Arrivée depuis la recherche globale admin (?q=...) : pré-remplit le filtre texte.
   const [search, setSearch] = useState(searchParams.get('q') ?? '')
+  // Recherche « au fur et à mesure » : requête serveur 300 ms après la frappe.
+  const debouncedSearch = useDebounce(search, 300)
 
   // Tri (aligné sur le catalogue public)
   const [sort, setSort] = useState<SortKey>('recent')
@@ -123,7 +127,7 @@ export default function AdminProducts() {
     setError(null)
     try {
       const categoryParam = categoryFilter || undefined
-      const res = await productsService.getAll({ category: categoryParam, search: search || undefined, page, limit, sort })
+      const res = await productsService.getAll({ category: categoryParam, search: debouncedSearch || undefined, page, limit, sort })
       // productsService renvoie { data, total, page, limit, totalPages }
       // Axios: res.data est déjà le payload
       const payload = res.data as any
@@ -141,7 +145,10 @@ export default function AdminProducts() {
   useEffect(() => {
     load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, categoryFilter, sort, search])
+  }, [page, categoryFilter, sort, debouncedSearch])
+
+  // Un changement de recherche/filtre/tri renvoie à la page 1.
+  useEffect(() => { setPage(1) }, [debouncedSearch, categoryFilter, sort])
 
   // Ferme le menu de tri au clic extérieur ou à Échap
   useEffect(() => {
@@ -473,15 +480,7 @@ export default function AdminProducts() {
 
       {/* Pagination — toujours affichée */}
       <div className="lun-pager-spacer" />
-      <div className="lun-pager-sticky">
-        <button className="btn btn-ghost" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
-          ← Précédent
-        </button>
-        <span style={{ color: 'var(--muted)' }}>Page {page} / {totalPages}</span>
-        <button className="btn btn-ghost" disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>
-          Suivant →
-        </button>
-      </div>
+      <Pagination page={page} totalPages={totalPages} onChange={setPage} total={total} pageSize={limit} />
 
       {/* Modal */}
       {modalOpen && (

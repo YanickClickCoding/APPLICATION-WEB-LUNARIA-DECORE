@@ -3,6 +3,8 @@ import Icon from '@/components/ui/Icon'
 import api from '@/services/api'
 import { productsService } from '@/services/products.service'
 import { isBadImageUrl } from '@/utils/isImageUrl'
+import { useClientPaging } from '@/hooks/useClientPaging'
+import Pagination from '@/components/admin/Pagination'
 import type { Category } from '@/types'
 
 export default function AdminCategories() {
@@ -14,6 +16,7 @@ export default function AdminCategories() {
   const [editing, setEditing] = useState<Category | null>(null)
   const [form, setForm] = useState({ name: '', description: '', image: '', order: '0', isActive: true })
   const [uploading, setUploading] = useState(false)
+  const [search, setSearch] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
 
   const load = async () => {
@@ -90,9 +93,14 @@ export default function AdminCategories() {
     }
   }
 
+  const filtered = categories.filter((c) =>
+    !search || `${c.name} ${c.slug ?? ''}`.toLowerCase().includes(search.toLowerCase()),
+  )
+  const { page, setPage, totalPages, pageItems: pageCats, total } = useClientPaging(filtered, 15)
+
   return (
     <div className="lun-admin-page">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 22, gap: 14, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, gap: 14, flexWrap: 'wrap' }}>
         <div>
           <h1 className="display" style={{ fontSize: 36, margin: 0 }}>Catégories</h1>
           <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>{categories.length} catégorie{categories.length > 1 ? 's' : ''}</div>
@@ -100,6 +108,11 @@ export default function AdminCategories() {
         <button className="btn btn-primary" onClick={openCreate} style={{ whiteSpace: 'nowrap' }}>
           <Icon name="plus" size={17} color="#fff" /> Nouvelle catégorie
         </button>
+      </div>
+
+      <div style={{ position: 'relative', maxWidth: 360, marginBottom: 18 }}>
+        <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', display: 'flex' }}><Icon name="search" size={16} color="var(--muted-2)" /></span>
+        <input className="field" style={{ paddingLeft: 40 }} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher une catégorie…" />
       </div>
 
       {error && (
@@ -119,10 +132,10 @@ export default function AdminCategories() {
         </div>
 
         {loading && categories.length === 0 && <div style={{ padding: 24, color: 'var(--muted)' }}>Chargement…</div>}
-        {!loading && categories.length === 0 && <div style={{ padding: 24, color: 'var(--muted)' }}>Aucune catégorie</div>}
+        {!loading && filtered.length === 0 && <div style={{ padding: 24, color: 'var(--muted)' }}>{search ? 'Aucune catégorie pour cette recherche' : 'Aucune catégorie'}</div>}
 
-        {categories.map((c, i) => (
-          <div key={c._id} style={{ display: 'grid', gridTemplateColumns: '56px 2fr 2fr 80px 100px 110px', alignItems: 'center', padding: '14px 24px', borderBottom: i < categories.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14 }}>
+        {pageCats.map((c, i) => (
+          <div key={c._id} style={{ display: 'grid', gridTemplateColumns: '56px 2fr 2fr 80px 100px 110px', alignItems: 'center', padding: '14px 24px', borderBottom: i < pageCats.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14 }}>
             <div style={{ width: 40, height: 40, borderRadius: 'var(--r-sm)', overflow: 'hidden', border: '1px solid var(--line-2)', background: 'var(--ivory-2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               {c.image
                 ? <img src={c.image} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -141,6 +154,8 @@ export default function AdminCategories() {
           </div>
         ))}
       </div>
+
+      <Pagination page={page} totalPages={totalPages} onChange={setPage} total={total} pageSize={15} />
 
       {modalOpen && (
         <div role="dialog" aria-modal="true" aria-label="Catégorie" style={{ position: 'fixed', inset: 0, background: 'rgba(43,20,36,.55)', zIndex: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>

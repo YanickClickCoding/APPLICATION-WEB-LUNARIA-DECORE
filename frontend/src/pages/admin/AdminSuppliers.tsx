@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import Icon from '@/components/ui/Icon'
 import api from '@/services/api'
+import { useClientPaging } from '@/hooks/useClientPaging'
+import Pagination from '@/components/admin/Pagination'
 
 interface Supplier {
   _id: string
@@ -22,6 +24,7 @@ export default function AdminSuppliers() {
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<Supplier | null>(null)
   const [form, setForm] = useState({ ...empty })
+  const [search, setSearch] = useState('')
 
   const load = async () => {
     setLoading(true)
@@ -74,9 +77,14 @@ export default function AdminSuppliers() {
     }
   }
 
+  const filtered = suppliers.filter((s) =>
+    !search || `${s.name} ${s.contactName ?? ''} ${s.phone ?? ''} ${s.email ?? ''}`.toLowerCase().includes(search.toLowerCase()),
+  )
+  const { page, setPage, totalPages, pageItems: pageSup, total } = useClientPaging(filtered, 15)
+
   return (
     <div className="lun-admin-page">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 22, gap: 14, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, gap: 14, flexWrap: 'wrap' }}>
         <div>
           <h1 className="display" style={{ fontSize: 36, margin: 0 }}>Fournisseurs</h1>
           <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>{suppliers.length} fournisseur{suppliers.length > 1 ? 's' : ''}</div>
@@ -84,6 +92,11 @@ export default function AdminSuppliers() {
         <button className="btn btn-primary" onClick={openCreate} style={{ whiteSpace: 'nowrap' }}>
           <Icon name="plus" size={17} color="#fff" /> Nouveau fournisseur
         </button>
+      </div>
+
+      <div style={{ position: 'relative', maxWidth: 360, marginBottom: 18 }}>
+        <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', display: 'flex' }}><Icon name="search" size={16} color="var(--muted-2)" /></span>
+        <input className="field" style={{ paddingLeft: 40 }} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher un fournisseur…" />
       </div>
 
       {error && (
@@ -96,10 +109,10 @@ export default function AdminSuppliers() {
         </div>
 
         {loading && suppliers.length === 0 && <div style={{ padding: 24, color: 'var(--muted)' }}>Chargement…</div>}
-        {!loading && suppliers.length === 0 && <div style={{ padding: 24, color: 'var(--muted)' }}>Aucun fournisseur</div>}
+        {!loading && filtered.length === 0 && <div style={{ padding: 24, color: 'var(--muted)' }}>{search ? 'Aucun fournisseur pour cette recherche' : 'Aucun fournisseur'}</div>}
 
-        {suppliers.map((s, i) => (
-          <div key={s._id} style={{ display: 'grid', gridTemplateColumns: '2fr 1.5fr 1.4fr 1.8fr 100px', alignItems: 'center', padding: '14px 24px', borderBottom: i < suppliers.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14 }}>
+        {pageSup.map((s, i) => (
+          <div key={s._id} style={{ display: 'grid', gridTemplateColumns: '2fr 1.5fr 1.4fr 1.8fr 100px', alignItems: 'center', padding: '14px 24px', borderBottom: i < pageSup.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14 }}>
             <span className="serif" style={{ fontSize: 17, fontWeight: 600 }}>{s.name}</span>
             <span style={{ color: 'var(--muted)' }}>{s.contactName || '—'}</span>
             <span style={{ color: 'var(--muted)' }}>{s.phone || '—'}</span>
@@ -111,6 +124,8 @@ export default function AdminSuppliers() {
           </div>
         ))}
       </div>
+
+      <Pagination page={page} totalPages={totalPages} onChange={setPage} total={total} pageSize={15} />
 
       {modalOpen && (
         <div role="dialog" aria-modal="true" aria-label="Fournisseur" style={{ position: 'fixed', inset: 0, background: 'rgba(43,20,36,.55)', zIndex: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>

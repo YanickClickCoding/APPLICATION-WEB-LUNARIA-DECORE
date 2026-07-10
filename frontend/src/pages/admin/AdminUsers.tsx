@@ -4,6 +4,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
 import api from '@/services/api'
 import { useToastStore } from '@/stores/useToastStore'
+import { useClientPaging } from '@/hooks/useClientPaging'
+import Pagination from '@/components/admin/Pagination'
 import type { User } from '@/types'
 
 const lbl = { fontSize: 12.5, fontWeight: 600 as const, color: 'var(--muted)', marginBottom: 6, display: 'block' }
@@ -77,9 +79,10 @@ export default function AdminUsers() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-users'] }) },
   })
 
-  const users = (data ?? []).filter((u) =>
+  const filtered = (data ?? []).filter((u) =>
     !search || `${u.firstName} ${u.lastName} ${u.phone} ${u.email ?? ''}`.toLowerCase().includes(search.toLowerCase()),
   )
+  const { page, setPage, totalPages, pageItems: users, total } = useClientPaging(filtered, 15)
 
   return (
     <div>
@@ -107,7 +110,7 @@ export default function AdminUsers() {
         {isLoading ? (
           <div style={{ padding: 28, textAlign: 'center', color: 'var(--muted)' }}>Chargement…</div>
         ) : users.length === 0 ? (
-          <div style={{ padding: 28, textAlign: 'center', color: 'var(--muted)' }}>Aucun client</div>
+          <div style={{ padding: 28, textAlign: 'center', color: 'var(--muted)' }}>{search ? 'Aucun client pour cette recherche' : 'Aucun client'}</div>
         ) : (
           users.map((u, i) => (
             <div key={u._id} style={{ display: 'grid', gridTemplateColumns: '2fr 1.4fr 1fr 110px 120px', alignItems: 'center', padding: '14px 24px', borderBottom: i < users.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14 }}>
@@ -135,6 +138,8 @@ export default function AdminUsers() {
           ))
         )}
       </div>
+
+      <Pagination page={page} totalPages={totalPages} onChange={setPage} total={total} pageSize={15} />
 
       {showForm && <AddClientForm onClose={() => setShowForm(false)} />}
     </div>

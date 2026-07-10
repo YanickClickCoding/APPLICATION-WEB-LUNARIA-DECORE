@@ -3,6 +3,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
 import api from '@/services/api'
 import { useToastStore } from '@/stores/useToastStore'
+import { useClientPaging } from '@/hooks/useClientPaging'
+import Pagination from '@/components/admin/Pagination'
 
 interface Promo {
   _id: string
@@ -86,6 +88,7 @@ export default function AdminPromos() {
   const toast = useToastStore()
   const [showForm, setShowForm] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
 
   const { data: promos, isLoading } = useQuery<Promo[]>({
     queryKey: ['admin-promos'],
@@ -107,11 +110,14 @@ export default function AdminPromos() {
     setTimeout(() => setCopied(null), 1500)
   }
 
-  const rows = promos ?? []
+  const filtered = (promos ?? []).filter((p) =>
+    !search || p.code.toLowerCase().includes(search.toLowerCase()),
+  )
+  const { page, setPage, totalPages, pageItems: rows, total } = useClientPaging(filtered, 12)
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, gap: 14 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, gap: 14 }}>
         <div>
           <div className="eyebrow">Marketing</div>
           <h1 className="display" style={{ fontSize: 36, margin: '6px 0 0' }}>Codes promo</h1>
@@ -121,12 +127,17 @@ export default function AdminPromos() {
         </button>
       </div>
 
+      <div style={{ position: 'relative', maxWidth: 360, marginBottom: 18 }}>
+        <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', display: 'flex' }}><Icon name="search" size={16} color="var(--muted-2)" /></span>
+        <input className="field" style={{ paddingLeft: 40 }} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher un code…" />
+      </div>
+
       {isLoading ? (
         <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--muted)' }}>Chargement…</div>
-      ) : rows.length === 0 ? (
+      ) : filtered.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', padding: '60px 0', color: 'var(--muted)' }}>
           <Icon name="tag" size={40} color="var(--line)" style={{ margin: '0 auto 12px' }} />
-          <div>Aucun code promo · <button onClick={() => setShowForm(true)} style={{ color: 'var(--coral)', textDecoration: 'underline', cursor: 'pointer', background: 'none', border: 'none' }}>Créer le premier</button></div>
+          <div>{search ? 'Aucun code pour cette recherche' : <>Aucun code promo · <button onClick={() => setShowForm(true)} style={{ color: 'var(--coral)', textDecoration: 'underline', cursor: 'pointer', background: 'none', border: 'none' }}>Créer le premier</button></>}</div>
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16 }}>
@@ -164,6 +175,8 @@ export default function AdminPromos() {
           ))}
         </div>
       )}
+
+      <Pagination page={page} totalPages={totalPages} onChange={setPage} total={total} pageSize={12} />
 
       {showForm && <PromoForm onClose={() => setShowForm(false)} />}
     </div>

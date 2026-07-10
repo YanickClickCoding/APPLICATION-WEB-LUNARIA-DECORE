@@ -6,6 +6,8 @@ import api from '@/services/api'
 import { useToastStore } from '@/stores/useToastStore'
 import type { Order, OrderStatus } from '@/types'
 import { clickable } from '@/hooks/useClickable'
+import { useDebounce } from '@/hooks/useDebounce'
+import Pagination from '@/components/admin/Pagination'
 
 const fmt = (n: number) => (n ?? 0).toLocaleString('fr-FR') + ' F'
 
@@ -18,7 +20,18 @@ const STATUS_COLORS: Record<string, string> = {
   EN_ATTENTE: 'var(--muted)', CONFIRME: '#3b82f6', EN_PREPARATION: 'var(--gold)',
   PRET: '#8b5cf6', EN_LIVRAISON: 'var(--coral)', LIVRE: '#3ec47a', ANNULE: '#ef4444',
 }
-const FILTERS: [string, string][] = [['', 'Toutes'], ['EN_ATTENTE', 'En attente'], ['EN_PREPARATION', 'En préparation'], ['EN_LIVRAISON', 'En route'], ['LIVRE', 'Livrées']]
+// Tous les états d'une commande sont proposés comme filtre (dans l'ordre du flux).
+const FILTERS: [string, string][] = [
+  ['', 'Toutes'],
+  ['EN_ATTENTE', 'En attente'],
+  ['CONFIRME', 'Confirmées'],
+  ['EN_PREPARATION', 'En préparation'],
+  ['PRET', 'Prêtes'],
+  ['EN_LIVRAISON', 'En route'],
+  ['LIVRE', 'Livrées'],
+  ['ANNULE', 'Annulées'],
+]
+const PAGE_SIZE = 20
 
 function fmtDate(d?: string) {
   return d ? new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'
@@ -157,29 +170,46 @@ export default function AdminOrders() {
   // direct depuis le dashboard et le bon fonctionnement du bouton « retour ».
   const { id: selectedId } = useParams<{ id: string }>()
   const [statusFilter, setStatusFilter] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  // Recherche « au fur et à mesure » : on interroge le serveur 300 ms après la
+  // dernière frappe (évite une requête par caractère).
+  const debouncedSearch = useDebounce(search, 300)
 
   const { data, isLoading } = useQuery({
-    queryKey: ['admin-orders', statusFilter],
-    queryFn: () => api.get('/orders/admin/all', { params: { page: 1, limit: 50, status: statusFilter || undefined } }).then((r) => r.data),
+    queryKey: ['admin-orders', statusFilter, debouncedSearch, page],
+    queryFn: () => api.get('/orders/admin/all', { params: { page, limit: PAGE_SIZE, status: statusFilter || undefined, search: debouncedSearch || undefined } }).then((r) => r.data),
   })
 
   if (selectedId) return <OrderDetail id={selectedId} onBack={() => navigate('/admin/commandes')} />
 
   const orders: Order[] = data?.data ?? []
+  const total: number = data?.total ?? 0
+  const totalPages: number = data?.totalPages ?? 1
+
+  // Change de filtre ou de recherche : on revient à la page 1.
+  const applyFilter = (v: string) => { setStatusFilter(v); setPage(1) }
+  const onSearch = (v: string) => { setSearch(v); setPage(1) }
 
   return (
     <div className="lun-admin-page">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 22, gap: 14, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, gap: 14, flexWrap: 'wrap' }}>
         <div>
           <h1 className="display" style={{ fontSize: 36, margin: 0 }}>Commandes</h1>
-          <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>{data?.total ?? 0} commande{(data?.total ?? 0) > 1 ? 's' : ''}</div>
+          <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>{total} commande{total > 1 ? 's' : ''}</div>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {FILTERS.map(([v, l]) => (
-            <span key={v} onClick={() => setStatusFilter(v)} className={`chip ${statusFilter === v ? 'chip-active' : ''}`} style={{ fontSize: 12.5, padding: '7px 14px' }}>{l}</span>
-          ))}
+        <div style={{ position: 'relative', minWidth: 260, flex: '0 1 320px' }}>
+          <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', display: 'flex' }}><Icon name="search" size={16} color="var(--muted-2)" /></span>
+          <input className="field" style={{ paddingLeft: 40 }} value={search} onChange={(e) => onSearch(e.target.value)} placeholder="Rechercher par n° de commande…" />
         </div>
       </div>
+
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>
+        {FILTERS.map(([v, l]) => (
+          <span key={v} onClick={() => applyFilter(v)} className={`chip ${statusFilter === v ? 'chip-active' : ''}`} style={{ fontSize: 12.5, padding: '7px 14px', cursor: 'pointer' }}>{l}</span>
+        ))}
+      </div>
+
       <div className="lun-table" style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-lg)', overflow: 'hidden' }}>
         <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr 1fr 120px 130px', padding: '14px 24px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--line-2)' }}>
           <span>Réf.</span><span>Client</span><span>Articles</span><span>Total</span><span>Statut</span>
@@ -187,7 +217,7 @@ export default function AdminOrders() {
         {isLoading ? (
           <div style={{ padding: '48px 24px', textAlign: 'center', color: 'var(--muted)' }}>Chargement…</div>
         ) : orders.length === 0 ? (
-          <div style={{ padding: '48px 24px', textAlign: 'center', color: 'var(--muted)' }}>Aucune commande {statusFilter ? 'pour ce filtre' : ''}.</div>
+          <div style={{ padding: '48px 24px', textAlign: 'center', color: 'var(--muted)' }}>Aucune commande {search ? 'pour cette recherche' : statusFilter ? 'pour ce filtre' : ''}.</div>
         ) : orders.map((o, i) => (
           <div key={o._id} {...clickable(() => navigate(`/admin/commandes/${o._id}`), `Commande ${o.orderNumber}`)} style={{ display: 'grid', gridTemplateColumns: '150px 1fr 1fr 120px 130px', alignItems: 'center', padding: '14px 24px', borderBottom: i < orders.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14, cursor: 'pointer' }}>
             <span className="mono" style={{ fontSize: 12.5, color: 'var(--muted)' }}>{o.orderNumber}</span>
@@ -198,6 +228,8 @@ export default function AdminOrders() {
           </div>
         ))}
       </div>
+
+      <Pagination page={page} totalPages={totalPages} onChange={setPage} total={total} pageSize={PAGE_SIZE} />
     </div>
   )
 }

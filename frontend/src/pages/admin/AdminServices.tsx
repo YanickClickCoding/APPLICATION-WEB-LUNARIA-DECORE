@@ -6,6 +6,8 @@ import api from '@/services/api'
 import { productsService } from '@/services/products.service'
 import { useToastStore } from '@/stores/useToastStore'
 import { isBadImageUrl } from '@/utils/isImageUrl'
+import { useClientPaging } from '@/hooks/useClientPaging'
+import Pagination from '@/components/admin/Pagination'
 import type { DecorationService, Category } from '@/types'
 
 const lbl = { fontSize: 12.5, fontWeight: 600 as const, color: 'var(--muted)', marginBottom: 6, display: 'block' }
@@ -180,6 +182,7 @@ export default function AdminServices() {
   const rows = (services ?? []).filter((s) =>
     !search || s.name.toLowerCase().includes(search.toLowerCase()),
   )
+  const { page, setPage, totalPages, pageItems: pageRows, total } = useClientPaging(rows, 12)
 
   return (
     <div>
@@ -207,7 +210,7 @@ export default function AdminServices() {
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 18 }}>
-          {rows.map((s) => (
+          {pageRows.map((s) => (
             <div key={s._id} className="card" style={{ overflow: 'hidden', boxShadow: 'var(--sh-sm)' }}>
               <div style={{ position: 'relative', aspectRatio: '4/3', background: 'var(--ivory-2)' }}>
                 {s.images?.[0]
@@ -237,6 +240,8 @@ export default function AdminServices() {
           ))}
         </div>
       )}
+
+      <Pagination page={page} totalPages={totalPages} onChange={setPage} total={total} pageSize={12} />
 
       {editing && (
         <ServiceForm service={editing === 'new' ? undefined : editing} categories={categories ?? []} onClose={() => setEditing(null)} />
