@@ -58,9 +58,9 @@ export default function ReviewModal({
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Donner mon avis" onClick={onClose}
+    <div role="dialog" aria-modal="true" aria-label="Donner mon avis"
       style={{ position: 'fixed', inset: 0, zIndex: 1200, background: 'rgba(43,20,36,.5)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-      <div onClick={(e) => e.stopPropagation()}
+      <div
         style={{ background: 'var(--paper)', borderRadius: 18, boxShadow: 'var(--sh-lg)', width: '100%', maxWidth: 460, padding: '26px 26px 22px', animation: 'lunPop .18s ease-out' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 6 }}>
           <div style={{ width: 46, height: 46, borderRadius: '50%', background: 'var(--coral-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

@@ -244,6 +244,16 @@ export default function AdminProducts() {
   const imageList = form.images.split(/[\n,]/).map((s) => s.trim()).filter(Boolean)
   const setImageList = (urls: string[]) => setForm((f) => ({ ...f, images: urls.join('\n') }))
 
+  // Un lien direct vers une IMAGE finit par .jpg/.png/… OU vient d'un hébergeur
+  // d'images connu (Cloudinary, Unsplash…). Un lien de PAGE (facebook.com/photo.php,
+  // instagram.com/p/…, un post) n'est PAS une image : il s'affichera cassé.
+  const isLikelyImageUrl = (u: string) => {
+    if (u.startsWith('/') || u.startsWith('data:image/')) return true // upload local
+    if (/\.(jpe?g|png|webp|gif|avif|svg)(\?|#|$)/i.test(u)) return true
+    return /(res\.cloudinary\.com|images\.unsplash\.com|cdn\.|imgur\.com\/[\w]+\.)/i.test(u)
+  }
+  const badImageUrls = imageList.filter((u) => /^https?:\/\//i.test(u) && !isLikelyImageUrl(u))
+
   const uploading = pendingPreviews.some((p) => p.status === 'uploading')
 
   const handleUpload = async (files: FileList | null) => {
@@ -480,7 +490,6 @@ export default function AdminProducts() {
       {/* Modal */}
       {modalOpen && (
         <div
-          onClick={() => setModalOpen(false)}
           role="dialog" aria-modal="true" aria-label="Produit"
           style={{
             position: 'fixed',
@@ -693,6 +702,12 @@ export default function AdminProducts() {
                     placeholder={'https://exemple.com/photo1.jpg\nhttps://exemple.com/photo2.jpg'}
                     style={{ resize: 'vertical', fontFamily: 'var(--mono)', fontSize: 12.5, width: '100%', marginTop: 8 }}
                   />
+                  {badImageUrls.length > 0 && (
+                    <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 'var(--r-sm)', background: '#fff4f4', border: '1px solid #f3c2c2', fontSize: 12.5, color: '#a12b2b', lineHeight: 1.5 }}>
+                      <strong>Ce lien n’est pas une image et ne s’affichera pas.</strong><br />
+                      Un lien de page Facebook / Instagram (ex.&nbsp;<code>facebook.com/photo.php?…</code>) est une <em>page web</em>, pas un fichier image. Le mieux&nbsp;: <strong>téléversez la photo</strong> avec le bouton « Cliquez ou glissez vos photos ici » ci-dessus. Sinon, faites clic droit sur l’image → « Copier l’adresse de l’image » (l’URL doit finir par <code>.jpg</code>, <code>.png</code> ou <code>.webp</code>).
+                    </div>
+                  )}
                 </details>
               </section>
             </div>
