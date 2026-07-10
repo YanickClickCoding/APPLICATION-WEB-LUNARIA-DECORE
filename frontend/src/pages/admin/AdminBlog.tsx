@@ -54,6 +54,17 @@ function PostForm({ post, onClose }: { post?: BlogPost; onClose: () => void }) {
     onError: () => toast.error('Erreur', 'Enregistrement impossible'),
   })
 
+  // Avertit si la couverture est un lien qui n'est PAS une image directe (ex.
+  // page facebook.com/photo.php). Un vrai lien image finit par .jpg/.png/… ou
+  // vient d'un hébergeur connu (Cloudinary, Unsplash, upload local).
+  const isLikelyImageUrl = (u: string) => {
+    if (u.startsWith('/') || u.startsWith('data:image/')) return true
+    if (/\.(jpe?g|png|webp|gif|avif|svg)(\?|#|$)/i.test(u)) return true
+    return /(res\.cloudinary\.com|images\.unsplash\.com|cdn\.|fbcdn\.net|imgur\.com\/[\w]+\.)/i.test(u)
+  }
+  const coverIsBadUrl =
+    /^https?:\/\//i.test(form.coverImage) && !isLikelyImageUrl(form.coverImage)
+
   return (
     <div role="dialog" aria-modal="true" aria-label="Article de blog"
       style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(43,20,36,.45)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
@@ -83,6 +94,24 @@ function PostForm({ post, onClose }: { post?: BlogPost; onClose: () => void }) {
               {uploading ? 'Téléversement…' : form.coverImage ? 'Changer l’image' : 'Ajouter une image'}
             </button>
             {uploadError && <p style={{ color: 'var(--coral)', fontSize: 12.5, marginTop: 6 }}>{uploadError}</p>}
+
+            {/* Repli : coller un lien direct vers une image (comme sur les produits) */}
+            <details style={{ marginTop: 12 }}>
+              <summary style={{ fontSize: 12.5, color: 'var(--muted)', cursor: 'pointer' }}>Ou coller une URL d’image</summary>
+              <input
+                className="field"
+                value={form.coverImage}
+                onChange={(e) => set('coverImage', e.target.value.trim())}
+                placeholder="https://exemple.com/photo.jpg"
+                style={{ fontFamily: 'var(--mono)', fontSize: 12.5, marginTop: 8 }}
+              />
+              {coverIsBadUrl && (
+                <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 'var(--r-sm)', background: '#fff4f4', border: '1px solid #f3c2c2', fontSize: 12.5, color: '#a12b2b', lineHeight: 1.5 }}>
+                  <strong>Ce lien n’est pas une image et ne s’affichera pas.</strong><br />
+                  Un lien de page Facebook / Instagram est une page web, pas un fichier image. Faites clic droit sur l’image → « Copier l’adresse de l’image » (l’URL doit finir par <code>.jpg</code>, <code>.png</code> ou <code>.webp</code>), ou téléversez la photo avec le bouton ci-dessus.
+                </div>
+              )}
+            </details>
           </div>
 
           <div><label style={lbl}>Tags (séparés par une virgule)</label><input className="field" value={form.tags} onChange={(e) => set('tags', e.target.value)} placeholder="saint-valentin, tendances, bougies" /></div>
