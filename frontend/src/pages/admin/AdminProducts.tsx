@@ -39,6 +39,7 @@ export default function AdminProducts() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [products, setProducts] = useState<Product[]>([])
+  const [total, setTotal] = useState(0)
   const [totalPages, setTotalPages] = useState(1)
 
   const [categories, setCategories] = useState<Category[]>([])
@@ -126,6 +127,7 @@ export default function AdminProducts() {
       // Axios: res.data est déjà le payload
       const payload = res.data as any
       setProducts(payload?.data ?? [])
+      setTotal(payload?.total ?? (payload?.data?.length ?? 0))
       setTotalPages(Math.max(1, payload?.totalPages ?? 1))
     } catch (e: any) {
       setError(e?.response?.data?.message ?? e?.message ?? 'Erreur chargement produits')
@@ -337,7 +339,7 @@ export default function AdminProducts() {
             Produits
           </h1>
           <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>
-            {products.length} · gestion CRUD
+            {total}
           </div>
         </div>
 
