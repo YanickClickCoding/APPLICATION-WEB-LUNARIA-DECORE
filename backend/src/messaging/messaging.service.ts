@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import {
@@ -68,6 +72,22 @@ export class MessagingService {
       .populate('agent', 'firstName lastName avatar role');
     if (!conv) throw new NotFoundException('Conversation introuvable');
     return conv;
+  }
+
+  /**
+   * Contrôle d'accès : un client ne peut lire/écrire QUE dans sa propre
+   * conversation (anti-IDOR : sans ce contrôle, n'importe quel client
+   * authentifié pouvait lire les messages d'un autre en devinant l'id).
+   * Les admins ont accès à toutes les conversations.
+   */
+  async assertAccess(conversationId: string, userId: string, role?: string) {
+    if (role === 'ADMIN') return;
+    if (!Types.ObjectId.isValid(conversationId))
+      throw new NotFoundException('Conversation introuvable');
+    const conv = await this.convModel.findById(conversationId).select('client');
+    if (!conv) throw new NotFoundException('Conversation introuvable');
+    if (String(conv.client) !== String(userId))
+      throw new ForbiddenException('Accès refusé à cette conversation');
   }
 
   // ─── Messages ─────────────────────────────────────────────────

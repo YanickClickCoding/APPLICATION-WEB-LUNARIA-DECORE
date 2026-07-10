@@ -253,6 +253,12 @@ export class MessagingGateway
     @ConnectedSocket() client: AuthSocket,
     @MessageBody() data: { conversationId: string },
   ) {
+    // Anti-IDOR : un client ne rejoint que SA conversation (les admins, toutes).
+    await this.messagingService.assertAccess(
+      data.conversationId,
+      client.userId!,
+      client.userRole,
+    );
     await client.join(data.conversationId);
     await this.messagingService.markAsRead(
       data.conversationId,
@@ -282,6 +288,11 @@ export class MessagingGateway
     @MessageBody()
     data: { conversationId: string; content: string; type?: string },
   ) {
+    await this.messagingService.assertAccess(
+      data.conversationId,
+      client.userId!,
+      client.userRole,
+    );
     const { message, conversation } = await this.messagingService.createMessage(
       data.conversationId,
       client.userId!,
@@ -320,6 +331,11 @@ export class MessagingGateway
     @ConnectedSocket() client: AuthSocket,
     @MessageBody() data: { conversationId: string },
   ) {
+    await this.messagingService.assertAccess(
+      data.conversationId,
+      client.userId!,
+      client.userRole,
+    );
     await this.messagingService.markAsRead(
       data.conversationId,
       client.userId!,

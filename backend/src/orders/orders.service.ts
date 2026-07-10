@@ -7,42 +7,31 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Order, OrderDocument } from '../common/schemas/order.schema';
+import { Product, ProductDocument } from '../common/schemas/product.schema';
+import {
+  DecorationService,
+  DecorationServiceDocument,
+} from '../common/schemas/decoration-service.schema';
 import { MessagingGateway } from '../messaging/messaging.gateway';
 import { NotificationsService } from '../notifications/notifications.service';
 import { DeliveryZonesService } from '../delivery-zones/delivery-zones.service';
+import { PromosService } from '../promos/promos.service';
+import { CreateOrderDto, OrderItemDto } from './dto/create-order.dto';
 
 /** Supplément forfaitaire de la prestation d'installation (montage sur site). */
 export const INSTALLATION_SURCHARGE = 7000;
-
-interface CreateOrderDto {
-  userId: string;
-  items: {
-    product?: string;
-    service?: string;
-    name: string;
-    price: number;
-    quantity: number;
-    image?: string;
-  }[];
-  subtotal: number;
-  deliveryFee: number;
-  total: number;
-  deliveryAddress: object;
-  deliveryType: string;
-  /** Zone de livraison choisie (obligatoire pour DOMICILE / INSTALLATION_SITE). */
-  deliveryZoneId?: string;
-  promoCode?: string;
-  discount?: number;
-  notes?: string;
-}
 
 @Injectable()
 export class OrdersService {
   constructor(
     @InjectModel(Order.name) private orderModel: Model<OrderDocument>,
+    @InjectModel(Product.name) private productModel: Model<ProductDocument>,
+    @InjectModel(DecorationService.name)
+    private serviceModel: Model<DecorationServiceDocument>,
     private gateway: MessagingGateway,
     private notifications: NotificationsService,
     private deliveryZones: DeliveryZonesService,
+    private promos: PromosService,
   ) {}
 
   /**
@@ -65,18 +54,76 @@ export class OrdersService {
     return quote.fee;
   }
 
-  async create(dto: CreateOrderDto) {
-    // Sécurité : le fee (et donc le total) sont recalculés serveur-side.
+  /**
+   * Re-résout chaque article depuis la base : prix, nom et image proviennent
+   * du produit/service réel, JAMAIS du payload client (sinon un client peut
+   * commander n'importe quoi à n'importe quel prix en modifiant la requête).
+   */
+  private async priceItems(items: OrderItemDto[]) {
+    const priced = await Promise.all(
+      items.map(async (item) => {
+        const quantity = Math.trunc(Number(item.quantity));
+        if (item.product) {
+          const p = await this.productModel.findById(item.product);
+          if (!p || p.isArchived || !p.isAvailable)
+            throw new BadRequestException(
+              "Un article de votre panier n'est plus disponible.",
+            );
+          return {
+            product: p._id,
+            name: p.name,
+            price: p.price,
+            quantity,
+            image: p.images?.[0],
+            selectedOptions: item.selectedOptions ?? [],
+          };
+        }
+        if (item.service) {
+          const s = await this.serviceModel.findById(item.service);
+          if (!s || s.isArchived || !s.isAvailable)
+            throw new BadRequestException(
+              "Une prestation de votre panier n'est plus disponible.",
+            );
+          return {
+            service: s._id,
+            name: s.name,
+            price: s.basePrice,
+            quantity,
+            image: s.images?.[0],
+            selectedOptions: item.selectedOptions ?? [],
+          };
+        }
+        throw new BadRequestException('Article invalide dans le panier.');
+      }),
+    );
+    const subtotal = priced.reduce((sum, i) => sum + i.price * i.quantity, 0);
+    return { priced, subtotal };
+  }
+
+  async create(userId: string, dto: CreateOrderDto) {
+    // Sécurité : TOUS les montants sont recalculés serveur-side (articles,
+    // sous-total, remise, frais). Les montants envoyés par le front sont ignorés.
     const deliveryFee = await this.resolveDeliveryFee(dto);
-    const subtotal = Number(dto.subtotal) || 0;
-    const discount = Number(dto.discount) || 0;
+    const { priced, subtotal } = await this.priceItems(dto.items);
+
+    // Remise : uniquement via un code promo validé serveur-side.
+    let discount = 0;
+    if (dto.promoCode) {
+      const promo = await this.promos.validate(dto.promoCode, subtotal, userId);
+      discount = Math.min(Number(promo.discount) || 0, subtotal);
+    }
+
     const total = Math.max(0, subtotal + deliveryFee - discount);
 
     const orderNumber = `LUN-${new Date().getFullYear()}-${String(Date.now()).slice(-5)}`;
     const order = await this.orderModel.create({
-      ...dto,
-      client: dto.userId,
+      client: userId,
+      items: priced,
+      deliveryAddress: dto.deliveryAddress,
+      deliveryType: dto.deliveryType,
       deliveryZone: dto.deliveryZoneId || undefined,
+      promoCode: dto.promoCode,
+      notes: dto.notes,
       deliveryFee,
       subtotal,
       discount,
@@ -84,6 +131,11 @@ export class OrdersService {
       orderNumber,
       statusHistory: [{ status: 'EN_ATTENTE', date: new Date() }],
     });
+
+    // Comptabilise l'utilisation du code promo (limites maxUses / par client).
+    if (dto.promoCode && discount > 0) {
+      await this.promos.markUsed(dto.promoCode, userId).catch(() => {});
+    }
     const populated = await order.populate(
       'client',
       'firstName lastName phone email',

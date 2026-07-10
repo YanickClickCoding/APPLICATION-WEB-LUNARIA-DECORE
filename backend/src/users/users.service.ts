@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { User, UserDocument } from '../common/schemas/user.schema';
@@ -30,12 +34,22 @@ export class UsersService {
     return user;
   }
 
-  async update(id: string, data: Partial<User>) {
-    const user = await this.userModel
-      .findByIdAndUpdate(id, { $set: data }, { new: true })
-      .select('-password -twoFactorSecret');
-    if (!user) throw new NotFoundException('Utilisateur introuvable');
-    return user;
+  async update(id: string, data: Partial<Omit<User, 'address'>> & { address?: object }) {
+    // Email normalisé (même règle qu'à l'inscription/connexion) pour ne pas
+    // recréer le bug des emails à casse différente qui cassait le login.
+    if (data.email) data.email = data.email.trim().toLowerCase();
+    try {
+      const user = await this.userModel
+        .findByIdAndUpdate(id, { $set: data }, { new: true })
+        .select('-password -twoFactorSecret');
+      if (!user) throw new NotFoundException('Utilisateur introuvable');
+      return user;
+    } catch (err) {
+      // Index unique (email/téléphone déjà pris) → 409 lisible plutôt que 500.
+      if ((err as { code?: number }).code === 11000)
+        throw new ConflictException('Email ou téléphone déjà utilisé');
+      throw err;
+    }
   }
 
   async toggleActive(id: string) {

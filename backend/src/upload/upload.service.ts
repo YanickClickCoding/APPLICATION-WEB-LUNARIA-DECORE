@@ -3,8 +3,19 @@ import { ConfigService } from '@nestjs/config';
 import { v2 as cloudinary, UploadApiResponse } from 'cloudinary';
 import { Readable } from 'stream';
 import { promises as fs } from 'fs';
-import { join, extname } from 'path';
+import { join, extname, basename } from 'path';
 import { randomUUID } from 'crypto';
+
+// Extensions image autorisées sur disque : sans cette liste, un fichier
+// « image/png » nommé x.html serait servi tel quel depuis /uploads (XSS stocké).
+const SAFE_IMAGE_EXT = new Set([
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.webp',
+  '.gif',
+  '.avif',
+]);
 
 // Placeholders qu'on ne doit jamais considérer comme de vraies clés
 const PLACEHOLDERS = new Set([
@@ -92,7 +103,8 @@ export class UploadService {
 
   private async uploadToDisk(file: Express.Multer.File): Promise<string> {
     await fs.mkdir(UPLOAD_DIR, { recursive: true });
-    const ext = extname(file.originalname) || '.jpg';
+    const rawExt = extname(file.originalname).toLowerCase();
+    const ext = SAFE_IMAGE_EXT.has(rawExt) ? rawExt : '.jpg';
     const filename = `${randomUUID()}${ext}`;
     await fs.writeFile(join(UPLOAD_DIR, filename), file.buffer);
     // URL relative servie en statique par main.ts (voir useStaticAssets)
@@ -108,9 +120,15 @@ export class UploadService {
 
   async deleteImage(publicId: string): Promise<void> {
     if (this.cloudinaryEnabled) {
+      if (!/^[\w/-]+$/.test(publicId) || publicId.includes('..'))
+        throw new BadRequestException('Identifiant de fichier invalide');
       await cloudinary.uploader.destroy(publicId);
     } else {
-      await fs.unlink(join(UPLOAD_DIR, publicId)).catch(() => undefined);
+      // basename() bloque le path traversal (ex. « ..%2F..%2F.env » décodé
+      // en « ../../.env » qui supprimerait un fichier hors du dossier uploads).
+      await fs
+        .unlink(join(UPLOAD_DIR, basename(publicId)))
+        .catch(() => undefined);
     }
   }
 }

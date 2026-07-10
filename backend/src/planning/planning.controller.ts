@@ -9,6 +9,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { PlanningService } from './planning.service';
+import { CreatePlanningDto } from './dto/create-planning.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -21,8 +22,8 @@ export class PlanningController {
   constructor(private planningService: PlanningService) {}
 
   @Post()
-  create(@CurrentUser() user: UserDocument, @Body() body: object) {
-    return this.planningService.create(String(user._id), body);
+  create(@CurrentUser() user: UserDocument, @Body() dto: CreatePlanningDto) {
+    return this.planningService.create(String(user._id), dto);
   }
 
   @Get()
