@@ -51,18 +51,48 @@ export default function OrderDetailPage() {
   })
   const [reviewOpen, setReviewOpen] = useState(false)
 
-  // Ouvre automatiquement la boîte d'avis dès qu'on ouvre une commande LIVRÉE
-  // encore non notée (avec un message de remerciement). Une seule fois par
-  // commande : si le client ferme sans noter, on ne le harcèle pas.
+  // Statut précédent connu, pour détecter la transition « → Livrée » en direct.
+  const prevStatus = useRef<OrderStatus | null>(null)
+  // Garde-fou pour ne pas rouvrir le modal en boucle une fois qu'on l'a proposé.
   const autoPrompted = useRef(false)
+
+  // Ouvre automatiquement le modal « Merci pour votre commande 🎉 » (avis) quand
+  // la commande PASSE à « Livrée » alors que le client est encore sur la page
+  // (mise à jour temps réel via le socket → le statut du cache change).
+  //
+  // • Transition live (le statut passait de ≠LIVRE à LIVRE pendant qu'on est là)
+  //   → ouverture immédiate.
+  // • Page ouverte directement sur une commande DÉJÀ livrée et non notée
+  //   → ouverture une seule fois (sessionStorage), pour ne pas harceler.
+  // Si le client n'est PAS sur cette page au moment de la livraison, rien ne
+  // s'ouvre : à sa prochaine visite, le sessionStorage n'existe pas encore donc
+  // il verra le modal une fois — mais jamais d'ouverture « à distance ».
   useEffect(() => {
+    if (!order || !id) { return }
+    const prev = prevStatus.current
+    prevStatus.current = order.status
+
     if (autoPrompted.current) return
-    if (!order || !id) return
     if (order.status !== 'LIVRE') return
-    if (!(reviewableIds ?? []).includes(id)) return
-    let alreadyPrompted = false
-    try { alreadyPrompted = sessionStorage.getItem(`lun-review-prompt-${id}`) === '1' } catch { /* noop */ }
-    if (alreadyPrompted) return
+
+    // Vraie transition temps réel : on avait déjà chargé un statut ≠ LIVRE.
+    const liveTransition = prev != null && prev !== 'LIVRE'
+
+    // À la livraison en direct, la liste des commandes « notables » a été
+    // chargée AVANT que la commande soit livrée : elle ne contient pas encore
+    // cet id. On la rafraîchit, l'effet se relancera quand la donnée arrive.
+    if (!(reviewableIds ?? []).includes(id)) {
+      if (liveTransition) refetchReviewable()
+      return
+    }
+
+    if (!liveTransition) {
+      // Cas « page ouverte sur commande déjà livrée » : une seule fois.
+      let alreadyPrompted = false
+      try { alreadyPrompted = sessionStorage.getItem(`lun-review-prompt-${id}`) === '1' } catch { /* noop */ }
+      if (alreadyPrompted) return
+    }
+
     autoPrompted.current = true
     try { sessionStorage.setItem(`lun-review-prompt-${id}`, '1') } catch { /* noop */ }
     setReviewOpen(true)

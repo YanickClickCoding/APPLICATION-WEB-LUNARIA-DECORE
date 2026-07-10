@@ -267,10 +267,9 @@
     scroll-snap-type: x mandatory;
     scroll-padding-inline: 7%;
     -webkit-overflow-scrolling: touch;
-    /* Barre de défilement PERSISTANTE : toujours visible pour signaler qu'il
-       reste des étapes à faire défiler (Firefox). */
-    scrollbar-width: thin;
-    scrollbar-color: var(--gold) var(--gold-soft);
+    /* Le défilement est AUTOMATIQUE et en boucle (voir HomePage.tsx) : on masque
+       la barre de défilement, elle n'a plus lieu d'être. */
+    scrollbar-width: none;
     padding: 4px 7% 14px; /* 7% = (100% - 86%) / 2 → carte centrée */
     position: relative;
     /* On annule EXACTEMENT la gouttière mobile du .container (var(--gutter-sm))
@@ -278,11 +277,8 @@
     margin-left: calc(var(--gutter-sm) * -1);
     margin-right: calc(var(--gutter-sm) * -1);
   }
-  /* Barre de défilement persistante et visible (Chrome/Safari) : une fine
-     piste dorée, toujours affichée, au lieu d'être masquée. */
-  .lun-timeline::-webkit-scrollbar { height: 5px; -webkit-appearance: none; }
-  .lun-timeline::-webkit-scrollbar-track { background: var(--gold-soft); border-radius: 999px; }
-  .lun-timeline::-webkit-scrollbar-thumb { background: var(--gold); border-radius: 999px; }
+  /* Barre de défilement masquée (Chrome/Safari) — carrousel auto. */
+  .lun-timeline::-webkit-scrollbar { display: none; }
   /* Plus de ligne pointillée (« tirets ») entre les étapes sur mobile. */
   .lun-timeline-line { display: none; }
   .lun-tl-step {
@@ -455,11 +451,18 @@
 
 /* ═══════════════════ PRODUCT CARD ═══════════════════ */
 /* overflow visible : laisse les cœurs favoris « s'envoler » hors de la carte.
-   L'arrondi + le clip du zoom image sont portés par un wrapper interne dédié. */
-.lun-prodcard { overflow: visible; box-shadow: var(--sh-sm); cursor: pointer; transition: transform .2s, box-shadow .2s; }
+   Comme on ne peut pas clipper au niveau de la carte, chaque sous-partie porte
+   SON PROPRE arrondi : l'image en haut, le corps en bas. Le fond blanc + l'arrondi
+   global sont sur la carte pour un rendu net même sans overflow:hidden. */
+/* On surcharge .card : même arrondi (--r-lg) partout et PAS de bordure (le
+   produit se pose sur une ombre), pour que l'image (haut) et le corps (bas)
+   coïncident parfaitement avec le contour de la carte. */
+.lun-prodcard.card { overflow: visible; background: var(--paper); border: none; border-radius: var(--r-lg); box-shadow: var(--sh-sm); cursor: pointer; transition: transform .2s, box-shadow .2s; }
 .lun-prodcard:hover { transform: translateY(-3px); box-shadow: var(--sh-md); }
+/* Le média NE clippe PAS (les cœurs qui s'envolent doivent pouvoir monter
+   au-dessus). C'est l'IMAGE seule qui porte l'arrondi haut ; son zoom au survol
+   reste contenu par son propre border-radius. */
 .lun-prodcard-media { height: 240px; position: relative; background: var(--ivory-2); border-radius: var(--r-lg) var(--r-lg) 0 0; }
-/* Le clip du zoom est sur l'image seule (les cœurs, eux, ne sont pas clippés). */
 .lun-prodcard-media img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--r-lg) var(--r-lg) 0 0; transition: transform .5s var(--ease); }
 .lun-prodcard:hover .lun-prodcard-media img { transform: scale(1.05); }
 .lun-prodcard-fav { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border-radius: 50%;
@@ -468,7 +471,7 @@
 .lun-prodcard-fav:hover { transform: scale(1.12); background: #fff; }
 .lun-prodcard-promo { position: absolute; top: 12px; left: 12px; background: var(--coral); color: #fff;
   padding: 5px 10px; border-radius: var(--r-pill); font-size: 11px; font-weight: 700; }
-.lun-prodcard-body { padding: 16px 18px 20px; }
+.lun-prodcard-body { padding: 16px 18px 20px; border-radius: 0 0 var(--r-lg) var(--r-lg); }
 .lun-prodcard-cat { font-size: 11.5px; color: var(--muted); }
 .lun-prodcard-name { font-size: 21px; font-weight: 600; margin-top: 3px; line-height: 1.15; }
 .lun-prodcard-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }

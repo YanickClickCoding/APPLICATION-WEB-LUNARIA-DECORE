@@ -112,8 +112,10 @@ export default function HomePage() {
     return () => ctx.revert()
   }, [featured])
 
-  // Défilement automatique de la timeline « Comment ça marche » sur mobile
-  // (là où elle est en scroll horizontal). Pause au toucher/scroll manuel.
+  // Défilement AUTOMATIQUE et en boucle de la timeline « Comment ça marche » sur
+  // mobile (scroll horizontal, sans barre visible). Si l'utilisateur touche pour
+  // faire défiler lui-même, on met en pause puis on REPREND après quelques
+  // secondes d'inactivité (le carrousel ne reste jamais figé).
   const timelineRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = timelineRef.current
@@ -123,9 +125,17 @@ export default function HomePage() {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
     let paused = false
-    const pause = () => { paused = true }
+    let resumeTimer: ReturnType<typeof setTimeout> | undefined
+    // Toute interaction (toucher / scroll manuel) suspend l'auto-défilement, qui
+    // repart tout seul 4 s après la dernière interaction.
+    const pause = () => {
+      paused = true
+      if (resumeTimer) clearTimeout(resumeTimer)
+      resumeTimer = setTimeout(() => { paused = false }, 4000)
+    }
     el.addEventListener('touchstart', pause, { passive: true })
     el.addEventListener('pointerdown', pause)
+    el.addEventListener('wheel', pause, { passive: true })
 
     const id = setInterval(() => {
       if (paused || !isMobile()) return
@@ -133,13 +143,16 @@ export default function HomePage() {
       if (!step) return
       const cardW = step.offsetWidth + 20 // largeur carte + gap
       const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 10
+      // En fin de piste on revient au début → boucle continue.
       el.scrollTo({ left: atEnd ? 0 : el.scrollLeft + cardW, behavior: 'smooth' })
     }, 3000)
 
     return () => {
       clearInterval(id)
+      if (resumeTimer) clearTimeout(resumeTimer)
       el.removeEventListener('touchstart', pause)
       el.removeEventListener('pointerdown', pause)
+      el.removeEventListener('wheel', pause)
     }
   }, [])
 
