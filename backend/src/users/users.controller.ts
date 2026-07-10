@@ -9,6 +9,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -22,8 +23,8 @@ export class UsersController {
 
   // ─── Profil du client connecté ───────────────────────────────
   @Patch('me')
-  updateMe(@CurrentUser() user: UserDocument, @Body() data: object) {
-    return this.usersService.update(String(user._id), data);
+  updateMe(@CurrentUser() user: UserDocument, @Body() dto: UpdateProfileDto) {
+    return this.usersService.update(String(user._id), dto);
   }
 
   @Get('me/favorites')

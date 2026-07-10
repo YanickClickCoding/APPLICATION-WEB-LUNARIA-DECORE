@@ -9,6 +9,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { PaymentsService } from './payments.service';
+import { InitiatePaymentDto } from './dto/initiate-payment.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -22,11 +23,11 @@ export class PaymentsController {
   // ─── KKiaPay : prépare le paiement, renvoie de quoi ouvrir le widget ──
   @UseGuards(JwtAuthGuard)
   @Post('kkiapay/initiate')
-  initiateKkiapay(@CurrentUser() user: UserDocument, @Body() body: object) {
-    return this.paymentsService.initiateKkiapay({
-      ...body,
-      userId: String(user._id),
-    } as never);
+  initiateKkiapay(
+    @CurrentUser() user: UserDocument,
+    @Body() dto: InitiatePaymentDto,
+  ) {
+    return this.paymentsService.initiateKkiapay(String(user._id), dto);
   }
 
   // ─── KKiaPay : vérification serveur après retour du widget ───────────

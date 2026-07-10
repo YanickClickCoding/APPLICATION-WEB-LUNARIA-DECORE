@@ -9,6 +9,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { OrdersService } from './orders.service';
+import { CreateOrderDto } from './dto/create-order.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -21,11 +22,8 @@ export class OrdersController {
   constructor(private ordersService: OrdersService) {}
 
   @Post()
-  create(@CurrentUser() user: UserDocument, @Body() body: object) {
-    return this.ordersService.create({
-      ...body,
-      userId: String(user._id),
-    } as never);
+  create(@CurrentUser() user: UserDocument, @Body() dto: CreateOrderDto) {
+    return this.ordersService.create(String(user._id), dto);
   }
 
   @Get()

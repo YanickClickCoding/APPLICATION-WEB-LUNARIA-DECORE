@@ -11,6 +11,7 @@ import {
   PlanningDocument,
 } from '../common/schemas/planning.schema';
 import { NotificationsService } from '../notifications/notifications.service';
+import { CreatePlanningDto } from './dto/create-planning.dto';
 
 @Injectable()
 export class PlanningService {
@@ -20,17 +21,27 @@ export class PlanningService {
     private notifications: NotificationsService,
   ) {}
 
-  async create(userId: string, data: object) {
+  async create(userId: string, data: CreatePlanningDto) {
     const planningNumber = `PLAN-${new Date().getFullYear()}-${String(Date.now()).slice(-5)}`;
+    // Champs copiés explicitement : le client ne peut pas injecter status,
+    // quote (devis), assignedTo… — seuls les champs de sa demande passent.
     const planning = await this.planningModel.create({
-      ...data,
+      eventType: data.eventType,
+      eventDate: new Date(data.eventDate),
+      eventLocation: data.eventLocation,
+      guestCount: data.guestCount,
+      budgetMin: data.budgetMin,
+      budgetMax: data.budgetMax,
+      inspirations: data.inspirations,
+      description: data.description,
+      service: data.service,
       client: userId,
       planningNumber,
       statusHistory: [{ status: 'EN_ATTENTE', date: new Date() }],
     });
 
     // Notifie les admins : nouvelle demande de planification / devis.
-    const eventType = (data as { eventType?: string }).eventType;
+    const eventType = data.eventType;
     this.notifications
       .createForAdmins({
         type: 'NOUVELLE_PLANIFICATION',

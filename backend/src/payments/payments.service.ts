@@ -10,19 +10,15 @@ import { Model } from 'mongoose';
 // Le SDK n'expose pas ses types via package.json → import CommonJS.
 import { kkiapay } from '@kkiapay-org/nodejs-sdk';
 import { Payment, PaymentDocument } from '../common/schemas/payment.schema';
+import {
+  DecorationPlanning,
+  PlanningDocument,
+} from '../common/schemas/planning.schema';
 import { OrdersService } from '../orders/orders.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { UsersService } from '../users/users.service';
 import { MailService } from '../mail/mail.service';
-
-interface InitiateDto {
-  userId: string;
-  orderId?: string;
-  planningId?: string;
-  phone?: string;
-  amount: number;
-  type: 'COMMANDE' | 'ACOMPTE' | 'SOLDE';
-}
+import { InitiatePaymentDto } from './dto/initiate-payment.dto';
 
 /** Forme (partielle) de la réponse de vérification KKiaPay. */
 interface KkiapayVerification {
@@ -38,6 +34,8 @@ interface KkiapayVerification {
 export class PaymentsService {
   constructor(
     @InjectModel(Payment.name) private paymentModel: Model<PaymentDocument>,
+    @InjectModel(DecorationPlanning.name)
+    private planningModel: Model<PlanningDocument>,
     private config: ConfigService,
     private orders: OrdersService,
     private notifications: NotificationsService,
@@ -143,17 +141,52 @@ export class PaymentsService {
    * Prépare un paiement KKiaPay. On NE débite pas ici : le widget côté front
    * s'en charge. On crée une trace `EN_ATTENTE` et on renvoie au front de quoi
    * ouvrir le widget (montant, référence interne, clé publique, sandbox).
+   *
+   * Sécurité : le montant N'EST JAMAIS pris du client. Il est dérivé de la
+   * commande (order.total) ou borné par le devis de planification — sinon un
+   * client pouvait initier un paiement de 100 F pour une commande de 100 000 F
+   * et la faire confirmer (verify compare au montant du paiement, pas de la
+   * commande). La propriété de la commande/planification est aussi vérifiée.
    */
-  async initiateKkiapay(dto: InitiateDto) {
-    if (!dto.amount || dto.amount <= 0) {
+  async initiateKkiapay(userId: string, dto: InitiatePaymentDto) {
+    let amount: number;
+
+    if (dto.orderId) {
+      // findById(id, userId) vérifie que la commande appartient bien au client.
+      const order = await this.orders.findById(dto.orderId, userId);
+      if (order.status === 'ANNULE')
+        throw new BadRequestException('Cette commande a été annulée.');
+      const alreadyPaid = await this.paymentModel.exists({
+        order: order._id,
+        status: 'CONFIRME',
+      });
+      if (alreadyPaid)
+        throw new BadRequestException('Cette commande est déjà payée.');
+      amount = Number(order.total);
+    } else if (dto.planningId) {
+      const planning = await this.planningModel.findById(dto.planningId);
+      if (!planning) throw new NotFoundException('Planification introuvable');
+      if (String(planning.client) !== userId)
+        throw new ForbiddenException('Accès refusé');
+      const quoteAmount = Number(planning.quote?.amount) || 0;
+      if (quoteAmount <= 0)
+        throw new BadRequestException('Aucun devis à payer pour cette planification.');
+      // Acompte partiel autorisé, mais jamais au-delà du devis.
+      amount = Math.min(Number(dto.amount) || quoteAmount, quoteAmount);
+    } else {
+      throw new BadRequestException('Commande ou planification requise.');
+    }
+
+    if (!amount || amount <= 0) {
       throw new BadRequestException('Montant invalide');
     }
+
     const externalRef = `LUN-KKIA-${Date.now()}`;
     const payment = await this.paymentModel.create({
-      client: dto.userId,
+      client: userId,
       order: dto.orderId,
       planning: dto.planningId,
-      amount: dto.amount,
+      amount,
       method: 'KKIAPAY',
       type: dto.type,
       phone: dto.phone,
@@ -165,7 +198,7 @@ export class PaymentsService {
     return {
       paymentId: String(payment._id),
       reference: externalRef,
-      amount: dto.amount,
+      amount,
       publicKey: this.config.get<string>('KKIAPAY_PUBLIC_KEY'),
       sandbox: this.config.get('KKIAPAY_SANDBOX', 'true') !== 'false',
     };

@@ -49,11 +49,13 @@ export class MessagingController {
   }
 
   @Get(':id/messages')
-  getMessages(
+  async getMessages(
     @Param('id') id: string,
+    @CurrentUser() user: UserDocument,
     @Query('page') page: number,
     @Query('limit') limit: number,
   ) {
+    await this.messagingService.assertAccess(id, String(user._id), user.role);
     return this.messagingService.getMessages(id, page, limit);
   }
 
@@ -63,6 +65,7 @@ export class MessagingController {
     @CurrentUser() user: UserDocument,
     @Body() body: { content: string; type?: string },
   ) {
+    await this.messagingService.assertAccess(id, String(user._id), user.role);
     const { message, conversation } = await this.messagingService.createMessage(
       id,
       String(user._id),
@@ -84,6 +87,7 @@ export class MessagingController {
 
   @Post(':id/read')
   async markRead(@Param('id') id: string, @CurrentUser() user: UserDocument) {
+    await this.messagingService.assertAccess(id, String(user._id), user.role);
     // Ouvrir/lire la conversation efface aussi la notif « Nouveau message »
     // correspondante dans la cloche (même dedupeKey).
     this.adminEvents

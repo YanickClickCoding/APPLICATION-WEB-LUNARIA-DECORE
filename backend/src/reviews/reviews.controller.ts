@@ -10,6 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ReviewsService } from './reviews.service';
+import { CreateReviewDto } from './dto/create-review.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -47,8 +48,8 @@ export class ReviewsController {
 
   @UseGuards(JwtAuthGuard)
   @Post()
-  create(@CurrentUser() user: UserDocument, @Body() body: object) {
-    return this.reviewsService.create(String(user._id), body);
+  create(@CurrentUser() user: UserDocument, @Body() dto: CreateReviewDto) {
+    return this.reviewsService.create(String(user._id), dto);
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)

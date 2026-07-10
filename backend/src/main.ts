@@ -2,8 +2,27 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'path';
-import { json, urlencoded } from 'express';
+import { json, urlencoded, Request, Response, NextFunction } from 'express';
+import helmet from 'helmet';
 import { AppModule } from './app.module';
+
+/**
+ * Anti-injection NoSQL : supprime récursivement toute clé commençant par `$`
+ * ou contenant `.` dans body/query/params. Sans ça, un payload comme
+ * `{"email": {"$ne": null}}` peut détourner un findOne() sur les routes qui
+ * ne passent pas par un DTO typé. Mutation en place (req.query est en
+ * lecture seule par réassignation sous Express).
+ */
+function stripMongoOperators(obj: unknown) {
+  if (!obj || typeof obj !== 'object') return;
+  for (const key of Object.keys(obj as Record<string, unknown>)) {
+    if (key.startsWith('$') || key.includes('.')) {
+      delete (obj as Record<string, unknown>)[key];
+    } else {
+      stripMongoOperators((obj as Record<string, unknown>)[key]);
+    }
+  }
+}
 
 // Secrets sans lesquels l'app ne doit jamais démarrer (silencieusement cassée sinon).
 const REQUIRED_ENV = ['JWT_SECRET', 'JWT_REFRESH_SECRET', 'MONGODB_URI'];
@@ -21,6 +40,15 @@ async function bootstrap() {
   assertRequiredEnv();
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  // Headers de sécurité (HSTS, X-Content-Type-Options, X-Frame-Options…).
+  // crossOriginResourcePolicy relâché : les images /uploads sont affichées
+  // depuis le domaine du front (cross-origin).
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
 
   // Origines autorisées : plusieurs URLs séparées par des virgules dans FRONTEND_URL
   // (ex. "https://lunaria.vercel.app,https://www.lunaria.bj"). Fallback dev local.
@@ -45,6 +73,14 @@ async function bootstrap() {
   // Protège contre les payloads énormes (DoS applicatif).
   app.use(json({ limit: '1mb' }));
   app.use(urlencoded({ extended: true, limit: '1mb' }));
+
+  // Neutralise les opérateurs MongoDB injectés dans les requêtes.
+  app.use((req: Request, _res: Response, next: NextFunction) => {
+    stripMongoOperators(req.body);
+    stripMongoOperators(req.query);
+    stripMongoOperators(req.params);
+    next();
+  });
 
   // Sert les images téléversées localement (fallback sans Cloudinary) sur /uploads
   app.useStaticAssets(join(process.cwd(), 'uploads'), { prefix: '/uploads' });

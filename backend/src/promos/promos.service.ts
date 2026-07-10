@@ -37,6 +37,18 @@ export class PromosService {
     return { deleted: true };
   }
 
+  /**
+   * Enregistre l'utilisation d'un code au moment où la commande est créée :
+   * incrémente le compteur et mémorise l'utilisateur (sinon les limites
+   * maxUses / « une fois par client » ne sont jamais appliquées réellement).
+   */
+  async markUsed(code: string, userId: string) {
+    await this.promoModel.updateOne(
+      { code: code.toUpperCase() },
+      { $inc: { usedCount: 1 }, $addToSet: { usedBy: userId } },
+    );
+  }
+
   // Valider un code promo lors du checkout
   async validate(code: string, orderAmount: number, userId: string) {
     const promo = await this.promoModel.findOne({
