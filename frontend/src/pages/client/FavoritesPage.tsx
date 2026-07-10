@@ -34,15 +34,16 @@ export default function FavoritesPage() {
             <button onClick={() => navigate('/catalogue')} className="btn btn-primary">Découvrir la boutique</button>
           </div>
         ) : (
-          <div className="lun-fav-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 22 }}>
+          // Mêmes dimensions/comportement que la grille de la boutique : on
+          // réutilise .grid.grid-3 (3 col. → 2 → 1 selon la largeur, comme le
+          // catalogue), au lieu d'une grille favoris ad hoc.
+          <div className="grid grid-3" style={{ gap: 22 }}>
             {products.map((p) => <ProductCard key={p._id} product={p} />)}
           </div>
         )}
       </div>
       <style>{`
         @keyframes lun-spin { to { transform: rotate(360deg); } }
-        @media (max-width: 860px) { .lun-fav-grid { grid-template-columns: 1fr 1fr !important; } }
-        @media (max-width: 520px) { .lun-fav-grid { grid-template-columns: 1fr !important; } }
       `}</style>
     </div>
   )

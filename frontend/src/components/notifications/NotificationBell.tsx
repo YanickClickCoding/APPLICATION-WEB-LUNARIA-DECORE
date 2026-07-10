@@ -126,7 +126,7 @@ export default function NotificationBell({ iconColor = 'var(--ink)' }: Props) {
       </button>
 
       {open && (
-        <div role="menu" style={{ position: 'absolute', top: 'calc(100% + 10px)', right: 0, zIndex: 200, width: 360, maxWidth: '90vw', maxHeight: '70vh', display: 'flex', flexDirection: 'column', background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-md)', boxShadow: 'var(--sh-lg)', overflow: 'hidden' }}>
+        <div role="menu" className="lun-notif-panel" style={{ position: 'absolute', top: 'calc(100% + 10px)', right: 0, zIndex: 200, width: 360, maxWidth: '90vw', maxHeight: '70vh', display: 'flex', flexDirection: 'column', background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-md)', boxShadow: 'var(--sh-lg)', overflow: 'hidden' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderBottom: '1px solid var(--line-2)' }}>
             <strong style={{ fontSize: 15, color: 'var(--ink)' }}>Notifications</strong>
             {unread > 0 && (

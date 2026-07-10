@@ -111,24 +111,31 @@ export default function PlanningPage() {
             </div>
           )
         ) : (
-          <div className="card lun-scroll-x" style={{ overflow: 'hidden', boxShadow: 'var(--sh-sm)' }}>
-            {events.map((e) => (
-              <button key={e._id} type="button" className="lun-row" onClick={() => navigate(`/compte/planification/${e._id}`)}
-                aria-label={`Événement ${e.eventType}, ${e.planningNumber}, ${STATUS_LABEL[e.status]}`}>
+          // Même modèle « tableau » que l'admin (grille à colonnes fixes) → scroll
+          // latéral propre sur mobile au lieu d'un débordement tronqué.
+          <div className="lun-table" style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-lg)', overflow: 'hidden', boxShadow: 'var(--sh-sm)' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '56px 1fr 130px 120px 40px', alignItems: 'center', gap: 14, padding: '13px 22px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--line-2)' }}>
+              <span></span><span>Événement</span><span>Statut</span><span style={{ textAlign: 'right' }}>Devis</span><span></span>
+            </div>
+            {events.map((e, i) => (
+              <div key={e._id} role="button" tabIndex={0} onClick={() => navigate(`/compte/planification/${e._id}`)}
+                onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); navigate(`/compte/planification/${e._id}`) } }}
+                aria-label={`Événement ${e.eventType}, ${e.planningNumber}, ${STATUS_LABEL[e.status]}`}
+                style={{ display: 'grid', gridTemplateColumns: '56px 1fr 130px 120px 40px', alignItems: 'center', gap: 14, padding: '14px 22px', borderBottom: i < events.length - 1 ? '1px solid var(--line-2)' : 'none', cursor: 'pointer' }}>
                 <div style={{ width: 48, height: 48, borderRadius: 'var(--r-sm)', flexShrink: 0, background: 'var(--coral-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <Icon name="cal" size={22} color="var(--coral-deep)" />
                 </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ minWidth: 0 }}>
                   <div className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>{e.planningNumber}</div>
                   <div className="serif" style={{ fontSize: 19, fontWeight: 600 }}>{e.eventType}</div>
                   <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
                     {fmtDate(e.eventDate)}{e.eventLocation?.ville ? ` · ${e.eventLocation.ville}` : ''}{e.guestCount ? ` · ${e.guestCount} invités` : ''}
                   </div>
                 </div>
-                <span className="tag" style={{ background: 'var(--ivory-2)', color: STATUS_COLOR[e.status] ?? 'var(--muted)', fontWeight: 700 }}>● {STATUS_LABEL[e.status]}</span>
-                {e.quote && <div className="display" style={{ fontSize: 20, width: 110, textAlign: 'right' }}>{fmt(e.quote.amount)}</div>}
+                <span className="tag" style={{ background: 'var(--ivory-2)', color: STATUS_COLOR[e.status] ?? 'var(--muted)', fontWeight: 700, justifySelf: 'start' }}>● {STATUS_LABEL[e.status]}</span>
+                <div className="display" style={{ fontSize: 20, textAlign: 'right' }}>{e.quote ? fmt(e.quote.amount) : '—'}</div>
                 <Icon name="chevr" size={18} color="var(--muted)" />
-              </button>
+              </div>
             ))}
           </div>
         )}

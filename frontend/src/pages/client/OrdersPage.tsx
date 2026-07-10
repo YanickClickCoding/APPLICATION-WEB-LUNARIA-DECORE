@@ -61,25 +61,33 @@ export default function OrdersPage() {
             <button onClick={() => navigate('/catalogue')} className="btn btn-primary">Découvrir la boutique</button>
           </div>
         ) : (
-          <div className="card lun-scroll-x" style={{ overflow: 'hidden', boxShadow: 'var(--sh-sm)' }}>
-            {orders.map((o) => (
-              <div key={o._id} style={{ borderBottom: '1px solid var(--line-2)' }}>
-                <button type="button" className="lun-row" style={{ borderBottom: 'none' }} onClick={() => navigate(`/compte/commandes/${o._id}`)}
-                  aria-label={`Commande ${o.orderNumber}, ${statusDisplay(o).label}, ${fmt(o.total)}`}>
+          // Modèle « tableau » identique à l'admin : lignes en grille à colonnes
+          // fixes → le conteneur .lun-table défile latéralement sur mobile au lieu
+          // de déborder/tronquer (voir règle .lun-table dans pages.css).
+          <div className="lun-table" style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-lg)', overflow: 'hidden', boxShadow: 'var(--sh-sm)' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '64px 1fr 130px 120px 40px', alignItems: 'center', gap: 14, padding: '13px 22px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--line-2)' }}>
+              <span></span><span>Commande</span><span>Statut</span><span style={{ textAlign: 'right' }}>Total</span><span></span>
+            </div>
+            {orders.map((o, i) => (
+              <div key={o._id} style={{ borderBottom: i < orders.length - 1 ? '1px solid var(--line-2)' : 'none' }}>
+                <div role="button" tabIndex={0} onClick={() => navigate(`/compte/commandes/${o._id}`)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`/compte/commandes/${o._id}`) } }}
+                  aria-label={`Commande ${o.orderNumber}, ${statusDisplay(o).label}, ${fmt(o.total)}`}
+                  style={{ display: 'grid', gridTemplateColumns: '64px 1fr 130px 120px 40px', alignItems: 'center', gap: 14, padding: '14px 22px', cursor: 'pointer' }}>
                   <div style={{ width: 56, height: 56, borderRadius: 'var(--r-sm)', overflow: 'hidden', flexShrink: 0, background: 'var(--ivory-2)' }}>
                     {o.items?.[0]?.image && <img src={o.items[0].image} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
                   </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ minWidth: 0 }}>
                     <div className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>{o.orderNumber}</div>
                     <div className="serif" style={{ fontSize: 18, fontWeight: 600 }}>{o.items?.[0]?.name}{o.items?.length > 1 ? ` +${o.items.length - 1}` : ''}</div>
                     <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{new Date(o.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
                   </div>
-                  <span className="tag" style={{ background: 'var(--ivory-2)', color: statusDisplay(o).color, fontWeight: 700 }}>● {statusDisplay(o).label}</span>
-                  <div className="display" style={{ fontSize: 22, width: 110, textAlign: 'right' }}>{fmt(o.total)}</div>
+                  <span className="tag" style={{ background: 'var(--ivory-2)', color: statusDisplay(o).color, fontWeight: 700, justifySelf: 'start' }}>● {statusDisplay(o).label}</span>
+                  <div className="display" style={{ fontSize: 20, textAlign: 'right' }}>{fmt(o.total)}</div>
                   <Icon name="chevr" size={18} color="var(--muted)" />
-                </button>
+                </div>
                 {reviewableSet.has(o._id) && (
-                  <div style={{ padding: '0 18px 14px', display: 'flex', justifyContent: 'flex-end' }}>
+                  <div style={{ padding: '0 22px 14px', display: 'flex', justifyContent: 'flex-end' }}>
                     <button type="button" onClick={() => setReviewOrder(o)} className="btn btn-sm"
                       style={{ background: 'var(--coral-soft)', color: 'var(--coral-deep)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                       <Icon name="star" size={15} color="var(--gold)" fill="var(--gold)" sw={0} /> Donner mon avis
