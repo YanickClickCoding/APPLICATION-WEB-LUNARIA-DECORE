@@ -55,17 +55,27 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
       const err = this.state.error as Error
       const isDev = import.meta.env.DEV
       return (
-        <div style={{ background: '#0D0618', color: '#f5f0eb', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem', fontFamily: 'system-ui, sans-serif' }}>
-          <div style={{ maxWidth: '520px', width: '100%', textAlign: 'center' }}>
-            <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>✨</div>
-            <h1 style={{ color: '#C9A96E', fontSize: '1.4rem', marginBottom: '0.75rem' }}>Un instant…</h1>
-            <p style={{ color: 'rgba(245,240,235,0.75)', lineHeight: 1.6, marginBottom: '1.5rem' }}>
-              Une erreur inattendue est survenue. Rechargez la page pour continuer.
-              Si le problème persiste, réessayez dans un moment.
+        <div style={{ background: 'radial-gradient(120% 120% at 50% 0%, #1a0e2e 0%, #0D0618 60%)', color: '#f5f0eb', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem', fontFamily: 'system-ui, sans-serif' }}>
+          <div style={{ maxWidth: '480px', width: '100%', textAlign: 'center' }}>
+            {/* Logo de l'app (halo doux + respiration) — remplace l'ancienne étoile. */}
+            <div style={{ position: 'relative', display: 'inline-flex', marginBottom: '1.6rem' }}>
+              <span aria-hidden="true" style={{ position: 'absolute', inset: '-30%', borderRadius: '50%', background: 'radial-gradient(circle, rgba(201,169,110,.28) 0%, transparent 70%)', animation: 'lunGlow 2.6s ease-in-out infinite' }} />
+              <picture>
+                <source srcSet="/logo.webp" type="image/webp" />
+                <img src="/logo.png" alt="LUNARIA" style={{ position: 'relative', width: '150px', height: 'auto', display: 'block', animation: 'lunBreathe 2.6s ease-in-out infinite' }} />
+              </picture>
+            </div>
+            {/* Barre de progression indéterminée sous le logo. */}
+            <div style={{ width: '160px', height: '3px', margin: '0 auto 1.6rem', borderRadius: '999px', background: 'rgba(245,240,235,.12)', overflow: 'hidden' }}>
+              <div style={{ width: '40%', height: '100%', borderRadius: '999px', background: 'linear-gradient(90deg, transparent, #C9A96E, transparent)', animation: 'lunSweep 1.3s ease-in-out infinite' }} />
+            </div>
+            <p style={{ color: 'rgba(245,240,235,0.78)', lineHeight: 1.6, marginBottom: '1.6rem', fontSize: '.98rem' }}>
+              Une erreur inattendue est survenue. Rechargez la page pour continuer&nbsp;;
+              si le problème persiste, réessayez dans un moment.
             </p>
             <button
               onClick={() => { try { sessionStorage.removeItem('lun-stale-reload-at') } catch { /* noop */ }; window.location.reload() }}
-              style={{ padding: '0.8rem 2rem', background: '#C9A96E', color: '#0D0618', border: 'none', borderRadius: '999px', cursor: 'pointer', fontWeight: 700, fontSize: '0.95rem' }}
+              style={{ padding: '0.85rem 2.2rem', background: '#C9A96E', color: '#0D0618', border: 'none', borderRadius: '999px', cursor: 'pointer', fontWeight: 700, fontSize: '0.95rem', boxShadow: '0 8px 24px rgba(201,169,110,.28)' }}
             >
               Recharger la page
             </button>
@@ -76,6 +86,11 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
               </pre>
             )}
           </div>
+          <style>{`
+            @keyframes lunBreathe { 0%,100% { transform: scale(1); opacity: .92 } 50% { transform: scale(1.06); opacity: 1 } }
+            @keyframes lunGlow { 0%,100% { opacity: .5 } 50% { opacity: 1 } }
+            @keyframes lunSweep { 0% { transform: translateX(-160%) } 100% { transform: translateX(420%) } }
+          `}</style>
         </div>
       )
     }
