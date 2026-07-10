@@ -4,6 +4,8 @@ import { useQuery } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
 import PlanCTA from '@/components/ui/PlanCTA'
 import { productsService } from '@/services/products.service'
+import { reviewsService } from '@/services/reviews.service'
+import Stars from '@/components/ui/Stars'
 import { useCartStore } from '@/stores/useCartStore'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useToastStore } from '@/stores/useToastStore'
@@ -35,6 +37,13 @@ export default function ProductPage() {
     enabled: !!slug,
   })
 
+  // Avis approuvés du produit → note moyenne + nombre d'avis (ligne compacte).
+  const { data: reviews } = useQuery({
+    queryKey: ['product-reviews', product?._id],
+    queryFn: () => reviewsService.byProduct(product!._id).then((r) => r.data),
+    enabled: !!product?._id,
+  })
+
   if (isLoading) return <LoadingSpinner fullScreen />
   if (!product) return (
     <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -44,6 +53,11 @@ export default function ProductPage() {
 
   const cat = typeof product.category === 'object' ? product.category?.name : ''
   const discount = product.comparePrice ? Math.round((1 - product.price / product.comparePrice) * 100) : null
+  const reviewList = reviews ?? []
+  const reviewCount = reviewList.length
+  const avgRating = reviewCount
+    ? Math.round((reviewList.reduce((s, r) => s + r.rating, 0) / reviewCount) * 10) / 10
+    : 0
 
   const handleAdd = () => {
     addProduct(product, qty)
@@ -110,6 +124,36 @@ export default function ProductPage() {
             {product.isFeatured && (
               <span className="tag" style={{ background: 'var(--coral-soft)', color: 'var(--coral-deep)', fontWeight: 700 }}>Best-seller</span>
             )}
+          </div>
+
+          {/* Ligne compacte : note + nombre d'avis (toujours affichée). */}
+          <div className="lun-fiche-rate">
+            <Stars value={avgRating} size={16} />
+            <span className="lun-fiche-rate-txt">{avgRating.toFixed(1)} · {reviewCount} avis</span>
+          </div>
+
+          {/* Bloc résumé : grande note + répartition par étoiles. */}
+          <div className="lun-fiche-rate-box">
+            <div className="lun-fiche-rate-score">
+              <div className="display lun-fiche-rate-num">{avgRating.toFixed(1)}</div>
+              <div style={{ margin: '6px 0 3px' }}><Stars value={avgRating} size={15} /></div>
+              <div style={{ fontSize: 12, color: 'var(--muted)' }}>{reviewCount} avis</div>
+            </div>
+            <div className="lun-fiche-rate-bars">
+              {[5, 4, 3, 2, 1].map((star) => {
+                const n = reviewList.filter((r) => Math.round(r.rating) === star).length
+                const pct = reviewCount ? Math.round((n / reviewCount) * 100) : 0
+                return (
+                  <div key={star} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5 }}>
+                    <span style={{ fontSize: 12, color: 'var(--muted)', width: 30, flexShrink: 0 }}>{star} ★</span>
+                    <div className="lun-fiche-rate-track">
+                      <div className="lun-fiche-rate-fill" style={{ width: `${pct}%` }} />
+                    </div>
+                    <span style={{ fontSize: 12, color: 'var(--muted)', width: 18, textAlign: 'right', flexShrink: 0 }}>{n}</span>
+                  </div>
+                )
+              })}
+            </div>
           </div>
 
           <p className="lun-fiche-desc">{product.description}</p>
