@@ -35,6 +35,39 @@
 .btn-glass { background: rgba(255,255,255,.12); color: #fff; backdrop-filter: blur(4px); transition: background-color .25s var(--ease), color .25s var(--ease); }
 .btn-glass:hover { background: var(--night); color: #fff; }
 
+/* ─────────── Bouton favori (cœur) + envol de cœurs « TikTok » ─────────── */
+/* Sur la fiche produit, le bouton porte aussi .btn.btn-ghost : on NEUTRALISE
+   le hover (qui le noircissait) — un favori ne doit pas réagir au survol. */
+.lun-fav-btn.btn-ghost:hover,
+.lun-fav-btn.btn:hover {
+  background: transparent;
+  border-color: var(--line);
+  color: inherit;
+}
+/* Petit retour tactile discret : le cœur « rebondit » au clic d'ajout. */
+.lun-fav-btn.is-fav svg { animation: lunFavPop .3s var(--ease); }
+@keyframes lunFavPop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+
+/* Chaque cœur qui s'envole : part du centre du bouton, monte, se disperse
+   latéralement (--dx), tourne (--rot) et s'efface. */
+.lun-fav-heart {
+  position: absolute;
+  left: 50%; top: 50%;
+  pointer-events: none;
+  z-index: 5;
+  transform: translate(-50%, -50%);
+  animation: lunHeartFly .9s cubic-bezier(.35,.9,.4,1) forwards;
+}
+@keyframes lunHeartFly {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(.4) rotate(0deg); }
+  15%  { opacity: 1; transform: translate(-50%, -60%) scale(var(--scale, 1)) rotate(0deg); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx, 0px)), -260%) scale(var(--scale, 1)) rotate(var(--rot, 0deg)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lun-fav-heart { display: none; }
+  .lun-fav-btn.is-fav svg { animation: none; }
+}
+
 /* ─────────── Bouton WhatsApp flottant ─────────── */
 .lun-wa-fab {
   position: fixed; right: 22px; bottom: 22px; z-index: 60;
@@ -227,21 +260,24 @@
     scroll-snap-type: x mandatory;
     scroll-padding-inline: 7%;
     -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    padding: 4px 7% 12px; /* 7% = (100% - 86%) / 2 → carte centrée */
+    /* Barre de défilement PERSISTANTE : toujours visible pour signaler qu'il
+       reste des étapes à faire défiler (Firefox). */
+    scrollbar-width: thin;
+    scrollbar-color: var(--gold) var(--gold-soft);
+    padding: 4px 7% 14px; /* 7% = (100% - 86%) / 2 → carte centrée */
     position: relative;
     /* On annule EXACTEMENT la gouttière mobile du .container (var(--gutter-sm))
        pour occuper toute la largeur sans déborder. */
     margin-left: calc(var(--gutter-sm) * -1);
     margin-right: calc(var(--gutter-sm) * -1);
   }
-  .lun-timeline::-webkit-scrollbar { display: none; }
-  /* Ligne pointillée de liaison entre les étapes (les « tirets ») : conservée
-     sur mobile aussi, tracée derrière les cartes, à la hauteur des pastilles. */
-  .lun-timeline-line {
-    display: block; position: absolute; left: 0; right: 0; top: 34px;
-    border-top: 2px dashed var(--line); z-index: 0;
-  }
+  /* Barre de défilement persistante et visible (Chrome/Safari) : une fine
+     piste dorée, toujours affichée, au lieu d'être masquée. */
+  .lun-timeline::-webkit-scrollbar { height: 5px; -webkit-appearance: none; }
+  .lun-timeline::-webkit-scrollbar-track { background: var(--gold-soft); border-radius: 999px; }
+  .lun-timeline::-webkit-scrollbar-thumb { background: var(--gold); border-radius: 999px; }
+  /* Plus de ligne pointillée (« tirets ») entre les étapes sur mobile. */
+  .lun-timeline-line { display: none; }
   .lun-tl-step {
     /* 86% de large + scroll-padding 7% de chaque côté = carte parfaitement
        centrée à l'état initial ET à chaque snap. */
@@ -411,10 +447,13 @@
 @media (max-width: 560px) { .lun-pager { gap: 5px; } .lun-pager .chip { min-width: 34px; padding: 8px 6px; font-size: 13px; } }
 
 /* ═══════════════════ PRODUCT CARD ═══════════════════ */
-.lun-prodcard { overflow: hidden; box-shadow: var(--sh-sm); cursor: pointer; transition: transform .2s, box-shadow .2s; }
+/* overflow visible : laisse les cœurs favoris « s'envoler » hors de la carte.
+   L'arrondi + le clip du zoom image sont portés par un wrapper interne dédié. */
+.lun-prodcard { overflow: visible; box-shadow: var(--sh-sm); cursor: pointer; transition: transform .2s, box-shadow .2s; }
 .lun-prodcard:hover { transform: translateY(-3px); box-shadow: var(--sh-md); }
-.lun-prodcard-media { height: 240px; position: relative; background: var(--ivory-2); overflow: hidden; }
-.lun-prodcard-media img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s var(--ease); }
+.lun-prodcard-media { height: 240px; position: relative; background: var(--ivory-2); border-radius: var(--r-lg) var(--r-lg) 0 0; }
+/* Le clip du zoom est sur l'image seule (les cœurs, eux, ne sont pas clippés). */
+.lun-prodcard-media img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--r-lg) var(--r-lg) 0 0; transition: transform .5s var(--ease); }
 .lun-prodcard:hover .lun-prodcard-media img { transform: scale(1.05); }
 .lun-prodcard-fav { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border-radius: 50%;
   background: rgba(255,255,255,.92); display: flex; align-items: center; justify-content: center;
@@ -878,6 +917,26 @@ body.lun-menu-open .lun-roleswitch { display: none !important; }
   margin-top: 18px; padding-top: 4px;
 }
 .lun-pager-spacer { display: none; }
+
+/* Boutons du composant Pagination réutilisable */
+.lun-pg-btn {
+  min-width: 34px; height: 34px; padding: 0 8px;
+  border: 1px solid var(--line-2); background: var(--paper); color: var(--ink);
+  border-radius: var(--r-sm); cursor: pointer; font-size: 13.5px; font-weight: 600;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.lun-pg-btn:hover:not(:disabled):not(.is-active) { background: var(--ivory-2); border-color: var(--muted-2); }
+.lun-pg-btn.is-active { background: var(--night); border-color: var(--night); color: #fff; cursor: default; }
+.lun-pg-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+/* Mobile : la pagination reste sur une ligne, centrée, sans déborder.
+   Le compteur « x–y sur N » passe au-dessus, les boutons se resserrent. */
+@media (max-width: 560px) {
+  .lun-pagination { flex-direction: column; align-items: center; gap: 10px; }
+  .lun-pagination .lun-pagination-count { order: -1; }
+  .lun-pg-btn { min-width: 30px; height: 30px; font-size: 12.5px; padding: 0 6px; }
+}
 
 /* ═══════════════════ ADMIN — layout responsive ═══════════════════ */
 .lun-admin { width: 100%; min-height: 100dvh; background: var(--ivory); display: flex; }

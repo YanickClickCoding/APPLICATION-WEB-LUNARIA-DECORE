@@ -7,7 +7,7 @@ import { productsService } from '@/services/products.service'
 import { useCartStore } from '@/stores/useCartStore'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useToastStore } from '@/stores/useToastStore'
-import { useFavorites } from '@/hooks/useFavorites'
+import FavoriteButton from '@/components/product/FavoriteButton'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import Seo from '@/components/seo/Seo'
 import { cloudinaryImg } from '@/utils/cloudinaryImg'
@@ -25,7 +25,6 @@ export default function ProductPage() {
   const [activeImg, setActiveImg] = useState(0)
   const [qty, setQty] = useState(1)
   const { addProduct } = useCartStore()
-  const { isFavorite, toggle } = useFavorites()
   const { user } = useAuthStore()
   const isAdmin = user?.role === 'ADMIN'
   const toast = useToastStore()
@@ -136,9 +135,7 @@ export default function ProductPage() {
                 <button onClick={() => setQty(Math.min(product.stock, qty + 1))}><Icon name="plus" size={16} /></button>
               </div>
               <button onClick={handleAdd} className="btn btn-primary btn-lg" style={{ flex: 1, minWidth: 200 }}>Ajouter au panier <Icon name="cart" size={18} color="#fff" /></button>
-              <button onClick={() => toggle(product._id)} className="btn btn-ghost btn-lg" aria-label={isFavorite(product._id) ? 'Retirer des favoris' : 'Ajouter aux favoris'} style={{ padding: '0 18px' }}>
-                <Icon name="heart" size={20} color={isFavorite(product._id) ? 'var(--coral)' : 'var(--ink)'} fill={isFavorite(product._id) ? 'var(--coral)' : 'none'} />
-              </button>
+              <FavoriteButton productId={product._id} className="btn btn-ghost btn-lg" size={20} heartSize={18} />
             </div>
           )}
           {isAdmin && (

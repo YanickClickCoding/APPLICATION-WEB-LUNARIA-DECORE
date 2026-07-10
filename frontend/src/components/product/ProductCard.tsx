@@ -3,7 +3,7 @@ import Icon from '@/components/ui/Icon'
 import type { Product } from '@/types'
 import { useCartStore } from '@/stores/useCartStore'
 import { useAuthStore } from '@/stores/useAuthStore'
-import { useFavorites } from '@/hooks/useFavorites'
+import FavoriteButton from '@/components/product/FavoriteButton'
 import { clickable } from '@/hooks/useClickable'
 import { cloudinaryImg } from '@/utils/cloudinaryImg'
 
@@ -11,22 +11,17 @@ const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
 
 export default function ProductCard({ product }: { product: Product }) {
   const { addProduct } = useCartStore()
-  const { isFavorite, toggle } = useFavorites()
   const { user } = useAuthStore()
   const navigate = useNavigate()
   const isAdmin = user?.role === 'ADMIN'
   const cat = typeof product.category === 'object' ? product.category?.name : ''
-  const fav = isFavorite(product._id)
 
   return (
     <div className="card lun-prodcard" {...clickable(() => navigate(`/produit/${product.slug}`), product.name)}>
       <div className="lun-prodcard-media">
         {product.images?.[0] && <img src={cloudinaryImg(product.images[0], 'card')} alt={product.name} loading="lazy" decoding="async" />}
         {!isAdmin && (
-          <button type="button" className="lun-prodcard-fav" aria-label={fav ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-            onClick={(e) => { e.stopPropagation(); toggle(product._id) }}>
-            <Icon name="heart" size={16} color={fav ? 'var(--coral)' : 'var(--muted)'} fill={fav ? 'var(--coral)' : 'none'} />
-          </button>
+          <FavoriteButton productId={product._id} className="lun-prodcard-fav" size={16} heartSize={14} stopPropagation />
         )}
         {product.comparePrice && <span className="lun-prodcard-promo">Promo</span>}
       </div>
