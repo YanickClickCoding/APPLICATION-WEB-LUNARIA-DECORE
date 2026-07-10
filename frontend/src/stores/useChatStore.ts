@@ -13,6 +13,12 @@ export interface OrderStatusEvent {
   orderNumber?: string
 }
 
+export interface PlanningStatusEvent {
+  planningId: string
+  status: string
+  planningNumber?: string
+}
+
 /** Notification d'événement métier (commande, paiement, avis…), poussée via socket. */
 export interface AppNotification {
   _id: string
@@ -43,6 +49,9 @@ interface ChatState {
   /** Callback appelé quand le statut d'une commande change (temps réel). */
   onOrderStatus: ((e: OrderStatusEvent) => void) | null
   setOnOrderStatus: (cb: ((e: OrderStatusEvent) => void) | null) => void
+  /** Callback appelé quand le statut d'une planification/devis change (temps réel). */
+  onPlanningStatus: ((e: PlanningStatusEvent) => void) | null
+  setOnPlanningStatus: (cb: ((e: PlanningStatusEvent) => void) | null) => void
   /** Callback appelé à chaque notification d'événement métier (temps réel). */
   onAppNotif: ((n: AppNotification) => void) | null
   setOnAppNotif: (cb: ((n: AppNotification) => void) | null) => void
@@ -54,6 +63,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   activeConversation: null,
   onNotif: null,
   onOrderStatus: null,
+  onPlanningStatus: null,
   onAppNotif: null,
 
   connect: (token) => {
@@ -146,6 +156,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
       get().onOrderStatus?.(e)
     })
 
+    // Suivi temps réel des planifications / devis (même principe que les commandes).
+    socket.on('planning_status', (e: PlanningStatusEvent) => {
+      get().onPlanningStatus?.(e)
+    })
+
     // Notifications d'événements métier (commande, paiement, planification,
     // avis…) poussées par le backend via notifyUser(userId, 'notification', …).
     socket.on('notification', (n: AppNotification) => {
@@ -166,5 +181,6 @@ export const useChatStore = create<ChatState>((set, get) => ({
   setActiveConversation: (id) => set({ activeConversation: id }),
   setOnNotif: (cb) => set({ onNotif: cb }),
   setOnOrderStatus: (cb) => set({ onOrderStatus: cb }),
+  setOnPlanningStatus: (cb) => set({ onPlanningStatus: cb }),
   setOnAppNotif: (cb) => set({ onAppNotif: cb }),
 }))

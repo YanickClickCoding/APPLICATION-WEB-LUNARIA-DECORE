@@ -380,6 +380,18 @@ export class MessagingGateway
     this.notifyUser(userId, 'order_status', data);
   }
 
+  /**
+   * Suivi temps réel d'une planification (devis proposé, accepté, confirmé,
+   * en cours, installation…). Même principe que le suivi de commande : on
+   * prévient le client propriétaire pour que sa page se mette à jour sans refresh.
+   */
+  notifyPlanningStatus(
+    userId: string,
+    data: { planningId: string; status: string; planningNumber?: string },
+  ) {
+    this.notifyUser(userId, 'planning_status', data);
+  }
+
   // ─── Helpers ──────────────────────────────────────────────────
   notifyUser(userId: string, event: string, data: unknown) {
     const sockets = this.connectedUsers.get(userId);

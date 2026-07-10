@@ -8,6 +8,7 @@ import {
 } from '../common/schemas/planning.schema';
 import { AuthModule } from '../auth/auth.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { MessagingModule } from '../messaging/messaging.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
     ]),
     AuthModule,
     NotificationsModule,
+    MessagingModule,
   ],
   controllers: [PlanningController],
   providers: [PlanningService],

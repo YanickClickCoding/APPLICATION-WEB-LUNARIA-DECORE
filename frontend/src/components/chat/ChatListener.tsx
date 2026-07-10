@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/stores/useAuthStore'
-import { useChatStore, type OrderStatusEvent } from '@/stores/useChatStore'
+import { useChatStore, type OrderStatusEvent, type PlanningStatusEvent } from '@/stores/useChatStore'
 import { useToastStore } from '@/stores/useToastStore'
 import api from '@/services/api'
 import { useNotificationsStore } from '@/stores/useNotificationsStore'
@@ -18,11 +18,16 @@ const ORDER_STATUS_LABELS: Record<string, string> = {
   EN_ATTENTE: 'En attente', CONFIRME: 'Confirmée', EN_PREPARATION: 'En préparation',
   PRET: 'Prête', EN_LIVRAISON: 'En route', LIVRE: 'Livrée', ANNULE: 'Annulée',
 }
+const PLANNING_STATUS_LABELS: Record<string, string> = {
+  EN_ATTENTE: 'En attente', DEVIS_ENVOYE: 'Devis proposé', DEVIS_ACCEPTE: 'Devis accepté',
+  DEVIS_REFUSE: 'Devis refusé', CONFIRME: 'Confirmé', EN_COURS: 'En cours',
+  TERMINE: 'Installation', ANNULE: 'Annulé',
+}
 
 export default function ChatListener() {
   const navigate = useNavigate()
   const { isAuthenticated, accessToken, user } = useAuthStore()
-  const { connect, disconnect, setUnreadTotal, setOnNotif, setOnOrderStatus, setOnAppNotif } = useChatStore()
+  const { connect, disconnect, setUnreadTotal, setOnNotif, setOnOrderStatus, setOnPlanningStatus, setOnAppNotif } = useChatStore()
   const toast = useToastStore()
   const qc = useQueryClient()
   const refreshNotifs = useNotificationsStore((s) => s.refresh)
@@ -104,9 +109,27 @@ export default function ChatListener() {
       )
     })
 
+    // Suivi temps réel des planifications / devis : l'admin propose un devis ou
+    // fait évoluer le statut → on rafraîchit le détail + la liste, sans refresh.
+    setOnPlanningStatus((e: PlanningStatusEvent) => {
+      qc.setQueryData(['planning', e.planningId], (prev: unknown) =>
+        prev ? { ...(prev as object), status: e.status } : prev,
+      )
+      qc.invalidateQueries({ queryKey: ['planning', e.planningId] })
+      qc.invalidateQueries({ queryKey: ['my-plannings'] })
+      qc.invalidateQueries({ queryKey: ['admin-plannings'] })
+
+      const label = PLANNING_STATUS_LABELS[e.status] ?? e.status
+      toast.info(
+        'Événement mis à jour',
+        `${e.planningNumber ?? 'Votre événement'} · ${label}`,
+      )
+    })
+
     return () => {
       setOnNotif(null)
       setOnOrderStatus(null)
+      setOnPlanningStatus(null)
       setOnAppNotif(null)
       document.removeEventListener('visibilitychange', onVisible)
     }

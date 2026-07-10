@@ -32,6 +32,11 @@ export default function PlanningDetailPage() {
     queryKey: ['planning', id],
     queryFn: () => api.get(`/planning/${id}`).then((r) => r.data),
     enabled: !!id,
+    // Statut/devis toujours à jour (l'admin les fait évoluer). Le temps réel
+    // passe par le socket (ChatListener → invalidation), ceci est le filet.
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
   })
 
   const respond = useMutation({

@@ -11,6 +11,7 @@ import {
   PlanningDocument,
 } from '../common/schemas/planning.schema';
 import { NotificationsService } from '../notifications/notifications.service';
+import { MessagingGateway } from '../messaging/messaging.gateway';
 import { CreatePlanningDto } from './dto/create-planning.dto';
 
 @Injectable()
@@ -19,6 +20,7 @@ export class PlanningService {
     @InjectModel(DecorationPlanning.name)
     private planningModel: Model<PlanningDocument>,
     private notifications: NotificationsService,
+    private gateway: MessagingGateway,
   ) {}
 
   async create(userId: string, data: CreatePlanningDto) {
@@ -143,7 +145,15 @@ export class PlanningService {
       status: 'DEVIS_ENVOYE',
       date: new Date(),
     });
-    return planning.save();
+    const saved = await planning.save();
+    // Devis proposé par l'admin → le client le voit en temps réel (sans refresh).
+    this.emitStatus(saved);
+    this.notifyClient(
+      saved,
+      'Devis proposé',
+      `${saved.planningNumber} · ${(quoteData.amount ?? 0).toLocaleString('fr-FR')} F`,
+    );
+    return saved;
   }
 
   async respondToQuote(id: string, userId: string, accept: boolean) {
@@ -160,7 +170,9 @@ export class PlanningService {
       status: newStatus,
       date: new Date(),
     });
-    return planning.save();
+    const saved = await planning.save();
+    this.emitStatus(saved);
+    return saved;
   }
 
   async updateStatus(id: string, status: string, note?: string) {
@@ -168,6 +180,41 @@ export class PlanningService {
     if (!planning) throw new NotFoundException();
     planning.status = status;
     planning.statusHistory.push({ status, date: new Date(), note });
-    return planning.save();
+    const saved = await planning.save();
+    // Tout changement de statut (confirmé, en cours, installation…) est poussé
+    // au client en temps réel, comme le suivi de commande.
+    this.emitStatus(saved);
+    this.notifyClient(saved, 'Événement mis à jour', saved.planningNumber);
+    return saved;
+  }
+
+  /** Émission socket temps réel du statut vers le client propriétaire. */
+  private emitStatus(planning: PlanningDocument) {
+    this.gateway.notifyPlanningStatus(String(planning.client), {
+      planningId: String(planning._id),
+      status: planning.status,
+      planningNumber: planning.planningNumber,
+    });
+  }
+
+  /** Notification métier (cloche) au client, best-effort. */
+  private notifyClient(
+    planning: PlanningDocument,
+    title: string,
+    body: string,
+  ) {
+    this.notifications
+      .createForUser(String(planning.client), {
+        type: 'PLANIFICATION_MAJ',
+        title,
+        body,
+        link: `/compte/planification/${String(planning._id)}`,
+        data: {
+          planningId: String(planning._id),
+          planningNumber: planning.planningNumber,
+        },
+        dedupeKey: `planning-status:${String(planning._id)}`,
+      })
+      .catch(() => {});
   }
 }
