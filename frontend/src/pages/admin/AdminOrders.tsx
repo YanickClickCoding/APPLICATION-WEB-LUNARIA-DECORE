@@ -56,17 +56,17 @@ function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
         <Icon name="chevr" size={14} color="var(--muted)" />
         <span style={{ color: 'var(--ink)', fontWeight: 600 }}>{order.orderNumber}</span>
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <h1 className="display" style={{ fontSize: 38, margin: 0 }}>{order.orderNumber}</h1>
+      <div className="lun-order-head">
+        <div className="lun-order-head-info">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+            <h1 className="display lun-order-num" style={{ fontSize: 38, margin: 0 }}>{order.orderNumber}</h1>
             <span className="tag" style={{ background: 'var(--ivory-2)', color: STATUS_COLORS[order.status], fontWeight: 700 }}>● {STATUS_LABELS[order.status]}</span>
           </div>
           <div style={{ fontSize: 13.5, color: 'var(--muted)', marginTop: 4 }}>
             Passée le {fmtDate(order.createdAt)} · {order.client?.firstName} {order.client?.lastName}
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div className="lun-order-head-actions">
           {order.status !== 'ANNULE' && order.status !== 'LIVRE' && (
             <button onClick={() => { if (confirm('Annuler cette commande ?')) updateStatus.mutate('ANNULE') }} className="btn btn-ghost btn-sm lun-btn-danger">Annuler</button>
           )}

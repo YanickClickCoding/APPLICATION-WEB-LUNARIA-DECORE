@@ -11,6 +11,26 @@
   letter-spacing: -0.02em;
 }
 
+/* ─── En-tête détail commande (admin) ─── */
+/* Desktop : infos à gauche, boutons à droite. */
+.lun-order-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.lun-order-head-actions { display: flex; gap: 10px; flex-shrink: 0; }
+
+/* Mobile : on empile — infos (numéro + statut + date) en haut, les deux
+   boutons juste en dessous, pleine largeur pour ne plus déborder. */
+@media (max-width: 760px) {
+  .lun-order-head { flex-direction: column; align-items: stretch; }
+  .lun-order-num { font-size: 26px !important; word-break: break-word; }
+  .lun-order-head-actions { width: 100%; }
+  .lun-order-head-actions .btn { flex: 1; justify-content: center; }
+}
+
 /* ─────────── Boutons additionnels ─────────── */
 .btn-glass { background: rgba(255,255,255,.12); color: #fff; backdrop-filter: blur(4px); transition: background-color .25s var(--ease), color .25s var(--ease); }
 .btn-glass:hover { background: var(--night); color: #fff; }
