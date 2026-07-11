@@ -182,6 +182,8 @@ export interface DecorationPlanning {
     validUntil: string
     sentAt: string
   }
+  /** Montant déjà encaissé sur le devis (acompte + compléments). */
+  paidAmount?: number
   createdAt: string
 }
 

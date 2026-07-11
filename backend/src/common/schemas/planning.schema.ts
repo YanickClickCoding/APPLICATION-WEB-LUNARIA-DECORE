@@ -64,6 +64,8 @@ export class DecorationPlanning {
     sentAt: Date;
     respondedAt?: Date;
   };
+  /** Montant total déjà encaissé sur ce devis (acompte + éventuels compléments). */
+  @Prop({ default: 0 }) paidAmount: number;
   @Prop({ type: Types.ObjectId, ref: 'Payment' }) payment: Types.ObjectId;
   @Prop({ type: Types.ObjectId, ref: 'User' }) assignedTo: Types.ObjectId;
   @Prop([{ status: String, date: Date, note: String }]) statusHistory: object[];

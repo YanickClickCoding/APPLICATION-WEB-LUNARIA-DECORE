@@ -50,6 +50,24 @@ export default function PlanningDetailPage() {
 
   const currentIdx = planning ? STATUS_FLOW.findIndex((s) => s.key === planning.status) : -1
 
+  // Paiement du devis : acompte de 30 % pour réserver, puis solde. Doit rester
+  // aligné avec PLANNING_DEPOSIT_RATE côté backend (source de vérité du montant).
+  const DEPOSIT_RATE = 0.3
+  const quoteAmount = Number(planning?.quote?.amount) || 0
+  const paid = Number(planning?.paidAmount) || 0
+  const remaining = Math.max(0, quoteAmount - paid)
+  const deposit = Math.min(Math.round(quoteAmount * DEPOSIT_RATE), remaining)
+  // On peut payer dès que le devis est accepté (ou déjà confirmé/en cours) et
+  // qu'il reste un solde. « Acompte » tant que rien n'est versé, « solde » ensuite.
+  const canPay = !!planning && ['DEVIS_ACCEPTE', 'CONFIRME', 'EN_COURS'].includes(planning.status) && remaining > 0
+  const payingDeposit = paid === 0
+  const payAmount = payingDeposit ? deposit : remaining
+  const goPay = () => {
+    if (!planning) return
+    const type = payingDeposit ? 'ACOMPTE' : 'SOLDE'
+    navigate(`/paiement/new?planningId=${planning._id}&amount=${payAmount}&type=${type}`)
+  }
+
   return (
     <div className="lun-acc">
       <AccountSidebar />
@@ -106,6 +124,35 @@ export default function PlanningDetailPage() {
                   <button onClick={() => respond.mutate(true)} disabled={respond.isPending} className="btn btn-primary btn-sm" style={{ flex: 1 }}>Accepter</button>
                   <button onClick={() => respond.mutate(false)} disabled={respond.isPending} className="btn btn-ghost btn-sm" style={{ flex: 1 }}>Refuser</button>
                 </div>
+              </div>
+            )}
+
+            {/* Paiement du devis : acompte pour réserver, puis solde. */}
+            {canPay && (
+              <div style={{ background: 'var(--gold-soft)', border: '1px solid var(--gold)', borderRadius: 'var(--r-md)', padding: 20, marginBottom: 24 }}>
+                <div style={{ fontSize: 12, color: '#8a5a10', fontWeight: 700 }}>
+                  {payingDeposit ? 'Réservez votre date' : 'Solde à régler'}
+                </div>
+                <div className="display" style={{ fontSize: 30, margin: '6px 0 2px' }}>{fmt(payAmount)}</div>
+                <p style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 4 }}>
+                  {payingDeposit
+                    ? `Acompte de 30 % sur un devis de ${fmt(quoteAmount)} pour bloquer la date. Le solde de ${fmt(remaining - deposit)} se règle ensuite.`
+                    : `Il reste ${fmt(remaining)} à payer sur le devis de ${fmt(quoteAmount)}.`}
+                </p>
+                {paid > 0 && (
+                  <div style={{ fontSize: 12.5, color: 'var(--gold)', fontWeight: 600, marginBottom: 12 }}>Déjà réglé : {fmt(paid)}</div>
+                )}
+                <button onClick={goPay} className="btn btn-primary" style={{ marginTop: 8 }}>
+                  <Icon name="card" size={16} color="#fff" /> {payingDeposit ? `Payer l'acompte (${fmt(payAmount)})` : `Payer le solde (${fmt(payAmount)})`}
+                </button>
+              </div>
+            )}
+
+            {/* Devis entièrement réglé : petit rappel rassurant. */}
+            {!!planning && quoteAmount > 0 && remaining === 0 && paid > 0 && (
+              <div style={{ background: 'rgba(62,196,122,.12)', border: '1px solid #3ec47a', borderRadius: 'var(--r-md)', padding: 16, marginBottom: 24, display: 'flex', alignItems: 'center', gap: 12 }}>
+                <Icon name="check" size={20} color="#2ea862" />
+                <div style={{ fontSize: 14, fontWeight: 600, color: '#2ea862' }}>Devis entièrement réglé ({fmt(paid)}) — merci !</div>
               </div>
             )}
 

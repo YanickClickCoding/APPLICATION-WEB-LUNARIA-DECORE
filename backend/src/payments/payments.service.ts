@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ConfigService } from '@nestjs/config';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 // Le SDK n'expose pas ses types via package.json → import CommonJS.
 import { kkiapay } from '@kkiapay-org/nodejs-sdk';
 import { Payment, PaymentDocument } from '../common/schemas/payment.schema';
@@ -18,7 +18,11 @@ import { OrdersService } from '../orders/orders.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { UsersService } from '../users/users.service';
 import { MailService } from '../mail/mail.service';
+import { MessagingGateway } from '../messaging/messaging.gateway';
 import { InitiatePaymentDto } from './dto/initiate-payment.dto';
+
+/** Part minimale du devis à verser pour réserver l'événement (acompte). */
+export const PLANNING_DEPOSIT_RATE = 0.3;
 
 /** Forme (partielle) de la réponse de vérification KKiaPay. */
 interface KkiapayVerification {
@@ -41,6 +45,7 @@ export class PaymentsService {
     private notifications: NotificationsService,
     private users: UsersService,
     private mail: MailService,
+    private gateway: MessagingGateway,
   ) {}
 
   /**
@@ -126,6 +131,62 @@ export class PaymentsService {
     }
   }
 
+  /**
+   * Quand un paiement de planification est confirmé : on cumule le montant sur
+   * le devis (paidAmount), on rattache le paiement, et on confirme la
+   * planification (passage à CONFIRME) — sans jamais écraser un statut plus
+   * avancé (en cours, terminé) ni ressusciter un devis annulé/refusé.
+   */
+  private async confirmLinkedPlanning(payment: PaymentDocument) {
+    if (!payment.planning) return;
+    const planningId = String(payment.planning);
+    try {
+      const planning = await this.planningModel.findById(planningId);
+      if (!planning) return;
+      // Idempotence : ne recompte pas deux fois le même paiement.
+      const already = String(planning.payment) === String(payment._id);
+      if (!already) {
+        planning.paidAmount =
+          (Number(planning.paidAmount) || 0) + Number(payment.amount);
+      }
+      planning.payment = payment._id as unknown as Types.ObjectId;
+      const confirmedNow = planning.status === 'DEVIS_ACCEPTE';
+      if (confirmedNow) {
+        planning.status = 'CONFIRME';
+        planning.statusHistory.push({
+          status: 'CONFIRME',
+          date: new Date(),
+          note: 'Acompte réglé en ligne',
+        } as never);
+      }
+      await planning.save();
+
+      // Temps réel : si l'acompte a fait passer le devis à CONFIRME, on prévient
+      // le client (sa page de suivi) ET les admins, comme un changement de statut.
+      if (confirmedNow) {
+        const evt = {
+          planningId: String(planning._id),
+          status: 'CONFIRME',
+          planningNumber: planning.planningNumber,
+        };
+        this.gateway.notifyPlanningStatus(String(planning.client), evt);
+        this.gateway.notifyAdmins('planning_status', evt);
+        this.notifications
+          .createForUser(String(planning.client), {
+            type: 'PLANNING_CONFIRME',
+            title: 'Événement confirmé',
+            body: `${planning.planningNumber} · date réservée`,
+            link: `/compte/planification/${String(planning._id)}`,
+            data: { planningId: String(planning._id) },
+            dedupeKey: `planning-confirmed:${String(planning._id)}`,
+          })
+          .catch(() => {});
+      }
+    } catch {
+      /* Le paiement reste valable même si la planification est introuvable. */
+    }
+  }
+
   /** Client KKiaPay configuré depuis l'environnement. */
   private kkiaClient() {
     return kkiapay({
@@ -171,8 +232,24 @@ export class PaymentsService {
       const quoteAmount = Number(planning.quote?.amount) || 0;
       if (quoteAmount <= 0)
         throw new BadRequestException('Aucun devis à payer pour cette planification.');
-      // Acompte partiel autorisé, mais jamais au-delà du devis.
-      amount = Math.min(Number(dto.amount) || quoteAmount, quoteAmount);
+      // On ne paie qu'un devis ACCEPTÉ (ou déjà en cours de règlement). Refuse
+      // un devis simplement envoyé/refusé/annulé.
+      if (!['DEVIS_ACCEPTE', 'CONFIRME', 'EN_COURS'].includes(planning.status))
+        throw new BadRequestException(
+          "Ce devis doit d'abord être accepté avant paiement.",
+        );
+      const paid = Number(planning.paidAmount) || 0;
+      const remaining = Math.max(0, quoteAmount - paid);
+      if (remaining <= 0)
+        throw new BadRequestException('Ce devis est déjà entièrement réglé.');
+      // Montant par défaut = acompte (30 % du devis) borné au solde restant ;
+      // sinon montant demandé, jamais au-delà du solde.
+      const deposit = Math.min(
+        Math.round(quoteAmount * PLANNING_DEPOSIT_RATE),
+        remaining,
+      );
+      const asked = Number(dto.amount) || deposit;
+      amount = Math.min(asked, remaining);
     } else {
       throw new BadRequestException('Commande ou planification requise.');
     }
@@ -250,6 +327,7 @@ export class PaymentsService {
       throw new BadRequestException(payment.failReason || 'Paiement non confirmé');
     }
     await this.confirmLinkedOrder(payment);
+    await this.confirmLinkedPlanning(payment);
     await this.notifyPaymentConfirmed(payment);
     return payment;
   }
@@ -287,6 +365,7 @@ export class PaymentsService {
         target.metadata = v as unknown as object;
         await target.save();
         await this.confirmLinkedOrder(target);
+        await this.confirmLinkedPlanning(target);
         await this.notifyPaymentConfirmed(target);
       }
     } catch {
@@ -359,6 +438,7 @@ export class PaymentsService {
     payment.paidAt = new Date();
     await payment.save();
     await this.confirmLinkedOrder(payment);
+    await this.confirmLinkedPlanning(payment);
     return payment;
   }
 

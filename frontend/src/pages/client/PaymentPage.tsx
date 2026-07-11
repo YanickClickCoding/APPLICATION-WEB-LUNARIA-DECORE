@@ -26,7 +26,11 @@ export default function PaymentPage() {
   const navigate = useNavigate()
   const { user } = useAuthStore()
   const orderId = params.get('orderId') ?? undefined
+  const planningId = params.get('planningId') ?? undefined
   const amount = Number(params.get('amount') ?? 0)
+  // Type de paiement : ACOMPTE/SOLDE pour un devis d'événement, COMMANDE sinon.
+  const paymentType = (params.get('type') as 'COMMANDE' | 'ACOMPTE' | 'SOLDE') ?? (planningId ? 'ACOMPTE' : 'COMMANDE')
+  const isPlanning = !!planningId
 
   const [status, setStatus] = useState<UI>('processing')
   const [error, setError] = useState('')
@@ -47,8 +51,9 @@ export default function PaymentPage() {
       // 1. Prépare le paiement côté serveur (trace EN_ATTENTE + clé publique)
       const { data: init } = await paymentsService.initiateKkiapay({
         orderId,
+        planningId,
         amount,
-        type: 'COMMANDE',
+        type: paymentType,
       })
       paymentIdRef.current = init.paymentId
 
@@ -103,7 +108,7 @@ export default function PaymentPage() {
       <div style={{ width: 480, maxWidth: '100%', background: 'var(--paper)', borderRadius: 'var(--r-lg)', padding: 38, boxShadow: 'var(--sh-lg)', position: 'relative' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <Logo size={20} />
-          <button onClick={() => navigate('/compte/commandes')} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="close" size={18} color="var(--muted)" /></button>
+          <button onClick={() => navigate(isPlanning ? `/compte/planification/${planningId}` : '/compte/commandes')} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="close" size={18} color="var(--muted)" /></button>
         </div>
 
         <div className="eyebrow" style={{ marginTop: 26 }}>Paiement sécurisé</div>
@@ -139,8 +144,12 @@ export default function PaymentPage() {
                 <Icon name="check" size={30} color="#3ec47a" />
               </div>
               <p style={{ fontWeight: 700, fontSize: 18, marginTop: 16, color: '#2ea862' }}>Paiement confirmé !</p>
-              <p style={{ color: 'var(--muted)', fontSize: 13.5, marginTop: 4 }}>Votre commande est en cours de traitement.</p>
-              <Link to="/compte/commandes" className="btn btn-primary btn-lg" style={{ width: '100%', marginTop: 20 }}>Voir mes commandes</Link>
+              <p style={{ color: 'var(--muted)', fontSize: 13.5, marginTop: 4 }}>{isPlanning ? 'Votre événement est confirmé, la date est réservée.' : 'Votre commande est en cours de traitement.'}</p>
+              {isPlanning ? (
+                <Link to={`/compte/planification/${planningId}`} className="btn btn-primary btn-lg" style={{ width: '100%', marginTop: 20 }}>Voir mon événement</Link>
+              ) : (
+                <Link to="/compte/commandes" className="btn btn-primary btn-lg" style={{ width: '100%', marginTop: 20 }}>Voir mes commandes</Link>
+              )}
             </div>
           )}
           {status === 'failed' && (
