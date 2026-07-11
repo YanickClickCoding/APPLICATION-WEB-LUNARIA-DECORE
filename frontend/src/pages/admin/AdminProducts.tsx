@@ -6,6 +6,7 @@ import api from '@/services/api'
 import { isBadImageUrl } from '@/utils/isImageUrl'
 import { useDebounce } from '@/hooks/useDebounce'
 import Pagination from '@/components/admin/Pagination'
+import BalloonColorsEditor, { type BalloonColorLine } from '@/components/admin/BalloonColorsEditor'
 import type { Category, Product } from '@/types'
 
 type ProductStatus = 'ACTIF' | 'RUPTURE' | 'BROUILLON'
@@ -82,7 +83,7 @@ export default function AdminProducts() {
     tags: string
     images: string
     productType: 'STANDARD' | 'BALLOON'
-    balloonColors: string // couleurs séparées par des virgules (édition simple)
+    balloonColors: BalloonColorLine[]
   }>({
     name: '',
     description: '',
@@ -96,7 +97,7 @@ export default function AdminProducts() {
     tags: '',
     images: '',
     productType: 'STANDARD',
-    balloonColors: '',
+    balloonColors: [],
   })
 
   const resetForm = () => {
@@ -115,7 +116,7 @@ export default function AdminProducts() {
       tags: '',
       images: '',
       productType: 'STANDARD',
-      balloonColors: '',
+      balloonColors: [],
     })
   }
 
@@ -199,8 +200,7 @@ export default function AdminProducts() {
       tags: p.tags?.join(', ') ?? '',
       images: (p.images ?? []).join('\n'),
       productType: (p.productType as 'STANDARD' | 'BALLOON') ?? 'STANDARD',
-      // Une couleur par ligne, au format « Nom:stock ».
-      balloonColors: (p.balloonColors ?? []).map((c) => `${c.name}:${c.stock}`).join('\n'),
+      balloonColors: (p.balloonColors ?? []).map((c) => ({ name: c.name, stock: c.stock })),
     })
     setModalOpen(true)
   }
@@ -228,19 +228,13 @@ export default function AdminProducts() {
       categories: Array.from(new Set([form.category, ...form.categories].filter(Boolean))),
       images,
       productType: form.productType,
-      // Couleurs ballon : parse « Nom:stock » par ligne (ignore les lignes vides
-      // et les stocks invalides → 0). Vidé si le produit n'est pas de type ballon.
+      // Couleurs ballon : { name, stock } déjà structurés par l'éditeur.
+      // Vidé si le produit n'est pas de type ballon.
       balloonColors:
         form.productType === 'BALLOON'
           ? form.balloonColors
-              .split(/[\n]/)
-              .map((line) => line.trim())
-              .filter(Boolean)
-              .map((line) => {
-                const [name, stock] = line.split(':')
-                return { name: name.trim(), stock: Math.max(0, Math.trunc(Number(stock) || 0)) }
-              })
-              .filter((c) => c.name)
+              .filter((c) => c.name.trim())
+              .map((c) => ({ name: c.name.trim(), stock: Math.max(0, Math.trunc(Number(c.stock) || 0)) }))
           : [],
     }
 
@@ -603,13 +597,13 @@ export default function AdminProducts() {
                       <input type="number" value={form.stock} onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))} className="field" />
                     </label>
                   ) : (
-                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600, gridColumn: '1 / -1' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, fontWeight: 600, gridColumn: '1 / -1' }}>
                       Couleurs & stock (par ballon)
                       <span style={{ fontWeight: 400, color: 'var(--muted-2)', fontSize: 12 }}>
-                        Une couleur par ligne, au format <strong>Nom:stock</strong>. Le stock est en nombre de ballons (12 = 1 douzaine). Ex : Rose:60
+                        Le stock est en nombre de ballons (12 = 1 douzaine). Choisissez les couleurs dans la palette (réutilisable) et fixez leur stock.
                       </span>
-                      <textarea value={form.balloonColors} onChange={(e) => setForm((f) => ({ ...f, balloonColors: e.target.value }))} className="field" rows={4} placeholder={'Rose:60\nBleu:60\nOr:24'} style={{ resize: 'vertical', fontFamily: 'inherit' }} />
-                    </label>
+                      <BalloonColorsEditor value={form.balloonColors} onChange={(colors) => setForm((f) => ({ ...f, balloonColors: colors }))} />
+                    </div>
                   )}
 
                   <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600 }}>

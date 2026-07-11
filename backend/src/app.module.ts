@@ -26,6 +26,7 @@ import { PromosModule } from './promos/promos.module';
 import { SuppliersModule } from './suppliers/suppliers.module';
 import { StockModule } from './stock/stock.module';
 import { BlogModule } from './blog/blog.module';
+import { BalloonColorsModule } from './balloon-colors/balloon-colors.module';
 import { MailModule } from './mail/mail.module';
 
 @Module({
@@ -60,6 +61,7 @@ import { MailModule } from './mail/mail.module';
     SuppliersModule,
     StockModule,
     BlogModule,
+    BalloonColorsModule,
   ],
   controllers: [AppController],
   providers: [
