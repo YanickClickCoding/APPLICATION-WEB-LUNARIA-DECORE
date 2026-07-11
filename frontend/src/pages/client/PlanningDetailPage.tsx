@@ -68,6 +68,19 @@ export default function PlanningDetailPage() {
     navigate(`/paiement/new?planningId=${planning._id}&amount=${payAmount}&type=${type}`)
   }
 
+  // Discussion liée à cette planification : ouvre la messagerie avec un premier
+  // message déjà contextualisé (adapté au type d'événement) + un bandeau d'accueil
+  // WhatsApp. Disponible dès que le devis est accepté.
+  const canDiscuss = !!planning && !['EN_ATTENTE', 'DEVIS_ENVOYE', 'DEVIS_REFUSE', 'ANNULE'].includes(planning.status)
+  const goDiscuss = () => {
+    if (!planning) return
+    // Message d'ouverture naturel selon le type d'événement.
+    const type = (planning.eventType || '').toLowerCase()
+    const msg = `Bonjour, je souhaite échanger au sujet de mon ${type || 'événement'} (${planning.planningNumber}). `
+    // wa=1 → affiche le bandeau WhatsApp d'accueil en haut du fil.
+    navigate(`/compte/messages?prefill=${encodeURIComponent(msg)}&wa=1`)
+  }
+
   return (
     <div className="lun-acc">
       <AccountSidebar />
@@ -90,7 +103,14 @@ export default function PlanningDetailPage() {
                 <div className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>{planning.planningNumber}</div>
                 <h1 className="display" style={{ fontSize: 40, margin: '4px 0 0' }}>{planning.eventType}</h1>
               </div>
-              <span className="tag" style={{ background: 'var(--gold-soft)', color: '#8a5a10', fontWeight: 700 }}>{STATUS_LABEL[planning.status]}</span>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 10 }}>
+                <span className="tag" style={{ background: 'var(--gold-soft)', color: '#8a5a10', fontWeight: 700 }}>{STATUS_LABEL[planning.status]}</span>
+                {canDiscuss && (
+                  <button onClick={goDiscuss} className="btn btn-ghost btn-sm" style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                    <Icon name="chat" size={15} color="var(--coral)" /> Discussion
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="card" style={{ padding: 22, margin: '24px 0', boxShadow: 'var(--sh-sm)' }}>

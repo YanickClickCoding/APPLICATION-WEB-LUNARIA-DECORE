@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import ReadReceipt from '@/components/chat/ReadReceipt'
 import api from '@/services/api'
@@ -7,11 +7,13 @@ import { useAuthStore } from '@/stores/useAuthStore'
 import { useChatStore } from '@/stores/useChatStore'
 import { useNotificationsStore } from '@/stores/useNotificationsStore'
 import type { Conversation, Message } from '@/types'
+import { CONTACT } from '@/utils/contact'
 
 const time = (d: string) => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 
 export default function MessagesPage() {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { user } = useAuthStore()
   const { socket, setActiveConversation, resetUnread } = useChatStore()
   const refreshNotifs = useNotificationsStore((s) => s.refresh)
@@ -26,6 +28,26 @@ export default function MessagesPage() {
   const bottomRef = useRef<HTMLDivElement>(null)
   const threadRef = useRef<HTMLDivElement>(null)
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // Bandeau WhatsApp d'accueil (affiché quand on arrive via « Discussion »).
+  const [showWaBanner, setShowWaBanner] = useState(false)
+
+  // Pré-remplissage du champ (ex. bouton « Discussion » d'une planification) :
+  // on injecte le texte proposé + on affiche le bandeau WhatsApp, puis on nettoie
+  // l'URL pour ne pas les ré-appliquer.
+  useEffect(() => {
+    const prefill = searchParams.get('prefill')
+    const wa = searchParams.get('wa')
+    if (prefill || wa) {
+      if (prefill) setText(prefill)
+      if (wa) setShowWaBanner(true)
+      const next = new URLSearchParams(searchParams)
+      next.delete('prefill')
+      next.delete('wa')
+      setSearchParams(next, { replace: true })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const isNearBottom = () => {
     const el = threadRef.current
@@ -228,7 +250,26 @@ export default function MessagesPage() {
 
         {/* Fil */}
         <div ref={threadRef} style={{ flex: 1, padding: '22px 20px', display: 'flex', flexDirection: 'column', gap: 12, background: 'var(--ivory)', overflowY: 'auto' }}>
-          {messages.length === 0 && (
+          {/* Bandeau d'accueil WhatsApp (via bouton « Discussion » d'un événement) :
+              invite à poursuivre l'échange sur WhatsApp pour un suivi plus rapide. */}
+          {showWaBanner && (
+            <div style={{ alignSelf: 'stretch', background: '#e7f8ee', border: '1px solid #25D366', borderRadius: 14, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div style={{ width: 38, height: 38, flexShrink: 0, borderRadius: '50%', background: '#25D366', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="whatsapp" size={22} color="#fff" />
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 13.5, fontWeight: 700, color: '#0f7a3d' }}>LUNARIA · Suivi événement</div>
+                <div style={{ fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.5 }}>Pour un échange plus rapide sur votre événement, continuons sur WhatsApp.</div>
+              </div>
+              <a href={CONTACT.whatsapp} target="_blank" rel="noopener noreferrer" className="btn btn-sm" style={{ background: '#25D366', color: '#fff', flexShrink: 0, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Icon name="whatsapp" size={15} color="#fff" /> WhatsApp
+              </a>
+              <button type="button" onClick={() => setShowWaBanner(false)} aria-label="Fermer" style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', flexShrink: 0 }}>
+                <Icon name="close" size={16} color="var(--muted)" />
+              </button>
+            </div>
+          )}
+          {messages.length === 0 && !showWaBanner && (
             <div style={{ textAlign: 'center', color: 'var(--muted-2)', fontSize: 13.5, margin: 'auto' }}>
               Envoyez un message, notre équipe vous répond rapidement ✨
             </div>
