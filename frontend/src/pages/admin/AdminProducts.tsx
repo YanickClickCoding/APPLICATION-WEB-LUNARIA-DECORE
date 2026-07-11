@@ -81,6 +81,8 @@ export default function AdminProducts() {
     isFeatured: boolean
     tags: string
     images: string
+    productType: 'STANDARD' | 'BALLOON'
+    balloonColors: string // couleurs séparées par des virgules (édition simple)
   }>({
     name: '',
     description: '',
@@ -93,6 +95,8 @@ export default function AdminProducts() {
     isFeatured: true,
     tags: '',
     images: '',
+    productType: 'STANDARD',
+    balloonColors: '',
   })
 
   const resetForm = () => {
@@ -110,6 +114,8 @@ export default function AdminProducts() {
       isFeatured: true,
       tags: '',
       images: '',
+      productType: 'STANDARD',
+      balloonColors: '',
     })
   }
 
@@ -192,6 +198,9 @@ export default function AdminProducts() {
       isFeatured: p.isFeatured,
       tags: p.tags?.join(', ') ?? '',
       images: (p.images ?? []).join('\n'),
+      productType: (p.productType as 'STANDARD' | 'BALLOON') ?? 'STANDARD',
+      // Une couleur par ligne, au format « Nom:stock ».
+      balloonColors: (p.balloonColors ?? []).map((c) => `${c.name}:${c.stock}`).join('\n'),
     })
     setModalOpen(true)
   }
@@ -218,6 +227,21 @@ export default function AdminProducts() {
       // Familles : la principale + les familles cochées (dédupliquées)
       categories: Array.from(new Set([form.category, ...form.categories].filter(Boolean))),
       images,
+      productType: form.productType,
+      // Couleurs ballon : parse « Nom:stock » par ligne (ignore les lignes vides
+      // et les stocks invalides → 0). Vidé si le produit n'est pas de type ballon.
+      balloonColors:
+        form.productType === 'BALLOON'
+          ? form.balloonColors
+              .split(/[\n]/)
+              .map((line) => line.trim())
+              .filter(Boolean)
+              .map((line) => {
+                const [name, stock] = line.split(':')
+                return { name: name.trim(), stock: Math.max(0, Math.trunc(Number(stock) || 0)) }
+              })
+              .filter((c) => c.name)
+          : [],
     }
 
     setLoading(true)
@@ -559,15 +583,34 @@ export default function AdminProducts() {
                     </div>
                   </div>
 
+                  {/* Type de produit : bascule le formulaire (standard vs ballon). */}
                   <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600 }}>
-                    Prix (FCFA)
-                    <input type="number" value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))} className="field" />
+                    Type de produit
+                    <select value={form.productType} onChange={(e) => setForm((f) => ({ ...f, productType: e.target.value as 'STANDARD' | 'BALLOON' }))} className="field">
+                      <option value="STANDARD">Standard</option>
+                      <option value="BALLOON">Ballons (vendus par douzaine, couleurs au choix)</option>
+                    </select>
                   </label>
 
                   <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600 }}>
-                    Stock disponible
-                    <input type="number" value={form.stock} onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))} className="field" />
+                    {form.productType === 'BALLOON' ? 'Prix par douzaine (FCFA)' : 'Prix (FCFA)'}
+                    <input type="number" value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))} className="field" />
                   </label>
+
+                  {form.productType === 'STANDARD' ? (
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600 }}>
+                      Stock disponible
+                      <input type="number" value={form.stock} onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))} className="field" />
+                    </label>
+                  ) : (
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600, gridColumn: '1 / -1' }}>
+                      Couleurs & stock (par ballon)
+                      <span style={{ fontWeight: 400, color: 'var(--muted-2)', fontSize: 12 }}>
+                        Une couleur par ligne, au format <strong>Nom:stock</strong>. Le stock est en nombre de ballons (12 = 1 douzaine). Ex : Rose:60
+                      </span>
+                      <textarea value={form.balloonColors} onChange={(e) => setForm((f) => ({ ...f, balloonColors: e.target.value }))} className="field" rows={4} placeholder={'Rose:60\nBleu:60\nOr:24'} style={{ resize: 'vertical', fontFamily: 'inherit' }} />
+                    </label>
+                  )}
 
                   <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600 }}>
                     Prix avant promo (FCFA) <span style={{ fontWeight: 400, color: 'var(--muted-2)', fontSize: 12 }}>(optionnel)</span>

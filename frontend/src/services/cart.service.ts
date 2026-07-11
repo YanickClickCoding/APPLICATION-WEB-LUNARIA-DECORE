@@ -7,6 +7,7 @@ export interface CartItemPayload {
   service?: string
   quantity: number
   selectedOptions?: string[]
+  balloonBreakdown?: Record<string, number>
 }
 
 /** Cart renvoyé par le backend (items peuplés). */
@@ -18,6 +19,7 @@ interface ServerCart {
     service?: DecorationService | null
     quantity: number
     selectedOptions?: string[]
+    balloonBreakdown?: Record<string, number>
   }[]
 }
 
@@ -29,6 +31,7 @@ export const toPayload = (items: CartItem[]): CartItemPayload[] =>
       service: i.service?._id,
       quantity: i.quantity,
       selectedOptions: i.selectedOptions,
+      balloonBreakdown: i.balloonBreakdown,
     }))
     .filter((i) => i.product || i.service)
 
@@ -43,6 +46,7 @@ export const fromServer = (cart: ServerCart): CartItem[] =>
       quantity: it.quantity,
       price: it.product?.price ?? it.service?.basePrice ?? 0,
       selectedOptions: it.selectedOptions,
+      balloonBreakdown: it.balloonBreakdown,
     }))
 
 export const cartService = {

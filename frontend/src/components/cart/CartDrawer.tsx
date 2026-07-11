@@ -57,12 +57,19 @@ export default function CartDrawer() {
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div className="serif" style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.2 }}>{name}</div>
+                  {item.balloonBreakdown && (
+                    <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 3 }}>
+                      {item.quantity} douzaine{item.quantity > 1 ? 's' : ''} · {Object.entries(item.balloonBreakdown).map(([c, n]) => `${c} ×${n}`).join(' · ')}
+                    </div>
+                  )}
                   <div style={{ color: 'var(--coral)', fontWeight: 700, fontSize: 14, marginTop: 4 }}>{fmt(item.price)}</div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, border: '1.5px solid var(--line)', borderRadius: 'var(--r-pill)', padding: '5px 12px' }}>
-                      <button onClick={() => updateQuantity(item._id, item.quantity - 1)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="minus" size={13} /></button>
+                    {/* Un ballon a une répartition fixe (12 × douzaine) → quantité non
+                        modifiable ici ; on la change en revenant sur la fiche. */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, border: '1.5px solid var(--line)', borderRadius: 'var(--r-pill)', padding: '5px 12px', opacity: item.balloonBreakdown ? 0.5 : 1 }}>
+                      <button disabled={!!item.balloonBreakdown} onClick={() => updateQuantity(item._id, item.quantity - 1)} style={{ background: 'none', border: 'none', cursor: item.balloonBreakdown ? 'not-allowed' : 'pointer', display: 'flex' }}><Icon name="minus" size={13} /></button>
                       <span style={{ fontWeight: 700, fontSize: 13, minWidth: 14, textAlign: 'center' }}>{item.quantity}</span>
-                      <button onClick={() => updateQuantity(item._id, item.quantity + 1)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="plus" size={13} /></button>
+                      <button disabled={!!item.balloonBreakdown} onClick={() => updateQuantity(item._id, item.quantity + 1)} style={{ background: 'none', border: 'none', cursor: item.balloonBreakdown ? 'not-allowed' : 'pointer', display: 'flex' }}><Icon name="plus" size={13} /></button>
                     </div>
                     <button onClick={() => removeItem(item._id)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}>
                       <Icon name="trash" size={15} color="var(--muted-2)" />

@@ -29,6 +29,10 @@ export class OrderItemDto {
   @IsOptional() @IsNumber() price?: number;
   @IsOptional() @IsString() @MaxLength(500) image?: string;
   @IsOptional() @IsArray() @IsString({ each: true }) selectedOptions?: string[];
+
+  // Produit type ballon : répartition demandée { couleur: nombre }. Validée
+  // serveur-side (couleurs autorisées + somme = 12 × quantité).
+  @IsOptional() @IsObject() balloonBreakdown?: Record<string, number>;
 }
 
 export class CreateOrderDto {

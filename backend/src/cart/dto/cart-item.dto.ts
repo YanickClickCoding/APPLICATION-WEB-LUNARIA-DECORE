@@ -1,6 +1,7 @@
 import {
   IsArray,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   Min,
@@ -25,6 +26,10 @@ export class CartItemDto {
   @IsArray()
   @IsString({ each: true })
   selectedOptions?: string[];
+
+  @IsOptional()
+  @IsObject()
+  balloonBreakdown?: Record<string, number>;
 }
 
 export class SetCartDto {

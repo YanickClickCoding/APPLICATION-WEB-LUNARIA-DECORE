@@ -59,6 +59,76 @@ export class OrdersService {
    * du produit/service réel, JAMAIS du payload client (sinon un client peut
    * commander n'importe quoi à n'importe quel prix en modifiant la requête).
    */
+  /** Nombre de ballons par douzaine. */
+  private static readonly BALLOONS_PER_DOZEN = 12;
+
+  /**
+   * Valide la répartition des couleurs d'un produit ballon. Règles :
+   *  - chaque couleur doit exister dans les couleurs du produit ;
+   *  - les quantités sont des entiers ≥ 0 et ne dépassent pas le stock de la
+   *    couleur ;
+   *  - la somme totale = 12 × (nombre de douzaines commandées).
+   * Renvoie la répartition nettoyée (couleurs à 0 retirées).
+   */
+  private validateBalloonBreakdown(
+    breakdown: Record<string, number> | undefined,
+    colors: { name: string; stock: number }[],
+    quantity: number,
+  ): Record<string, number> {
+    const expected = OrdersService.BALLOONS_PER_DOZEN * quantity;
+    if (!breakdown || typeof breakdown !== 'object')
+      throw new BadRequestException(
+        'Veuillez répartir les ballons par couleur.',
+      );
+    const stockByColor = new Map(colors.map((c) => [c.name, Number(c.stock) || 0]));
+    const cleaned: Record<string, number> = {};
+    let sum = 0;
+    for (const [color, raw] of Object.entries(breakdown)) {
+      const n = Math.trunc(Number(raw));
+      if (!Number.isFinite(n) || n < 0)
+        throw new BadRequestException('Quantité de ballons invalide.');
+      if (n === 0) continue;
+      if (!stockByColor.has(color))
+        throw new BadRequestException(`Couleur non disponible : ${color}.`);
+      if (n > (stockByColor.get(color) as number))
+        throw new BadRequestException(
+          `Stock insuffisant pour la couleur ${color}.`,
+        );
+      cleaned[color] = n;
+      sum += n;
+    }
+    if (sum !== expected)
+      throw new BadRequestException(
+        `La répartition doit totaliser ${expected} ballon(s) (${quantity} douzaine(s)).`,
+      );
+    return cleaned;
+  }
+
+  /**
+   * Décrémente le stock par couleur des produits ballon d'une commande. Une
+   * mise à jour ciblée par (produit, couleur) via l'opérateur positionnel. Le
+   * stock ne peut pas passer sous 0 (borné par la validation en amont).
+   */
+  private async decrementBalloonStock(priced: Array<Record<string, unknown>>) {
+    const ops: Promise<unknown>[] = [];
+    for (const item of priced) {
+      const breakdown = item.balloonBreakdown as
+        | Record<string, number>
+        | undefined;
+      if (!item.product || !breakdown) continue;
+      for (const [color, n] of Object.entries(breakdown)) {
+        if (!n) continue;
+        ops.push(
+          this.productModel.updateOne(
+            { _id: item.product, 'balloonColors.name': color },
+            { $inc: { 'balloonColors.$.stock': -n } },
+          ),
+        );
+      }
+    }
+    if (ops.length) await Promise.all(ops);
+  }
+
   private async priceItems(items: OrderItemDto[]) {
     const priced = await Promise.all(
       items.map(async (item) => {
@@ -74,6 +144,17 @@ export class OrdersService {
             throw new BadRequestException(
               "Un article de votre panier n'est plus disponible.",
             );
+          // Produit type ballon : on valide la répartition par couleur. Chaque
+          // « quantité » = une DOUZAINE ; la somme des ballons doit donc valoir
+          // 12 × quantité, et n'utiliser que des couleurs autorisées.
+          let balloonBreakdown: Record<string, number> | undefined;
+          if (p.productType === 'BALLOON') {
+            balloonBreakdown = this.validateBalloonBreakdown(
+              item.balloonBreakdown,
+              p.balloonColors ?? [],
+              quantity,
+            );
+          }
           return {
             product: p._id,
             name: p.name,
@@ -81,6 +162,7 @@ export class OrdersService {
             quantity,
             image: p.images?.[0],
             selectedOptions: item.selectedOptions ?? [],
+            ...(balloonBreakdown ? { balloonBreakdown } : {}),
           };
         }
         if (item.service) {
@@ -136,6 +218,9 @@ export class OrdersService {
       orderNumber,
       statusHistory: [{ status: 'EN_ATTENTE', date: new Date() }],
     });
+
+    // Décrémente le stock des couleurs pour les produits ballon commandés.
+    await this.decrementBalloonStock(priced);
 
     // Comptabilise l'utilisation du code promo (limites maxUses / par client).
     if (dto.promoCode && discount > 0) {

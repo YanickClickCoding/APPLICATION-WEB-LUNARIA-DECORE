@@ -9,7 +9,7 @@ interface CartState {
   isOpen: boolean
   total: number
   itemCount: number
-  addProduct: (product: Product, quantity?: number) => void
+  addProduct: (product: Product, quantity?: number, balloonBreakdown?: Record<string, number>) => void
   addService: (service: DecorationService, options?: string[]) => void
   removeItem: (itemId: string) => void
   updateQuantity: (itemId: string, quantity: number) => void
@@ -57,19 +57,20 @@ export const useCartStore = create<CartState>()(
       total: 0,
       itemCount: 0,
 
-      addProduct: (product, quantity = 1) => {
+      addProduct: (product, quantity = 1, balloonBreakdown) => {
         const items = get().items
         const incomingId = product?._id ?? (product as any)?.id
-        const existing = incomingId
-          ? items.find((i) => i.product?._id === incomingId)
+        // Un produit ballon a une répartition de couleurs propre à chaque ajout :
+        // on NE fusionne PAS avec une ligne existante (chaque config = une ligne).
+        const isBalloon = product?.productType === 'BALLOON'
+        const existing = incomingId && !isBalloon
+          ? items.find((i) => i.product?._id === incomingId && !i.balloonBreakdown)
           : undefined
 
         let updated: CartItem[]
         if (existing) {
           updated = items.map((i) =>
-            i.product?._id === incomingId
-              ? { ...i, quantity: i.quantity + quantity }
-              : i,
+            i === existing ? { ...i, quantity: i.quantity + quantity } : i,
           )
         } else {
           updated = [
@@ -79,6 +80,7 @@ export const useCartStore = create<CartState>()(
               product,
               quantity,
               price: product.price,
+              ...(balloonBreakdown ? { balloonBreakdown } : {}),
             },
           ]
         }

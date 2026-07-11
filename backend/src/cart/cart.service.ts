@@ -18,6 +18,7 @@ interface NormalizedItem {
   service?: Types.ObjectId;
   quantity: number;
   selectedOptions?: string[];
+  balloonBreakdown?: Record<string, number>;
 }
 
 @Injectable()
@@ -214,15 +215,20 @@ export class CartService {
     for (const it of items) {
       const qty = Math.max(1, Math.floor(it.quantity || 1));
       if (it.product && validProductSet.has(String(it.product))) {
-        const existing = out.find(
-          (o) => String(o.product) === String(it.product),
-        );
+        // On ne fusionne PAS une ligne ballon (répartition de couleurs propre) :
+        // chaque configuration reste une ligne distincte.
+        const existing = it.balloonBreakdown
+          ? undefined
+          : out.find(
+              (o) => String(o.product) === String(it.product) && !o.balloonBreakdown,
+            );
         if (existing) existing.quantity += qty;
         else
           out.push({
             product: new Types.ObjectId(it.product),
             quantity: qty,
             selectedOptions: it.selectedOptions,
+            ...(it.balloonBreakdown ? { balloonBreakdown: it.balloonBreakdown } : {}),
           });
       } else if (it.service && validServiceSet.has(String(it.service))) {
         out.push({

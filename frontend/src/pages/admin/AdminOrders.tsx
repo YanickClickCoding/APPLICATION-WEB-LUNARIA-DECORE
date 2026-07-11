@@ -103,6 +103,11 @@ function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
                 <div style={{ flex: 1 }}>
                   <div className="serif" style={{ fontSize: 18, fontWeight: 600 }}>{it.name}</div>
                   {it.selectedOptions?.length ? <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{it.selectedOptions.join(' · ')}</div> : null}
+                  {it.balloonBreakdown && (
+                    <div style={{ fontSize: 12.5, color: 'var(--coral-deep)', fontWeight: 600, marginTop: 2 }}>
+                      🎈 {Object.entries(it.balloonBreakdown).map(([c, n]) => `${c} ×${n}`).join(' · ')}
+                    </div>
+                  )}
                 </div>
                 <span style={{ fontSize: 13.5, color: 'var(--muted)' }}>×{it.quantity}</span>
                 <span style={{ fontWeight: 700, width: 100, textAlign: 'right' }}>{fmt(it.price * it.quantity)}</span>

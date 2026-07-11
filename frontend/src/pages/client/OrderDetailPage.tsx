@@ -174,6 +174,11 @@ export default function OrderDetailPage() {
             <div style={{ flex: 1 }}>
               <div className="serif" style={{ fontSize: 17, fontWeight: 600 }}>{it.name}</div>
               <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>Quantité : {it.quantity}</div>
+              {it.balloonBreakdown && (
+                <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 2 }}>
+                  {Object.entries(it.balloonBreakdown).map(([c, n]) => `${c} ×${n}`).join(' · ')}
+                </div>
+              )}
             </div>
             <div style={{ fontWeight: 700 }}>{fmt(it.price * it.quantity)}</div>
           </div>

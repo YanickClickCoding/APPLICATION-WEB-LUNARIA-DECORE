@@ -17,6 +17,10 @@ export class Order {
       quantity: Number,
       image: String,
       selectedOptions: [String],
+      // Produit type ballon : répartition des ballons par couleur, ex.
+      // { "Rouge": 6, "Bleu": 4, "Or": 2 } pour une douzaine. Aide l'admin à
+      // préparer la commande. Absent pour les produits standards.
+      balloonBreakdown: { type: Object, default: undefined },
     },
   ])
   items: object[];
