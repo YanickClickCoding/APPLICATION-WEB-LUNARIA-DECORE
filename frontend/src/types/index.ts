@@ -188,7 +188,7 @@ export interface DecorationPlanning {
 }
 
 // ─── PAYMENT ───────────────────────────────────────────────────────────────
-export type PaymentMethod = 'KKIAPAY' | 'MTN_MOMO' | 'MOOV_MONEY'
+export type PaymentMethod = 'KKIAPAY' | 'CASH' | 'MTN_MOMO' | 'MOOV_MONEY'
 export type PaymentStatus = 'EN_ATTENTE' | 'EN_COURS' | 'CONFIRME' | 'ECHOUE' | 'REMBOURSE'
 
 export interface Payment {

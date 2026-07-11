@@ -9,6 +9,7 @@ import type { AppNotification } from '@/stores/useChatStore'
 const TYPE_META: Record<string, { icon: string; color: string }> = {
   NOUVELLE_COMMANDE: { icon: 'cart', color: '#ff2d8e' },
   NOUVEAU_PAIEMENT: { icon: 'card', color: '#2c9c5e' },
+  PAIEMENT_CASH_A_ENCAISSER: { icon: 'card', color: '#d98a00' },
   NOUVELLE_PLANIFICATION: { icon: 'cal', color: '#7b61ff' },
   NOUVEL_AVIS: { icon: 'star', color: '#f5a623' },
   NOUVEAU_CLIENT: { icon: 'user', color: '#2b9fd6' },
@@ -26,6 +27,7 @@ const TYPE_META: Record<string, { icon: string; color: string }> = {
 const ADMIN_DEST: Record<string, string> = {
   NOUVELLE_COMMANDE: '/admin/commandes',
   NOUVEAU_PAIEMENT: '/admin/paiements',
+  PAIEMENT_CASH_A_ENCAISSER: '/admin/paiements',
   NOUVELLE_PLANIFICATION: '/admin/planification',
   PLANIFICATION_MAJ: '/admin/planification',
   NOUVEL_AVIS: '/admin/avis',

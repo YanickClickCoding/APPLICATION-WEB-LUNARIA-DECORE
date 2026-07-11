@@ -30,6 +30,18 @@ export class PaymentsController {
     return this.paymentsService.initiateKkiapay(String(user._id), dto);
   }
 
+  // ─── Cash : le client choisit de payer à la livraison / sur place ────
+  // On crée une trace de paiement CASH EN_ATTENTE (encaissement confirmé plus
+  // tard par l'admin). Aucun débit en ligne ici.
+  @UseGuards(JwtAuthGuard)
+  @Post('cash')
+  initiateCash(
+    @CurrentUser() user: UserDocument,
+    @Body() dto: InitiatePaymentDto,
+  ) {
+    return this.paymentsService.initiateCash(String(user._id), dto);
+  }
+
   // ─── KKiaPay : vérification serveur après retour du widget ───────────
   @UseGuards(JwtAuthGuard)
   @Post('kkiapay/verify')

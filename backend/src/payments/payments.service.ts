@@ -209,9 +209,15 @@ export class PaymentsService {
    * et la faire confirmer (verify compare au montant du paiement, pas de la
    * commande). La propriété de la commande/planification est aussi vérifiée.
    */
-  async initiateKkiapay(userId: string, dto: InitiatePaymentDto) {
-    let amount: number;
-
+  /**
+   * Dérive le montant à payer (commande OU planification), côté serveur, avec
+   * toutes les vérifications de propriété/statut. Partagé par le paiement en
+   * ligne (KKiaPay) et le paiement cash — le montant n'est JAMAIS pris du client.
+   */
+  private async resolvePayableAmount(
+    userId: string,
+    dto: InitiatePaymentDto,
+  ): Promise<number> {
     if (dto.orderId) {
       // findById(id, userId) vérifie que la commande appartient bien au client.
       const order = await this.orders.findById(dto.orderId, userId);
@@ -223,8 +229,9 @@ export class PaymentsService {
       });
       if (alreadyPaid)
         throw new BadRequestException('Cette commande est déjà payée.');
-      amount = Number(order.total);
-    } else if (dto.planningId) {
+      return Number(order.total);
+    }
+    if (dto.planningId) {
       const planning = await this.planningModel.findById(dto.planningId);
       if (!planning) throw new NotFoundException('Planification introuvable');
       if (String(planning.client) !== userId)
@@ -249,11 +256,13 @@ export class PaymentsService {
         remaining,
       );
       const asked = Number(dto.amount) || deposit;
-      amount = Math.min(asked, remaining);
-    } else {
-      throw new BadRequestException('Commande ou planification requise.');
+      return Math.min(asked, remaining);
     }
+    throw new BadRequestException('Commande ou planification requise.');
+  }
 
+  async initiateKkiapay(userId: string, dto: InitiatePaymentDto) {
+    const amount = await this.resolvePayableAmount(userId, dto);
     if (!amount || amount <= 0) {
       throw new BadRequestException('Montant invalide');
     }
@@ -279,6 +288,64 @@ export class PaymentsService {
       publicKey: this.config.get<string>('KKIAPAY_PUBLIC_KEY'),
       sandbox: this.config.get('KKIAPAY_SANDBOX', 'true') !== 'false',
     };
+  }
+
+  // ─── 1 bis. Paiement CASH : trace EN_ATTENTE, encaissé par l'admin ────
+  /**
+   * Le client choisit de régler en espèces (livraison / sur place). On crée une
+   * trace de paiement `CASH` `EN_ATTENTE` : rien n'est débité, la commande /
+   * planification n'est PAS encore confirmée. L'admin confirmera l'encaissement
+   * réel (endpoint /:id/confirm), ce qui déclenchera la confirmation liée.
+   */
+  async initiateCash(userId: string, dto: InitiatePaymentDto) {
+    const amount = await this.resolvePayableAmount(userId, dto);
+    if (!amount || amount <= 0) {
+      throw new BadRequestException('Montant invalide');
+    }
+
+    // Un seul paiement cash en attente par commande/devis (évite les doublons
+    // si le client reclique). On renvoie l'existant le cas échéant.
+    const existing = await this.paymentModel.findOne({
+      client: userId,
+      order: dto.orderId ?? null,
+      planning: dto.planningId ?? null,
+      method: 'CASH',
+      status: 'EN_ATTENTE',
+    });
+    if (existing) {
+      return { paymentId: String(existing._id), amount: existing.amount, method: 'CASH' };
+    }
+
+    const ref = `LUN-CASH-${Date.now()}`;
+    const payment = await this.paymentModel.create({
+      client: userId,
+      order: dto.orderId,
+      planning: dto.planningId,
+      amount,
+      method: 'CASH',
+      type: dto.type,
+      externalRef: ref,
+      paymentNumber: ref,
+      status: 'EN_ATTENTE',
+    });
+
+    // Notifie les admins qu'un encaissement cash est à réaliser.
+    this.notifications
+      .createForAdmins({
+        type: 'PAIEMENT_CASH_A_ENCAISSER',
+        title: 'Paiement en espèces à encaisser',
+        body: `${amount.toLocaleString('fr-FR')} F · ${dto.orderId ? 'commande' : 'événement'}`,
+        link: '/admin/paiements',
+        data: {
+          paymentId: String(payment._id),
+          orderId: dto.orderId,
+          planningId: dto.planningId,
+        },
+        dedupeKey: `cash-pending:${String(payment._id)}`,
+      })
+      .catch(() => {});
+
+    return { paymentId: String(payment._id), amount, method: 'CASH' };
   }
 
   // ─── 2. Vérification serveur (source de vérité anti-fraude) ───────
@@ -391,9 +458,11 @@ export class PaymentsService {
 
   // ─── Admin ────────────────────────────────────────────────────
   async findAll(page = 1, limit = 20, status?: string, method?: string) {
-    const query: Record<string, string> = {};
+    const query: Record<string, unknown> = {};
     if (status) query.status = status;
-    if (method) query.method = method;
+    // 'ONLINE' = tout sauf espèces ; 'CASH' = espèces ; sinon méthode exacte.
+    if (method === 'ONLINE') query.method = { $ne: 'CASH' };
+    else if (method) query.method = method;
     const skip = (page - 1) * limit;
     const total = await this.paymentModel.countDocuments(query);
     const data = await this.paymentModel

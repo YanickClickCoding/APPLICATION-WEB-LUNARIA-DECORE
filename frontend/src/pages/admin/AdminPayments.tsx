@@ -42,6 +42,7 @@ export default function AdminPayments() {
   const qc = useQueryClient()
   const toast = useToastStore()
   const [statusFilter, setStatusFilter] = useState('')
+  const [methodFilter, setMethodFilter] = useState('') // '' | 'CASH' | 'ONLINE'
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
 
@@ -50,8 +51,8 @@ export default function AdminPayments() {
     queryFn: () => api.get<PayStats>('/payments/admin/stats').then((r) => r.data),
   })
   const { data, isLoading } = useQuery({
-    queryKey: ['admin-payments', statusFilter, page],
-    queryFn: () => api.get('/payments/admin/all', { params: { page, limit: PAGE_SIZE, status: statusFilter || undefined } }).then((r) => r.data),
+    queryKey: ['admin-payments', statusFilter, methodFilter, page],
+    queryFn: () => api.get('/payments/admin/all', { params: { page, limit: PAGE_SIZE, status: statusFilter || undefined, method: methodFilter || undefined } }).then((r) => r.data),
   })
 
   const applyFilter = (v: string) => { setStatusFilter(v); setPage(1) }
@@ -89,10 +90,17 @@ export default function AdminPayments() {
           <h1 className="display" style={{ fontSize: 36, margin: '0 0 6px' }}>Paiements</h1>
           <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>Via KKiaPay · MoMo, Moov & carte bancaire</div>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {FILTERS.map(([v, l]) => (
-            <button key={v} type="button" onClick={() => applyFilter(v)} aria-pressed={statusFilter === v} className={`chip ${statusFilter === v ? 'chip-active' : ''}`} style={{ fontSize: 12.5, padding: '7px 14px', cursor: 'pointer', font: 'inherit' }}>{l}</button>
-          ))}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-end' }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {FILTERS.map(([v, l]) => (
+              <button key={v} type="button" onClick={() => applyFilter(v)} aria-pressed={statusFilter === v} className={`chip ${statusFilter === v ? 'chip-active' : ''}`} style={{ fontSize: 12.5, padding: '7px 14px', cursor: 'pointer', font: 'inherit' }}>{l}</button>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {([['', 'Tous modes'], ['ONLINE', 'En ligne'], ['CASH', 'Espèces']] as const).map(([v, l]) => (
+              <button key={v} type="button" onClick={() => { setMethodFilter(v); setPage(1) }} aria-pressed={methodFilter === v} className={`chip ${methodFilter === v ? 'chip-active' : ''}`} style={{ fontSize: 12.5, padding: '7px 14px', cursor: 'pointer', font: 'inherit' }}>{l}</button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -123,13 +131,23 @@ export default function AdminPayments() {
             <span style={{ color: 'var(--muted)' }}>{fmtDate(p.createdAt)}</span>
             <span className="mono" style={{ fontSize: 12.5, color: 'var(--muted)' }}>{p.order?.orderNumber ?? '—'}</span>
             <span style={{ fontWeight: 600 }}>{p.client ? `${p.client.firstName} ${p.client.lastName?.[0] ?? ''}.` : '—'}</span>
-            <span>{p.method === 'MTN_MOMO' ? 'MTN MoMo' : p.method === 'MOOV_MONEY' ? 'Moov Money' : 'KKiaPay'}</span>
+            <span>
+              {p.method === 'CASH' ? (
+                <span className="tag" style={{ background: '#fff4e0', color: '#8a5a10', fontWeight: 700 }}>Espèces</span>
+              ) : (
+                <span className="tag" style={{ background: '#eef4ff', color: '#3a5bbf', fontWeight: 700 }}>
+                  {p.method === 'MTN_MOMO' ? 'MTN MoMo' : p.method === 'MOOV_MONEY' ? 'Moov Money' : 'En ligne'}
+                </span>
+              )}
+            </span>
             <span style={{ color: 'var(--muted)' }}>{TYPE_LABELS[p.type] ?? p.type}</span>
             <span style={{ fontWeight: 700 }}>{fmt(p.amount)}</span>
             <span className="tag" style={{ background: 'var(--ivory-2)', color: STATUS_COLORS[p.status] ?? 'var(--muted)', fontWeight: 700, justifySelf: 'start' }}>● {STATUS_LABELS[p.status] ?? p.status}</span>
             <span>
               {['EN_ATTENTE', 'EN_COURS'].includes(p.status) && (
-                <button onClick={() => confirm.mutate(p._id)} disabled={confirm.isPending} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12.5, fontWeight: 600, color: '#3ec47a' }}>Confirmer</button>
+                <button onClick={() => confirm.mutate(p._id)} disabled={confirm.isPending} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12.5, fontWeight: 600, color: '#3ec47a' }}>
+                  {p.method === 'CASH' ? 'Marquer encaissé' : 'Confirmer'}
+                </button>
               )}
               {p.status === 'CONFIRME' && (
                 <button onClick={() => { if (window.confirm('Rembourser ce paiement ?')) refund.mutate(p._id) }} disabled={refund.isPending} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12.5, fontWeight: 600, color: 'var(--muted)' }}>Rembourser</button>

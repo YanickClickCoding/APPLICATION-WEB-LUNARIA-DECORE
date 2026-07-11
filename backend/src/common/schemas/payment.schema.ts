@@ -13,9 +13,10 @@ export class Payment {
   planning: Types.ObjectId;
   @Prop({ required: true }) amount: number;
   @Prop({ default: 'XOF' }) currency: string;
-  // KKIAPAY est le canal actuel (agrégateur). MTN_MOMO/MOOV_MONEY conservés
-  // dans l'enum pour ne pas invalider les paiements historiques en base.
-  @Prop({ enum: ['KKIAPAY', 'MTN_MOMO', 'MOOV_MONEY'], required: true })
+  // KKIAPAY est le canal en ligne (agrégateur MoMo/Moov/carte). CASH = paiement
+  // à la livraison / sur place, encaissé et confirmé par l'admin. MTN_MOMO/
+  // MOOV_MONEY conservés pour ne pas invalider les paiements historiques.
+  @Prop({ enum: ['KKIAPAY', 'CASH', 'MTN_MOMO', 'MOOV_MONEY'], required: true })
   method: string;
   @Prop({ enum: ['COMMANDE', 'ACOMPTE', 'SOLDE'], required: true })
   type: string;

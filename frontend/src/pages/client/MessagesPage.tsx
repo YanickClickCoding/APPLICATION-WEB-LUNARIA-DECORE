@@ -120,8 +120,22 @@ export default function MessagesPage() {
         })
         .catch(() => {})
     }
-    // L'agent a lu → on recharge pour refléter readBy ("Vu")
-    const onSeen = () => reloadMessages()
+    // L'agent a lu → on marque IMMÉDIATEMENT nos messages comme lus par lui
+    // (mise à jour locale fiable, indépendante du timing du reload), puis on
+    // resynchronise depuis le serveur.
+    const onSeen = (d?: { userId?: string }) => {
+      const reader = d?.userId
+      if (reader && reader !== String(user?._id)) {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.readBy?.some((id) => String(id) === reader)
+              ? m
+              : { ...m, readBy: [...(m.readBy ?? []), reader] },
+          ),
+        )
+      }
+      reloadMessages()
+    }
     // Présence du support (au moins un admin en ligne)
     const onSupport = (d: { online: boolean }) => setSupportOnline(!!d?.online)
     // Re-rejoint la room + redemande la présence + RESYNC du fil à chaque (re)connexion.

@@ -23,6 +23,14 @@ export const paymentsService = {
   verifyKkiapay: (paymentId: string, transactionId: string) =>
     api.post<Payment>('/payments/kkiapay/verify', { paymentId, transactionId }),
 
+  /** Enregistre un paiement en espèces (EN_ATTENTE, encaissé ensuite par l'admin). */
+  initiateCash: (data: {
+    orderId?: string
+    planningId?: string
+    amount: number
+    type: string
+  }) => api.post<{ paymentId: string; amount: number; method: string }>('/payments/cash', data),
+
   getStatus: (paymentId: string) => api.get<Payment>(`/payments/${paymentId}`),
 
   getHistory: () => api.get<Payment[]>('/payments'),

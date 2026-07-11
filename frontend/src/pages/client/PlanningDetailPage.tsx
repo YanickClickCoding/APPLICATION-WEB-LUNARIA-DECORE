@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import api from '@/services/api'
+import { paymentsService } from '@/services/payments.service'
 import { useToastStore } from '@/stores/useToastStore'
 import type { DecorationPlanning, PlanningStatus } from '@/types'
 import { AccountSidebar } from './AccountPage'
@@ -62,9 +63,20 @@ export default function PlanningDetailPage() {
   const canPay = !!planning && ['DEVIS_ACCEPTE', 'CONFIRME', 'EN_COURS'].includes(planning.status) && remaining > 0
   const payingDeposit = paid === 0
   const payAmount = payingDeposit ? deposit : remaining
-  const goPay = () => {
+  const goPay = async (mode: 'ONLINE' | 'CASH') => {
     if (!planning) return
     const type = payingDeposit ? 'ACOMPTE' : 'SOLDE'
+    if (mode === 'CASH') {
+      // Espèces : trace CASH en attente ; l'admin confirmera l'encaissement.
+      try {
+        await paymentsService.initiateCash({ planningId: planning._id, amount: payAmount, type })
+        toast.success('Enregistré', `${payingDeposit ? 'Acompte' : 'Solde'} à régler en espèces.`)
+        qc.invalidateQueries({ queryKey: ['planning', id] })
+      } catch {
+        toast.error('Erreur', 'Enregistrement du paiement en espèces impossible.')
+      }
+      return
+    }
     navigate(`/paiement/new?planningId=${planning._id}&amount=${payAmount}&type=${type}`)
   }
 
@@ -162,9 +174,14 @@ export default function PlanningDetailPage() {
                 {paid > 0 && (
                   <div style={{ fontSize: 12.5, color: 'var(--gold)', fontWeight: 600, marginBottom: 12 }}>Déjà réglé : {fmt(paid)}</div>
                 )}
-                <button onClick={goPay} className="btn btn-primary" style={{ marginTop: 8 }}>
-                  <Icon name="card" size={16} color="#fff" /> {payingDeposit ? `Payer l'acompte (${fmt(payAmount)})` : `Payer le solde (${fmt(payAmount)})`}
-                </button>
+                <div style={{ display: 'flex', gap: 10, marginTop: 8, flexWrap: 'wrap' }}>
+                  <button onClick={() => goPay('ONLINE')} className="btn btn-primary">
+                    <Icon name="card" size={16} color="#fff" /> Payer en ligne ({fmt(payAmount)})
+                  </button>
+                  <button onClick={() => goPay('CASH')} className="btn btn-ghost">
+                    <Icon name="truck" size={16} color="var(--ink)" /> Payer en espèces
+                  </button>
+                </div>
               </div>
             )}
 

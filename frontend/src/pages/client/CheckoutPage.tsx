@@ -8,6 +8,7 @@ import { useCartStore } from '@/stores/useCartStore'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { ordersService } from '@/services/orders.service'
+import { paymentsService } from '@/services/payments.service'
 import type { DeliveryZoneQuote } from '@/services/deliveryZones.service'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
@@ -41,6 +42,8 @@ export default function CheckoutPage() {
   const [zone, setZone] = useState<DeliveryZoneQuote | null>(null)
   const [zoneError, setZoneError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  // Mode de règlement : en ligne (KKiaPay) ou en espèces (encaissé par l'admin).
+  const [payMode, setPayMode] = useState<'ONLINE' | 'CASH'>('ONLINE')
   const set = (k: string, v: string) => setAddr((a) => ({ ...a, [k]: v }))
 
   // Une zone n'est requise que si on se déplace chez le client.
@@ -98,7 +101,15 @@ export default function CheckoutPage() {
       clear()
       // On repart du montant renvoyé par le backend (source de vérité).
       const amount = order.total ?? grand
-      navigate(`/paiement/new?orderId=${order._id}&amount=${amount}`)
+      if (payMode === 'CASH') {
+        // Paiement en espèces : on enregistre une trace CASH en attente ; l'admin
+        // confirmera l'encaissement. La commande reste « à régler » entre-temps.
+        await paymentsService.initiateCash({ orderId: order._id, amount, type: 'COMMANDE' })
+        toast.success('Commande enregistrée', 'À régler en espèces à la livraison.')
+        navigate(`/compte/commandes/${order._id}`)
+      } else {
+        navigate(`/paiement/new?orderId=${order._id}&amount=${amount}`)
+      }
     } catch (err) {
       // On remonte le message réel du backend (ex. « article plus disponible »,
       // « zone requise ») au lieu d'un texte générique qui masque la vraie cause.
@@ -244,20 +255,51 @@ export default function CheckoutPage() {
                     <span style={{ fontWeight: 600, textAlign: 'right' }}>{[zone?.name, addr.ville].filter(Boolean).join(', ') || '—'}</span>
                   </div>
                 )}
+                {/* Choix du mode de règlement */}
                 <div style={{ borderTop: '1px solid var(--line)', marginTop: 4, paddingTop: 14 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700, color: '#1a7a43', marginBottom: 10 }}>
-                    <Icon name="shield" size={15} color="#3ec47a" /> Paiement sécurisé
+                  <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10 }}>Comment souhaitez-vous payer ?</div>
+                  <div style={{ display: 'grid', gap: 10 }}>
+                    {([
+                      ['ONLINE', 'card', 'Payer en ligne', 'Mobile Money ou carte · immédiat et sécurisé'],
+                      ['CASH', 'truck', 'Payer en espèces', 'À la livraison ou à la boutique'],
+                    ] as const).map(([mode, ic, title, sub]) => {
+                      const on = payMode === mode
+                      return (
+                        <button key={mode} type="button" onClick={() => setPayMode(mode)}
+                          style={{ display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', padding: '12px 14px', borderRadius: 'var(--r-md)', cursor: 'pointer',
+                            border: on ? '2px solid var(--coral)' : '1px solid var(--line)', background: on ? 'var(--coral-soft)' : 'var(--paper)' }}>
+                          <div style={{ width: 36, height: 36, borderRadius: '50%', flexShrink: 0, background: on ? 'var(--coral)' : 'var(--ivory-2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <Icon name={ic} size={18} color={on ? '#fff' : 'var(--muted)'} />
+                          </div>
+                          <div style={{ flex: 1 }}>
+                            <div style={{ fontWeight: 700, fontSize: 14 }}>{title}</div>
+                            <div style={{ fontSize: 12, color: 'var(--muted)' }}>{sub}</div>
+                          </div>
+                          <div style={{ width: 18, height: 18, borderRadius: '50%', flexShrink: 0, border: on ? '5px solid var(--coral)' : '2px solid var(--line)' }} />
+                        </button>
+                      )
+                    })}
                   </div>
-                  <PaymentLogos size="sm" />
                 </div>
+
+                {payMode === 'ONLINE' && (
+                  <div style={{ borderTop: '1px solid var(--line)', marginTop: 14, paddingTop: 14 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700, color: '#1a7a43', marginBottom: 10 }}>
+                      <Icon name="shield" size={15} color="#3ec47a" /> Paiement sécurisé
+                    </div>
+                    <PaymentLogos size="sm" />
+                  </div>
+                )}
               </div>
               <p style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 12, lineHeight: 1.5 }}>
-                En cliquant sur « Payer », une fenêtre sécurisée s'ouvrira pour régler votre commande. Elle reste <strong>en attente</strong> tant que le paiement n'est pas confirmé.
+                {payMode === 'ONLINE'
+                  ? <>En cliquant sur « Payer », une fenêtre sécurisée s'ouvrira pour régler votre commande. Elle reste <strong>en attente</strong> tant que le paiement n'est pas confirmé.</>
+                  : <>Votre commande sera enregistrée et réglée <strong>en espèces</strong> à la livraison ou en boutique. Elle reste <strong>en attente</strong> jusqu'à l'encaissement.</>}
               </p>
               <div style={{ display: 'flex', gap: 12, marginTop: 16 }}>
                 <button onClick={() => setStep(1)} className="btn btn-ghost btn-lg">Retour</button>
                 <button onClick={placeOrder} disabled={loading} className="btn btn-primary btn-lg" style={{ flex: 1 }}>
-                  {loading ? 'Création…' : `Payer ${fmt(grand)}`}
+                  {loading ? 'Enregistrement…' : payMode === 'ONLINE' ? `Payer ${fmt(grand)}` : `Commander (${fmt(grand)} en espèces)`}
                 </button>
               </div>
             </>
