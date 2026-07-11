@@ -55,7 +55,7 @@ export default function BlogPostPage() {
           {post.coverImage && (
             <img src={post.coverImage} alt={post.title} style={{ width: '100%', borderRadius: 'var(--r-md)', marginBottom: 32, boxShadow: 'var(--sh-md)' }} />
           )}
-          <div className="lun-blog-content" style={{ fontSize: 16.5, lineHeight: 1.8, color: 'var(--ink)', whiteSpace: 'pre-wrap' }}>
+          <div className="lun-blog-content" style={{ fontFamily: 'var(--serif-editorial)', fontSize: 19, lineHeight: 1.75, color: 'var(--ink)', whiteSpace: 'pre-wrap' }}>
             {post.content}
           </div>
           {post.tags?.length > 0 && (
