@@ -176,7 +176,7 @@ export default function OrderDetailPage() {
               <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>Quantité : {it.quantity}</div>
               {it.balloonBreakdown && (
                 <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 2 }}>
-                  {Object.entries(it.balloonBreakdown).map(([c, n]) => `${c} ×${n}`).join(' · ')}
+                  {it.balloonSize ? `${it.balloonSize} · ` : ''}{Object.entries(it.balloonBreakdown).map(([c, n]) => `${c} ×${n}`).join(' · ')}
                 </div>
               )}
             </div>

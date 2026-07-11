@@ -28,6 +28,10 @@ export class CartItemDto {
   selectedOptions?: string[];
 
   @IsOptional()
+  @IsString()
+  balloonSize?: string;
+
+  @IsOptional()
   @IsObject()
   balloonBreakdown?: Record<string, number>;
 }

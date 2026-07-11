@@ -26,7 +26,8 @@ export default function ProductPage() {
   const { slug } = useParams<{ slug: string }>()
   const [activeImg, setActiveImg] = useState(0)
   const [qty, setQty] = useState(1)
-  // Produit ballon : répartition des ballons par couleur (nom → nombre).
+  // Produit ballon : taille choisie + répartition des ballons par couleur.
+  const [sizeName, setSizeName] = useState<string>('')
   const [balloons, setBalloons] = useState<Record<string, number>>({})
   const { addProduct } = useCartStore()
   const { user } = useAuthStore()
@@ -63,26 +64,34 @@ export default function ProductPage() {
 
   const isBalloon = product.productType === 'BALLOON'
   const balloonColors = product.balloonColors ?? []
-  const balloonTotalStock = balloonColors.reduce((s, c) => s + (Number(c.stock) || 0), 0)
-  const maxDozens = Math.floor(balloonTotalStock / 12)
+  const balloonSizes = product.balloonSizes ?? []
+  // Taille sélectionnée (prix + stock). Le prix des ballons dépend de la taille.
+  const size = balloonSizes.find((s) => s.name === sizeName)
+  const maxDozens = size ? Math.floor((Number(size.stock) || 0) / 12) : 0
   const needed = 12 * qty // ballons requis = 12 par douzaine
   const chosen = Object.values(balloons).reduce((s, n) => s + (n || 0), 0)
-  // Disponibilité : stock global (standard) OU au moins une douzaine (ballon).
-  const inStock = isBalloon ? maxDozens >= 1 : product.stock > 0
+  // Disponibilité : stock standard, OU (ballon) au moins une taille avec ≥ 1 douzaine.
+  const anyBalloonStock = balloonSizes.some((s) => (Number(s.stock) || 0) >= 12)
+  const inStock = isBalloon ? anyBalloonStock : product.stock > 0
+  // Prix affiché : celui de la taille choisie pour un ballon, sinon prix produit.
+  const displayPrice = isBalloon ? (size?.price ?? balloonSizes[0]?.price ?? product.price) : product.price
 
   const setColor = (name: string, value: number) =>
     setBalloons((b) => ({ ...b, [name]: Math.max(0, value) }))
 
   const handleAdd = () => {
     if (isBalloon) {
+      if (!size) {
+        toast.error('Taille requise', 'Choisissez une taille de ballon.')
+        return
+      }
       if (chosen !== needed) {
         toast.error('Répartition incomplète', `Choisissez exactement ${needed} ballon(s) (${qty} douzaine${qty > 1 ? 's' : ''}).`)
         return
       }
-      // Nettoie les couleurs à 0.
       const breakdown = Object.fromEntries(Object.entries(balloons).filter(([, n]) => n > 0))
-      addProduct(product, qty, breakdown)
-      toast.success('Ajouté au panier', `${product.name} · ${qty} douzaine${qty > 1 ? 's' : ''}`)
+      addProduct(product, qty, { size: size.name, breakdown, price: size.price })
+      toast.success('Ajouté au panier', `${product.name} · ${size.name} · ${qty} douzaine${qty > 1 ? 's' : ''}`)
       return
     }
     addProduct(product, qty)
@@ -184,8 +193,8 @@ export default function ProductPage() {
           <p className="lun-fiche-desc">{product.description}</p>
 
           <div className="display lun-fiche-price">
-            {fmt(product.price)} <span className="cur">CFA</span>
-            {product.comparePrice && (
+            {fmt(displayPrice)} <span className="cur">CFA{isBalloon ? ' / douzaine' : ''}</span>
+            {!isBalloon && product.comparePrice && (
               <>
                 <span className="old">{fmt(product.comparePrice)}</span>
                 <span className="tag" style={{ background: 'var(--coral-soft)', color: 'var(--coral-deep)', fontSize: 13 }}>-{discount}%</span>
@@ -194,29 +203,51 @@ export default function ProductPage() {
           </div>
           <div className="lun-fiche-stock" style={{ color: inStock ? 'var(--gold)' : 'var(--coral)' }}>
             ● {inStock
-              ? (isBalloon ? `Vendu par douzaine · ${maxDozens} douzaine${maxDozens > 1 ? 's' : ''} disponible${maxDozens > 1 ? 's' : ''}` : `En stock · installation sous 48h`)
+              ? (isBalloon ? (size ? `${size.name} · ${maxDozens} douzaine${maxDozens > 1 ? 's' : ''} disponible${maxDozens > 1 ? 's' : ''}` : 'Vendu par douzaine · choisissez une taille') : `En stock · installation sous 48h`)
               : 'Rupture de stock'}
           </div>
 
-          {/* Composition des couleurs pour un produit ballon. */}
+          {/* Choix de la taille (le prix varie selon la taille). */}
           {isBalloon && inStock && !isAdmin && (
+            <div style={{ marginTop: 16 }}>
+              <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 10 }}>Choisissez la taille</div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                {balloonSizes.map((s) => {
+                  const on = s.name === sizeName
+                  const soldOut = (Number(s.stock) || 0) < 12
+                  return (
+                    <button key={s.name} type="button" disabled={soldOut}
+                      onClick={() => { setSizeName(s.name); setBalloons({}); setQty(1) }}
+                      style={{ textAlign: 'left', padding: '10px 14px', borderRadius: 'var(--r-md)', cursor: soldOut ? 'not-allowed' : 'pointer', font: 'inherit', opacity: soldOut ? 0.5 : 1,
+                        border: on ? '2px solid var(--coral)' : '1px solid var(--line)', background: on ? 'var(--coral-soft)' : 'var(--paper)' }}>
+                      <div style={{ fontWeight: 700, fontSize: 14 }}>{s.name}</div>
+                      <div style={{ fontSize: 13, color: on ? 'var(--coral-deep)' : 'var(--muted)' }}>{fmt(s.price)} / douzaine{soldOut ? ' · épuisé' : ''}</div>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Composition des couleurs pour un produit ballon (après le choix de taille). */}
+          {isBalloon && inStock && !isAdmin && size && (
             <div style={{ marginTop: 16, padding: 16, border: '1px solid var(--line-2)', borderRadius: 'var(--r-md)', background: 'var(--paper)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                 <div style={{ fontWeight: 700, fontSize: 14 }}>Composez votre douzaine</div>
                 <div style={{ fontSize: 13, fontWeight: 700, color: chosen === needed ? 'var(--gold)' : 'var(--coral)' }}>{chosen} / {needed}</div>
               </div>
               <div style={{ display: 'grid', gap: 10 }}>
-                {balloonColors.map((c) => {
-                  const val = balloons[c.name] ?? 0
+                {balloonColors.map((color) => {
+                  const val = balloons[color] ?? 0
                   const remaining = needed - chosen
-                  const canPlus = val < c.stock && remaining > 0
+                  const canPlus = remaining > 0
                   return (
-                    <div key={c.name} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                      <span style={{ flex: 1, fontSize: 14 }}>{c.name} <span style={{ color: 'var(--muted-2)', fontSize: 12 }}>(stock {c.stock})</span></span>
+                    <div key={color} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <span style={{ flex: 1, fontSize: 14 }}>{color}</span>
                       <div className="lun-fiche-qty" style={{ margin: 0 }}>
-                        <button type="button" onClick={() => setColor(c.name, val - 1)} disabled={val <= 0}><Icon name="minus" size={15} /></button>
+                        <button type="button" onClick={() => setColor(color, val - 1)} disabled={val <= 0}><Icon name="minus" size={15} /></button>
                         <span>{val}</span>
-                        <button type="button" onClick={() => setColor(c.name, val + 1)} disabled={!canPlus}><Icon name="plus" size={15} /></button>
+                        <button type="button" onClick={() => setColor(color, val + 1)} disabled={!canPlus}><Icon name="plus" size={15} /></button>
                       </div>
                     </div>
                   )

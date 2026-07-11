@@ -14,6 +14,7 @@ export class Cart {
       quantity: { type: Number, default: 1 },
       price: Number,
       selectedOptions: [String],
+      balloonSize: { type: String, default: undefined },
       balloonBreakdown: { type: Object, default: undefined },
     },
   ])

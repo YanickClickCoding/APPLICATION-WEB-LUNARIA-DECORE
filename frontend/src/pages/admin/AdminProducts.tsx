@@ -6,7 +6,8 @@ import api from '@/services/api'
 import { isBadImageUrl } from '@/utils/isImageUrl'
 import { useDebounce } from '@/hooks/useDebounce'
 import Pagination from '@/components/admin/Pagination'
-import BalloonColorsEditor, { type BalloonColorLine } from '@/components/admin/BalloonColorsEditor'
+import BalloonColorsEditor from '@/components/admin/BalloonColorsEditor'
+import BalloonSizesEditor, { type BalloonSizeLine } from '@/components/admin/BalloonSizesEditor'
 import type { Category, Product } from '@/types'
 
 type ProductStatus = 'ACTIF' | 'RUPTURE' | 'BROUILLON'
@@ -83,7 +84,8 @@ export default function AdminProducts() {
     tags: string
     images: string
     productType: 'STANDARD' | 'BALLOON'
-    balloonColors: BalloonColorLine[]
+    balloonColors: string[]
+    balloonSizes: BalloonSizeLine[]
   }>({
     name: '',
     description: '',
@@ -98,6 +100,7 @@ export default function AdminProducts() {
     images: '',
     productType: 'STANDARD',
     balloonColors: [],
+    balloonSizes: [],
   })
 
   const resetForm = () => {
@@ -117,6 +120,7 @@ export default function AdminProducts() {
       images: '',
       productType: 'STANDARD',
       balloonColors: [],
+      balloonSizes: [],
     })
   }
 
@@ -200,16 +204,20 @@ export default function AdminProducts() {
       tags: p.tags?.join(', ') ?? '',
       images: (p.images ?? []).join('\n'),
       productType: (p.productType as 'STANDARD' | 'BALLOON') ?? 'STANDARD',
-      balloonColors: (p.balloonColors ?? []).map((c) => ({ name: c.name, stock: c.stock })),
+      balloonColors: p.balloonColors ?? [],
+      balloonSizes: (p.balloonSizes ?? []).map((s) => ({ name: s.name, price: s.price, stock: s.stock })),
     })
     setModalOpen(true)
   }
 
   const onSave = async () => {
-    const images = form.images
-      .split(/[\n,]/)
-      .map((x) => x.trim())
-      .filter(Boolean)
+    // Dédup finale : jamais deux fois la même image (couvre aussi le collage
+    // d'URLs qui, lui, écrit directement dans form.images).
+    const images = Array.from(
+      new Set(
+        form.images.split(/[\n,]/).map((x) => x.trim()).filter(Boolean),
+      ),
+    )
     const payload = {
       name: form.name,
       description: form.description,
@@ -228,13 +236,13 @@ export default function AdminProducts() {
       categories: Array.from(new Set([form.category, ...form.categories].filter(Boolean))),
       images,
       productType: form.productType,
-      // Couleurs ballon : { name, stock } déjà structurés par l'éditeur.
-      // Vidé si le produit n'est pas de type ballon.
-      balloonColors:
+      // Couleurs (noms) et tailles (nom + prix + stock). Vidés si non-ballon.
+      balloonColors: form.productType === 'BALLOON' ? form.balloonColors.filter((c) => c.trim()) : [],
+      balloonSizes:
         form.productType === 'BALLOON'
-          ? form.balloonColors
-              .filter((c) => c.name.trim())
-              .map((c) => ({ name: c.name.trim(), stock: Math.max(0, Math.trunc(Number(c.stock) || 0)) }))
+          ? form.balloonSizes
+              .filter((s) => s.name.trim())
+              .map((s) => ({ name: s.name.trim(), price: Math.max(0, Math.trunc(Number(s.price) || 0)), stock: Math.max(0, Math.trunc(Number(s.stock) || 0)) }))
           : [],
     }
 
@@ -270,7 +278,20 @@ export default function AdminProducts() {
 
   // — Gestion des photos (liste dérivée de form.images, séparé par retours ligne) —
   const imageList = form.images.split(/[\n,]/).map((s) => s.trim()).filter(Boolean)
-  const setImageList = (urls: string[]) => setForm((f) => ({ ...f, images: urls.join('\n') }))
+  // Déduplique : une même image ne peut pas figurer deux fois dans la galerie
+  // (on garde la 1re occurrence et l'ordre). Signale si des doublons sont retirés.
+  const setImageList = (urls: string[]) => {
+    const seen = new Set<string>()
+    const unique = urls.map((u) => u.trim()).filter((u) => {
+      if (!u || seen.has(u)) return false
+      seen.add(u)
+      return true
+    })
+    if (unique.length < urls.filter((u) => u.trim()).length) {
+      setUploadError('Image déjà présente : les doublons ont été ignorés.')
+    }
+    setForm((f) => ({ ...f, images: unique.join('\n') }))
+  }
 
   // Liens collés qui ne sont PAS des images directes (ex. page facebook.com/photo.php).
   const badImageUrls = imageList.filter((u) => isBadImageUrl(u))
@@ -586,30 +607,41 @@ export default function AdminProducts() {
                     </select>
                   </label>
 
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600 }}>
-                    {form.productType === 'BALLOON' ? 'Prix par douzaine (FCFA)' : 'Prix (FCFA)'}
-                    <input type="number" value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))} className="field" />
-                  </label>
-
-                  {form.productType === 'STANDARD' ? (
-                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600 }}>
-                      Stock disponible
-                      <input type="number" value={form.stock} onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))} className="field" />
-                    </label>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, fontWeight: 600, gridColumn: '1 / -1' }}>
-                      Couleurs & stock (par ballon)
-                      <span style={{ fontWeight: 400, color: 'var(--muted-2)', fontSize: 12 }}>
-                        Le stock est en nombre de ballons (12 = 1 douzaine). Choisissez les couleurs dans la palette (réutilisable) et fixez leur stock.
-                      </span>
-                      <BalloonColorsEditor value={form.balloonColors} onChange={(colors) => setForm((f) => ({ ...f, balloonColors: colors }))} />
-                    </div>
+                  {form.productType === 'STANDARD' && (
+                    <>
+                      <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600 }}>
+                        Prix (FCFA)
+                        <input type="number" value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))} className="field" />
+                      </label>
+                      <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600 }}>
+                        Stock disponible
+                        <input type="number" value={form.stock} onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))} className="field" />
+                      </label>
+                      <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600, gridColumn: '1 / -1' }}>
+                        Prix avant promo (FCFA) <span style={{ fontWeight: 400, color: 'var(--muted-2)', fontSize: 12 }}>(optionnel)</span>
+                        <input type="number" value={form.comparePrice} onChange={(e) => setForm((f) => ({ ...f, comparePrice: e.target.value }))} className="field" placeholder="Laisser vide si pas de promo" />
+                      </label>
+                    </>
                   )}
 
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600 }}>
-                    Prix avant promo (FCFA) <span style={{ fontWeight: 400, color: 'var(--muted-2)', fontSize: 12 }}>(optionnel)</span>
-                    <input type="number" value={form.comparePrice} onChange={(e) => setForm((f) => ({ ...f, comparePrice: e.target.value }))} className="field" placeholder="Laisser vide si pas de promo" />
-                  </label>
+                  {form.productType === 'BALLOON' && (
+                    <>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, fontWeight: 600, gridColumn: '1 / -1' }}>
+                        Tailles (prix par douzaine + stock)
+                        <span style={{ fontWeight: 400, color: 'var(--muted-2)', fontSize: 12 }}>
+                          Le prix ET le stock dépendent de la taille. Le stock est en nombre de ballons (12 = 1 douzaine).
+                        </span>
+                        <BalloonSizesEditor value={form.balloonSizes} onChange={(sizes) => setForm((f) => ({ ...f, balloonSizes: sizes }))} />
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, fontWeight: 600, gridColumn: '1 / -1' }}>
+                        Couleurs proposées
+                        <span style={{ fontWeight: 400, color: 'var(--muted-2)', fontSize: 12 }}>
+                          Le client compose ses douzaines avec ces couleurs (sans incidence sur le prix). Palette réutilisable.
+                        </span>
+                        <BalloonColorsEditor value={form.balloonColors} onChange={(colors) => setForm((f) => ({ ...f, balloonColors: colors }))} />
+                      </div>
+                    </>
+                  )}
 
                   <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600 }}>
                     Tags <span style={{ fontWeight: 400, color: 'var(--muted-2)', fontSize: 12 }}>(séparés par des virgules)</span>

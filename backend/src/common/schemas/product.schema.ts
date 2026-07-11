@@ -13,18 +13,21 @@ export class Product {
   @Prop() comparePrice: number;
   @Prop([String]) images: string[];
   // Type de produit : 'STANDARD' (défaut) ou 'BALLOON'. Un produit BALLOON est
-  // vendu PAR DOUZAINE (prix = prix d'une douzaine) et le client compose la
-  // répartition des 12 ballons parmi les couleurs proposées ci-dessous.
+  // vendu PAR DOUZAINE. Le prix ET le stock dépendent de la TAILLE choisie ; le
+  // client compose ensuite la répartition des 12 ballons parmi les couleurs.
   @Prop({ enum: ['STANDARD', 'BALLOON'], default: 'STANDARD' })
   productType: string;
-  // Couleurs disponibles pour un produit BALLOON, avec le STOCK (en nombre de
-  // ballons) par couleur. Ex. [{ name: 'Rose', stock: 60 }, ...]. Le stock de
-  // chaque couleur diminue à la commande. Ignoré pour STANDARD.
+  // Couleurs proposées pour un produit BALLOON (juste des noms — la couleur
+  // n'affecte ni le prix ni le stock). Ex. ['Rose', 'Bleu', 'Or'].
+  @Prop({ type: [String], default: [] }) balloonColors: string[];
+  // Tailles d'un produit BALLOON : chacune a SON prix par douzaine et SON stock
+  // (en nombre de ballons), indépendant de la couleur. Le stock de la taille
+  // choisie diminue à la commande. Ex. [{ name: 'Moyen', price: 3500, stock: 60 }].
   @Prop({
-    type: [{ name: String, stock: { type: Number, default: 0 } }],
+    type: [{ name: String, price: Number, stock: { type: Number, default: 0 } }],
     default: [],
   })
-  balloonColors: { name: string; stock: number }[];
+  balloonSizes: { name: string; price: number; stock: number }[];
   // Catégorie principale (rétrocompat) + appartenance à plusieurs familles
   @Prop({ type: Types.ObjectId, ref: 'Category' }) category: Types.ObjectId;
   @Prop({ type: [{ type: Types.ObjectId, ref: 'Category' }], default: [] })

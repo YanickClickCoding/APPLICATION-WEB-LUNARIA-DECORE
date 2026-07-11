@@ -59,7 +59,7 @@ export default function CartDrawer() {
                   <div className="serif" style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.2 }}>{name}</div>
                   {item.balloonBreakdown && (
                     <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 3 }}>
-                      {item.quantity} douzaine{item.quantity > 1 ? 's' : ''} · {Object.entries(item.balloonBreakdown).map(([c, n]) => `${c} ×${n}`).join(' · ')}
+                      {item.balloonSize ? `${item.balloonSize} · ` : ''}{item.quantity} douzaine{item.quantity > 1 ? 's' : ''} · {Object.entries(item.balloonBreakdown).map(([c, n]) => `${c} ×${n}`).join(' · ')}
                     </div>
                   )}
                   <div style={{ color: 'var(--coral)', fontWeight: 700, fontSize: 14, marginTop: 4 }}>{fmt(item.price)}</div>

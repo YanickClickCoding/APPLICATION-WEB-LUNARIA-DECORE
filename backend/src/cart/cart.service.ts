@@ -18,6 +18,7 @@ interface NormalizedItem {
   service?: Types.ObjectId;
   quantity: number;
   selectedOptions?: string[];
+  balloonSize?: string;
   balloonBreakdown?: Record<string, number>;
 }
 
@@ -228,6 +229,7 @@ export class CartService {
             product: new Types.ObjectId(it.product),
             quantity: qty,
             selectedOptions: it.selectedOptions,
+            ...(it.balloonSize ? { balloonSize: it.balloonSize } : {}),
             ...(it.balloonBreakdown ? { balloonBreakdown: it.balloonBreakdown } : {}),
           });
       } else if (it.service && validServiceSet.has(String(it.service))) {

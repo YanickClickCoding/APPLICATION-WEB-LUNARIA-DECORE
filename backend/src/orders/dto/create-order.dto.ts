@@ -30,8 +30,10 @@ export class OrderItemDto {
   @IsOptional() @IsString() @MaxLength(500) image?: string;
   @IsOptional() @IsArray() @IsString({ each: true }) selectedOptions?: string[];
 
-  // Produit type ballon : répartition demandée { couleur: nombre }. Validée
-  // serveur-side (couleurs autorisées + somme = 12 × quantité).
+  // Produit type ballon : taille choisie (nom) + répartition { couleur: nombre }.
+  // Validées serveur-side (taille existante, couleurs autorisées, somme = 12×qté,
+  // stock de la taille suffisant). Le prix vient de la taille.
+  @IsOptional() @IsString() @MaxLength(60) balloonSize?: string;
   @IsOptional() @IsObject() balloonBreakdown?: Record<string, number>;
 }
 

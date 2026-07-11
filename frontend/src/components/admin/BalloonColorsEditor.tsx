@@ -3,27 +3,21 @@ import Icon from '@/components/ui/Icon'
 import { balloonColorsService, type BalloonColorRef } from '@/services/balloonColors.service'
 import { useToastStore } from '@/stores/useToastStore'
 
-export interface BalloonColorLine {
-  name: string
-  stock: number
-  hex?: string
-}
-
 interface Props {
-  value: BalloonColorLine[]
-  onChange: (colors: BalloonColorLine[]) => void
+  /** Noms des couleurs sélectionnées pour ce produit. */
+  value: string[]
+  onChange: (colors: string[]) => void
 }
 
 /**
- * Éditeur dynamique des couleurs d'un produit ballon. L'admin pioche dans une
- * PALETTE partagée (catalogue en base) et fixe un stock par couleur. Il peut
- * aussi enregistrer une nouvelle couleur dans le catalogue (réutilisable
- * ensuite pour tous les produits). Chaque ligne = nom + pastille + stock.
+ * Éditeur des couleurs d'un produit ballon. La couleur n'affecte NI le prix NI
+ * le stock (gérés par la taille) : on sélectionne simplement des NOMS de
+ * couleurs dans une palette partagée (catalogue en base). L'admin peut aussi
+ * enregistrer une nouvelle couleur, réutilisable pour tous les produits.
  */
 export default function BalloonColorsEditor({ value, onChange }: Props) {
   const toast = useToastStore()
   const [palette, setPalette] = useState<BalloonColorRef[]>([])
-  // Formulaire d'ajout d'une nouvelle couleur au catalogue.
   const [newName, setNewName] = useState('')
   const [newHex, setNewHex] = useState('#F48FB1')
   const [saving, setSaving] = useState(false)
@@ -32,18 +26,12 @@ export default function BalloonColorsEditor({ value, onChange }: Props) {
     balloonColorsService.list().then((r) => setPalette(r.data)).catch(() => {})
   useEffect(() => { loadPalette() }, [])
 
-  const usedNames = new Set(value.map((c) => c.name))
+  const used = new Set(value)
   const hexOf = (name: string) => palette.find((p) => p.name === name)?.hex
 
-  const addFromPalette = (c: BalloonColorRef) => {
-    if (usedNames.has(c.name)) return
-    onChange([...value, { name: c.name, stock: 0, hex: c.hex }])
-  }
-  const removeLine = (name: string) => onChange(value.filter((c) => c.name !== name))
-  const setStock = (name: string, stock: number) =>
-    onChange(value.map((c) => (c.name === name ? { ...c, stock: Math.max(0, stock) } : c)))
+  const toggle = (name: string) =>
+    onChange(used.has(name) ? value.filter((n) => n !== name) : [...value, name])
 
-  // Enregistre une nouvelle couleur dans le catalogue (partagé) puis l'ajoute.
   const saveNewColor = async () => {
     const name = newName.trim()
     if (!name) { toast.error('Nom requis', 'Donnez un nom à la couleur.'); return }
@@ -51,7 +39,7 @@ export default function BalloonColorsEditor({ value, onChange }: Props) {
     try {
       const { data } = await balloonColorsService.create({ name, hex: newHex })
       setPalette((p) => [...p, data].sort((a, b) => a.name.localeCompare(b.name)))
-      onChange([...value, { name: data.name, stock: 0, hex: data.hex }])
+      onChange([...value, data.name])
       setNewName('')
       toast.success('Couleur enregistrée', `${data.name} est disponible pour tous les produits.`)
     } catch (err) {
@@ -61,50 +49,44 @@ export default function BalloonColorsEditor({ value, onChange }: Props) {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      {/* Lignes sélectionnées : pastille + nom + stock, sur une même ligne. */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {value.length === 0 && (
-          <div style={{ fontSize: 13, color: 'var(--muted-2)' }}>Aucune couleur. Choisissez-en dans la palette ci-dessous.</div>
-        )}
-        {value.map((c) => (
-          <div key={c.name} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span style={{ width: 20, height: 20, borderRadius: '50%', flexShrink: 0, background: c.hex ?? hexOf(c.name) ?? 'var(--line)', border: '1px solid var(--line)' }} />
-            <span style={{ flex: 1, fontSize: 14, fontWeight: 600 }}>{c.name}</span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ fontSize: 12, color: 'var(--muted)' }}>Stock</span>
-              <input type="number" min={0} value={c.stock} onChange={(e) => setStock(c.name, Math.trunc(Number(e.target.value) || 0))} className="field" style={{ width: 90 }} />
-            </div>
-            <button type="button" onClick={() => removeLine(c.name)} aria-label={`Retirer ${c.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', flexShrink: 0 }}>
-              <Icon name="trash" size={16} color="var(--muted-2)" />
-            </button>
-          </div>
-        ))}
-      </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {/* Couleurs sélectionnées (chips retirables). */}
+      {value.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {value.map((name) => (
+            <span key={name} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '6px 10px 6px 12px', borderRadius: 'var(--r-pill)', background: 'var(--coral-soft)', color: 'var(--coral-deep)', fontSize: 12.5, fontWeight: 600 }}>
+              <span style={{ width: 13, height: 13, borderRadius: '50%', background: hexOf(name) ?? 'var(--line)', border: '1px solid var(--line)' }} />
+              {name}
+              <button type="button" onClick={() => toggle(name)} aria-label={`Retirer ${name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', padding: 0 }}>
+                <Icon name="close" size={13} color="var(--coral-deep)" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
 
-      {/* Palette : pastilles cliquables pour ajouter une couleur existante. */}
+      {/* Palette : pastilles cliquables. */}
       <div>
-        <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--muted)', marginBottom: 8 }}>Palette enregistrée</div>
+        <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--muted)', marginBottom: 8 }}>Palette enregistrée (cliquer pour ajouter / retirer)</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {palette.length === 0 && (
             <span style={{ fontSize: 12.5, color: 'var(--muted-2)' }}>Palette vide — ajoutez une couleur ci-dessous.</span>
           )}
           {palette.map((c) => {
-            const used = usedNames.has(c.name)
+            const on = used.has(c.name)
             return (
-              <button key={c._id} type="button" disabled={used} onClick={() => addFromPalette(c)}
-                title={used ? 'Déjà ajoutée' : `Ajouter ${c.name}`}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '6px 12px', borderRadius: 'var(--r-pill)', cursor: used ? 'default' : 'pointer', font: 'inherit', fontSize: 12.5,
-                  border: `1px solid ${used ? 'var(--line)' : 'var(--coral)'}`, background: used ? 'var(--ivory-2)' : 'var(--paper)', opacity: used ? 0.55 : 1 }}>
+              <button key={c._id} type="button" onClick={() => toggle(c.name)}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '6px 12px', borderRadius: 'var(--r-pill)', cursor: 'pointer', font: 'inherit', fontSize: 12.5,
+                  border: `1px solid ${on ? 'var(--coral)' : 'var(--line)'}`, background: on ? 'var(--coral-soft)' : 'var(--paper)' }}>
                 <span style={{ width: 14, height: 14, borderRadius: '50%', background: c.hex, border: '1px solid var(--line)' }} />
-                {c.name}{used ? ' ✓' : ''}
+                {c.name}{on ? ' ✓' : ''}
               </button>
             )
           })}
         </div>
       </div>
 
-      {/* Ajout d'une nouvelle couleur au catalogue (nom + sélecteur + bouton). */}
+      {/* Ajout d'une nouvelle couleur au catalogue. */}
       <div style={{ borderTop: '1px dashed var(--line)', paddingTop: 12 }}>
         <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--muted)', marginBottom: 8 }}>Nouvelle couleur (enregistrée pour tous les produits)</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>

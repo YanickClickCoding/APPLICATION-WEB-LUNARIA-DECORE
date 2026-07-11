@@ -95,6 +95,7 @@ export default function CheckoutPage() {
         items: items.map((i) => ({
           product: i.product?._id, service: i.service?._id,
           quantity: i.quantity,
+          ...(i.balloonSize ? { balloonSize: i.balloonSize } : {}),
           ...(i.balloonBreakdown ? { balloonBreakdown: i.balloonBreakdown } : {}),
         })),
         subtotal: total, deliveryFee: fee, total: grand,

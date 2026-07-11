@@ -72,10 +72,12 @@ export interface Product {
   isAvailable: boolean
   isFeatured: boolean
   ratings: { average: number; count: number }
-  /** 'STANDARD' (défaut) ou 'BALLOON' (vendu par douzaine, couleurs au choix). */
+  /** 'STANDARD' (défaut) ou 'BALLOON' (vendu par douzaine, prix par taille). */
   productType?: 'STANDARD' | 'BALLOON'
-  /** Couleurs + stock (par ballon) pour un produit BALLOON. */
-  balloonColors?: { name: string; stock: number }[]
+  /** Couleurs proposées (noms) pour un produit BALLOON. */
+  balloonColors?: string[]
+  /** Tailles d'un produit BALLOON : prix par douzaine + stock (par taille). */
+  balloonSizes?: { name: string; price: number; stock: number }[]
   createdAt: string
 }
 
@@ -106,7 +108,8 @@ export interface CartItem {
   quantity: number
   price: number
   selectedOptions?: string[]
-  /** Produit ballon : répartition des ballons par couleur, ex. { Rose: 6, Bleu: 6 }. */
+  /** Produit ballon : taille choisie + répartition par couleur. */
+  balloonSize?: string
   balloonBreakdown?: Record<string, number>
 }
 
@@ -134,7 +137,8 @@ export interface OrderItem {
   quantity: number
   image?: string
   selectedOptions?: string[]
-  /** Produit ballon : répartition commandée par couleur. */
+  /** Produit ballon : taille + répartition commandée par couleur. */
+  balloonSize?: string
   balloonBreakdown?: Record<string, number>
 }
 

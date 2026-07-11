@@ -7,6 +7,7 @@ export interface CartItemPayload {
   service?: string
   quantity: number
   selectedOptions?: string[]
+  balloonSize?: string
   balloonBreakdown?: Record<string, number>
 }
 
@@ -19,6 +20,7 @@ interface ServerCart {
     service?: DecorationService | null
     quantity: number
     selectedOptions?: string[]
+    balloonSize?: string
     balloonBreakdown?: Record<string, number>
   }[]
 }
@@ -31,6 +33,7 @@ export const toPayload = (items: CartItem[]): CartItemPayload[] =>
       service: i.service?._id,
       quantity: i.quantity,
       selectedOptions: i.selectedOptions,
+      balloonSize: i.balloonSize,
       balloonBreakdown: i.balloonBreakdown,
     }))
     .filter((i) => i.product || i.service)
@@ -44,8 +47,13 @@ export const fromServer = (cart: ServerCart): CartItem[] =>
       product: it.product ?? undefined,
       service: it.service ?? undefined,
       quantity: it.quantity,
-      price: it.product?.price ?? it.service?.basePrice ?? 0,
+      // Pour un ballon, le prix dépend de la taille : garde le prix déjà porté
+      // par la ligne (résolu serveur) plutôt que le prix produit standard.
+      price: it.balloonSize
+        ? (it.product?.balloonSizes?.find((s) => s.name === it.balloonSize)?.price ?? it.product?.price ?? 0)
+        : (it.product?.price ?? it.service?.basePrice ?? 0),
       selectedOptions: it.selectedOptions,
+      balloonSize: it.balloonSize,
       balloonBreakdown: it.balloonBreakdown,
     }))
 

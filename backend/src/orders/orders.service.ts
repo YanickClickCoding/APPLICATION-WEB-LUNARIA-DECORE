@@ -63,24 +63,27 @@ export class OrdersService {
   private static readonly BALLOONS_PER_DOZEN = 12;
 
   /**
-   * Valide la répartition des couleurs d'un produit ballon. Règles :
+   * Résout et valide un produit ballon : taille choisie (prix + stock) et
+   * répartition des couleurs. Règles :
+   *  - la taille doit exister dans le produit ;
    *  - chaque couleur doit exister dans les couleurs du produit ;
-   *  - les quantités sont des entiers ≥ 0 et ne dépassent pas le stock de la
-   *    couleur ;
-   *  - la somme totale = 12 × (nombre de douzaines commandées).
-   * Renvoie la répartition nettoyée (couleurs à 0 retirées).
+   *  - la somme des ballons = 12 × (douzaines) et ≤ stock de la TAILLE ;
+   * Renvoie le prix (par douzaine de la taille) et la répartition nettoyée.
    */
-  private validateBalloonBreakdown(
+  private resolveBalloon(
+    sizeName: string | undefined,
     breakdown: Record<string, number> | undefined,
-    colors: { name: string; stock: number }[],
+    colors: string[],
+    sizes: { name: string; price: number; stock: number }[],
     quantity: number,
-  ): Record<string, number> {
+  ): { price: number; size: string; cleaned: Record<string, number> } {
+    const size = sizes.find((s) => s.name === sizeName);
+    if (!size)
+      throw new BadRequestException('Veuillez choisir une taille de ballon.');
     const expected = OrdersService.BALLOONS_PER_DOZEN * quantity;
     if (!breakdown || typeof breakdown !== 'object')
-      throw new BadRequestException(
-        'Veuillez répartir les ballons par couleur.',
-      );
-    const stockByColor = new Map(colors.map((c) => [c.name, Number(c.stock) || 0]));
+      throw new BadRequestException('Veuillez répartir les ballons par couleur.');
+    const allowed = new Set(colors);
     const cleaned: Record<string, number> = {};
     let sum = 0;
     for (const [color, raw] of Object.entries(breakdown)) {
@@ -88,12 +91,8 @@ export class OrdersService {
       if (!Number.isFinite(n) || n < 0)
         throw new BadRequestException('Quantité de ballons invalide.');
       if (n === 0) continue;
-      if (!stockByColor.has(color))
+      if (!allowed.has(color))
         throw new BadRequestException(`Couleur non disponible : ${color}.`);
-      if (n > (stockByColor.get(color) as number))
-        throw new BadRequestException(
-          `Stock insuffisant pour la couleur ${color}.`,
-        );
       cleaned[color] = n;
       sum += n;
     }
@@ -101,30 +100,31 @@ export class OrdersService {
       throw new BadRequestException(
         `La répartition doit totaliser ${expected} ballon(s) (${quantity} douzaine(s)).`,
       );
-    return cleaned;
+    if (expected > (Number(size.stock) || 0))
+      throw new BadRequestException(
+        `Stock insuffisant pour la taille ${size.name}.`,
+      );
+    return { price: Number(size.price) || 0, size: size.name, cleaned };
   }
 
   /**
-   * Décrémente le stock par couleur des produits ballon d'une commande. Une
-   * mise à jour ciblée par (produit, couleur) via l'opérateur positionnel. Le
-   * stock ne peut pas passer sous 0 (borné par la validation en amont).
+   * Décrémente le stock de la TAILLE choisie pour chaque produit ballon d'une
+   * commande (12 × douzaines par ligne). Le stock ne peut pas passer sous 0
+   * (borné par la validation en amont).
    */
   private async decrementBalloonStock(priced: Array<Record<string, unknown>>) {
     const ops: Promise<unknown>[] = [];
     for (const item of priced) {
-      const breakdown = item.balloonBreakdown as
-        | Record<string, number>
-        | undefined;
-      if (!item.product || !breakdown) continue;
-      for (const [color, n] of Object.entries(breakdown)) {
-        if (!n) continue;
-        ops.push(
-          this.productModel.updateOne(
-            { _id: item.product, 'balloonColors.name': color },
-            { $inc: { 'balloonColors.$.stock': -n } },
-          ),
-        );
-      }
+      const size = item.balloonSize as string | undefined;
+      const qty = Number(item.quantity) || 0;
+      if (!item.product || !size || qty <= 0) continue;
+      const balls = OrdersService.BALLOONS_PER_DOZEN * qty;
+      ops.push(
+        this.productModel.updateOne(
+          { _id: item.product, 'balloonSizes.name': size },
+          { $inc: { 'balloonSizes.$.stock': -balls } },
+        ),
+      );
     }
     if (ops.length) await Promise.all(ops);
   }
@@ -144,24 +144,32 @@ export class OrdersService {
             throw new BadRequestException(
               "Un article de votre panier n'est plus disponible.",
             );
-          // Produit type ballon : on valide la répartition par couleur. Chaque
-          // « quantité » = une DOUZAINE ; la somme des ballons doit donc valoir
-          // 12 × quantité, et n'utiliser que des couleurs autorisées.
+          // Produit type ballon : le prix vient de la TAILLE choisie (par
+          // douzaine) ; on valide la répartition des couleurs (somme = 12×qté)
+          // et le stock de la taille. Sinon, prix standard du produit.
+          let price = p.price;
+          let balloonSize: string | undefined;
           let balloonBreakdown: Record<string, number> | undefined;
           if (p.productType === 'BALLOON') {
-            balloonBreakdown = this.validateBalloonBreakdown(
+            const r = this.resolveBalloon(
+              item.balloonSize,
               item.balloonBreakdown,
               p.balloonColors ?? [],
+              p.balloonSizes ?? [],
               quantity,
             );
+            price = r.price;
+            balloonSize = r.size;
+            balloonBreakdown = r.cleaned;
           }
           return {
             product: p._id,
             name: p.name,
-            price: p.price,
+            price,
             quantity,
             image: p.images?.[0],
             selectedOptions: item.selectedOptions ?? [],
+            ...(balloonSize ? { balloonSize } : {}),
             ...(balloonBreakdown ? { balloonBreakdown } : {}),
           };
         }
