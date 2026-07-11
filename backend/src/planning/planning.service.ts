@@ -77,7 +77,9 @@ export class PlanningService {
     const total = await this.planningModel.countDocuments(query);
     const data = await this.planningModel
       .find(query)
-      .sort({ eventDate: 1 })
+      // Demandes les plus RÉCENTES en premier (date de création décroissante) :
+      // les nouvelles demandes « à chiffrer » apparaissent en haut de liste.
+      .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
       .populate('client', 'firstName lastName phone')
