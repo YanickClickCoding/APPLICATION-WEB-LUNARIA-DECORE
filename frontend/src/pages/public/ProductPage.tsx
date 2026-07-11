@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
@@ -29,6 +29,9 @@ export default function ProductPage() {
   // Produit ballon : taille choisie + répartition des ballons par couleur.
   const [sizeName, setSizeName] = useState<string>('')
   const [balloons, setBalloons] = useState<Record<string, number>>({})
+  // Liste des couleurs scrollable (au-delà de ~2-3) + flèche « remonter ».
+  const colorsRef = useRef<HTMLDivElement>(null)
+  const [showScrollTop, setShowScrollTop] = useState(false)
   const { addProduct } = useCartStore()
   const { user } = useAuthStore()
   const isAdmin = user?.role === 'ADMIN'
@@ -65,6 +68,9 @@ export default function ProductPage() {
   const isBalloon = product.productType === 'BALLOON'
   const balloonColors = product.balloonColors ?? []
   const balloonSizes = product.balloonSizes ?? []
+  // Un ballon SANS tailles configurées (ancien produit) : on ne l'affiche pas
+  // comme « en rupture » à tort, mais comme non encore configuré.
+  const balloonNotConfigured = isBalloon && balloonSizes.length === 0
   // Taille sélectionnée (prix + stock). Le prix des ballons dépend de la taille.
   const size = balloonSizes.find((s) => s.name === sizeName)
   const maxDozens = size ? Math.floor((Number(size.stock) || 0) / 12) : 0
@@ -201,10 +207,12 @@ export default function ProductPage() {
               </>
             )}
           </div>
-          <div className="lun-fiche-stock" style={{ color: inStock ? 'var(--gold)' : 'var(--coral)' }}>
-            ● {inStock
-              ? (isBalloon ? (size ? `${size.name} · ${maxDozens} douzaine${maxDozens > 1 ? 's' : ''} disponible${maxDozens > 1 ? 's' : ''}` : 'Vendu par douzaine · choisissez une taille') : `En stock · installation sous 48h`)
-              : 'Rupture de stock'}
+          <div className="lun-fiche-stock" style={{ color: (inStock || balloonNotConfigured) ? 'var(--gold)' : 'var(--coral)' }}>
+            ● {balloonNotConfigured
+              ? 'Bientôt disponible'
+              : inStock
+                ? (isBalloon ? (size ? `${size.name} · ${maxDozens} douzaine${maxDozens > 1 ? 's' : ''} disponible${maxDozens > 1 ? 's' : ''}` : 'Vendu par douzaine · choisissez une taille') : `En stock · installation sous 48h`)
+                : 'Rupture de stock'}
           </div>
 
           {/* Choix de la taille (le prix varie selon la taille). */}
@@ -236,22 +244,37 @@ export default function ProductPage() {
                 <div style={{ fontWeight: 700, fontSize: 14 }}>Composez votre douzaine</div>
                 <div style={{ fontSize: 13, fontWeight: 700, color: chosen === needed ? 'var(--gold)' : 'var(--coral)' }}>{chosen} / {needed}</div>
               </div>
-              <div style={{ display: 'grid', gap: 10 }}>
-                {balloonColors.map((color) => {
-                  const val = balloons[color] ?? 0
-                  const remaining = needed - chosen
-                  const canPlus = remaining > 0
-                  return (
-                    <div key={color} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                      <span style={{ flex: 1, fontSize: 14 }}>{color}</span>
-                      <div className="lun-fiche-qty" style={{ margin: 0 }}>
-                        <button type="button" onClick={() => setColor(color, val - 1)} disabled={val <= 0}><Icon name="minus" size={15} /></button>
-                        <span>{val}</span>
-                        <button type="button" onClick={() => setColor(color, val + 1)} disabled={!canPlus}><Icon name="plus" size={15} /></button>
+              <div style={{ position: 'relative' }}>
+                <div
+                  ref={colorsRef}
+                  onScroll={(e) => setShowScrollTop(e.currentTarget.scrollTop > 8)}
+                  className="lun-balloon-colors"
+                  style={{ display: 'grid', gap: 10, maxHeight: 148, overflowY: 'auto', paddingRight: 4 }}
+                >
+                  {balloonColors.map((color) => {
+                    const val = balloons[color] ?? 0
+                    const remaining = needed - chosen
+                    const canPlus = remaining > 0
+                    return (
+                      <div key={color} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <span style={{ flex: 1, fontSize: 14 }}>{color}</span>
+                        <div className="lun-fiche-qty" style={{ margin: 0 }}>
+                          <button type="button" onClick={() => setColor(color, val - 1)} disabled={val <= 0}><Icon name="minus" size={15} /></button>
+                          <span>{val}</span>
+                          <button type="button" onClick={() => setColor(color, val + 1)} disabled={!canPlus}><Icon name="plus" size={15} /></button>
+                        </div>
                       </div>
-                    </div>
-                  )
-                })}
+                    )
+                  })}
+                </div>
+                {/* Flèche « remonter » : apparaît dès qu'on a scrollé la liste. */}
+                {showScrollTop && (
+                  <button type="button" aria-label="Revenir en haut de la liste"
+                    onClick={() => colorsRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+                    style={{ position: 'absolute', top: -6, right: 6, width: 30, height: 30, borderRadius: '50%', border: '1px solid var(--line)', background: 'var(--paper)', boxShadow: 'var(--sh-sm)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <Icon name="chevl" size={16} color="var(--ink)" style={{ transform: 'rotate(90deg)' }} />
+                  </button>
+                )}
               </div>
               <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 10 }}>
                 Chaque douzaine = 12 ballons à répartir librement entre les couleurs.

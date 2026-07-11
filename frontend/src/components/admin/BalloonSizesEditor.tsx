@@ -27,22 +27,22 @@ export default function BalloonSizesEditor({ value, onChange }: Props) {
       {value.length === 0 && (
         <div style={{ fontSize: 13, color: 'var(--muted-2)' }}>Aucune taille. Ajoutez-en au moins une (ex. Petit, Moyen, Grand).</div>
       )}
+      {/* En-tête de colonnes (aligné avec les lignes ci-dessous). */}
+      {value.length > 0 && (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 130px 110px 32px', gap: 10, alignItems: 'center', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.04em' }}>
+          <span>Taille</span><span>Prix / douzaine</span><span>Stock</span><span />
+        </div>
+      )}
       {value.map((s, i) => (
-        <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <input value={s.name} onChange={(e) => update(i, { name: e.target.value })} className="field" placeholder="Taille (ex. Moyen)" style={{ flex: 2, minWidth: 120 }} />
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 140 }}>
-            <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>Prix/douz.</span>
-            <input type="number" min={0} inputMode="numeric" value={s.price === 0 ? '' : s.price} placeholder="0"
-              onChange={(e) => { const v = e.target.value; update(i, { price: v === '' ? 0 : Math.max(0, Math.trunc(Number(v) || 0)) }) }}
-              className="field" style={{ width: 100 }} />
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 120 }}>
-            <span style={{ fontSize: 12, color: 'var(--muted)' }}>Stock</span>
-            <input type="number" min={0} inputMode="numeric" value={s.stock === 0 ? '' : s.stock} placeholder="0"
-              onChange={(e) => { const v = e.target.value; update(i, { stock: v === '' ? 0 : Math.max(0, Math.trunc(Number(v) || 0)) }) }}
-              className="field" style={{ width: 90 }} />
-          </div>
-          <button type="button" onClick={() => remove(i)} aria-label="Retirer la taille" style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', flexShrink: 0 }}>
+        <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 130px 110px 32px', gap: 10, alignItems: 'center' }}>
+          <input value={s.name} onChange={(e) => update(i, { name: e.target.value })} className="field" placeholder="ex. Moyen" />
+          <input type="number" min={0} inputMode="numeric" value={s.price === 0 ? '' : s.price} placeholder="0"
+            onChange={(e) => { const v = e.target.value; update(i, { price: v === '' ? 0 : Math.max(0, Math.trunc(Number(v) || 0)) }) }}
+            className="field" />
+          <input type="number" min={0} inputMode="numeric" value={s.stock === 0 ? '' : s.stock} placeholder="0"
+            onChange={(e) => { const v = e.target.value; update(i, { stock: v === '' ? 0 : Math.max(0, Math.trunc(Number(v) || 0)) }) }}
+            className="field" />
+          <button type="button" onClick={() => remove(i)} aria-label="Retirer la taille" style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', justifyContent: 'center', flexShrink: 0 }}>
             <Icon name="trash" size={16} color="var(--muted-2)" />
           </button>
         </div>
