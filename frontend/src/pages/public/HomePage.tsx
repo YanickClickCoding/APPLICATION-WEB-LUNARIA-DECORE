@@ -308,7 +308,7 @@ export default function HomePage() {
 
       {/* ═══ CTA bandeau ═══ */}
       <div className="bg-coral lun-cta reveal-sec">
-        <h2 className="display lun-cta-title">Prête à faire briller votre événement&nbsp;?</h2>
+        <h2 className="display lun-cta-title">Prêt(e) à faire briller votre événement&nbsp;?</h2>
         <div className="lun-cta-actions">
           {isAuthenticated ? (
             <PlanCTA className="btn btn-lg" style={{ background: '#fff', color: 'var(--coral)' }}>Planifier un événement</PlanCTA>

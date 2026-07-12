@@ -178,6 +178,10 @@ export default function ProductPage() {
               })}
             </div>
           </div>
+
+          <PlanCTA className="btn btn-ghost btn-lg" style={{ width: '100%', marginTop: 16 }}>
+            Demander une décoration sur mesure
+          </PlanCTA>
         </div>
 
         {/* Infos */}
@@ -219,20 +223,38 @@ export default function ProductPage() {
           {isBalloon && inStock && !isAdmin && (
             <div style={{ marginTop: 16 }}>
               <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 10 }}>Choisissez la taille</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                {balloonSizes.map((s) => {
-                  const on = s.name === sizeName
-                  const soldOut = (Number(s.stock) || 0) < 12
-                  return (
-                    <button key={s.name} type="button" disabled={soldOut}
-                      onClick={() => { setSizeName(s.name); setBalloons({}); setQty(1) }}
-                      style={{ textAlign: 'left', padding: '10px 14px', borderRadius: 'var(--r-md)', cursor: soldOut ? 'not-allowed' : 'pointer', font: 'inherit', opacity: soldOut ? 0.5 : 1,
-                        border: on ? '2px solid var(--coral)' : '1px solid var(--line)', background: on ? 'var(--coral-soft)' : 'var(--paper)' }}>
-                      <div style={{ fontWeight: 700, fontSize: 14 }}>{s.name}</div>
-                      <div style={{ fontSize: 13, color: on ? 'var(--coral-deep)' : 'var(--muted)' }}>{fmt(s.price)} / douzaine{soldOut ? ' · épuisé' : ''}</div>
-                    </button>
-                  )
-                })}
+              <div style={{ position: 'relative', width: '100%' }}>
+                <select
+                  value={sizeName}
+                  onChange={(e) => { setSizeName(e.target.value); setBalloons({}); setQty(1) }}
+                  style={{
+                    appearance: 'none',
+                    width: '100%',
+                    padding: '14px 20px',
+                    borderRadius: '999px',
+                    border: '1px solid var(--line)',
+                    background: 'var(--paper)',
+                    fontSize: '15px',
+                    fontWeight: 600,
+                    color: 'var(--ink)',
+                    cursor: 'pointer',
+                    outline: 'none',
+                    boxShadow: 'var(--sh-sm)'
+                  }}
+                >
+                  <option value="" disabled>Sélectionner une taille...</option>
+                  {balloonSizes.map((s) => {
+                    const soldOut = (Number(s.stock) || 0) < 12
+                    return (
+                      <option key={s.name} value={s.name} disabled={soldOut}>
+                        {s.name} — {fmt(s.price)} CFA / douzaine {soldOut ? '(Épuisé)' : ''}
+                      </option>
+                    )
+                  })}
+                </select>
+                <div style={{ position: 'absolute', right: 20, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', display: 'flex' }}>
+                  <Icon name="chevd" size={16} color="var(--ink)" />
+                </div>
               </div>
             </div>
           )}
@@ -298,9 +320,6 @@ export default function ProductPage() {
               Vue administrateur — l'achat est réservé aux comptes clients.
             </div>
           )}
-          <PlanCTA className="btn btn-ghost btn-lg" style={{ width: '100%', marginTop: 12 }}>
-            Demander une décoration sur mesure
-          </PlanCTA>
 
           <div className="lun-fiche-reassure">
             {REASSURANCE.map(([ic, t]) => (
