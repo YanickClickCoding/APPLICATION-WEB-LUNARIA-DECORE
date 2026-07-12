@@ -63,6 +63,7 @@ html { scroll-behavior: smooth; }
    certains éléments larges dépassaient le viewport sur mobile → bande vide +
    scroll latéral. On coupe le débordement horizontal à la racine. */
 html, body { overflow-x: hidden; max-width: 100%; }
+#root { overflow-x: hidden; width: 100%; position: relative; }
 
 body {
   font-family: var(--sans);
