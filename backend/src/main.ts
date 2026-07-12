@@ -64,7 +64,7 @@ async function bootstrap() {
       // Requêtes sans origine (curl, health checks, apps mobiles) : autorisées.
       if (!origin) return callback(null, true);
       const ok =
-        allowedOrigins.includes(origin) || /\.vercel\.app$/.test(origin);
+        allowedOrigins.includes(origin) || /\.vercel\.app$/.test(origin) || /^http:\/\/localhost:\d+$/.test(origin);
       callback(ok ? null : new Error(`Origine non autorisée par CORS: ${origin}`), ok);
     },
     credentials: true,

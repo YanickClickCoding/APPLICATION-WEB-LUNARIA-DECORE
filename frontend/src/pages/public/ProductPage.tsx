@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
@@ -29,6 +29,19 @@ export default function ProductPage() {
   // Produit ballon : taille choisie + répartition des ballons par couleur.
   const [sizeName, setSizeName] = useState<string>('')
   const [balloons, setBalloons] = useState<Record<string, number>>({})
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false)
+  const dropdownRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsDropdownOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
   // Liste des couleurs scrollable (au-delà de ~2-3) + flèche « remonter ».
   const colorsRef = useRef<HTMLDivElement>(null)
   const [showScrollTop, setShowScrollTop] = useState(false)
@@ -178,10 +191,6 @@ export default function ProductPage() {
               })}
             </div>
           </div>
-
-          <PlanCTA className="btn btn-ghost btn-lg" style={{ width: '100%', marginTop: 16 }}>
-            Demander une décoration sur mesure
-          </PlanCTA>
         </div>
 
         {/* Infos */}
@@ -223,12 +232,11 @@ export default function ProductPage() {
           {isBalloon && inStock && !isAdmin && (
             <div style={{ marginTop: 16 }}>
               <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 10 }}>Choisissez la taille</div>
-              <div style={{ position: 'relative', width: '100%' }}>
-                <select
-                  value={sizeName}
-                  onChange={(e) => { setSizeName(e.target.value); setBalloons({}); setQty(1) }}
+              <div ref={dropdownRef} style={{ position: 'relative', width: '100%' }}>
+                <button
+                  type="button"
+                  onClick={() => setIsDropdownOpen(!isDropdownOpen)}
                   style={{
-                    appearance: 'none',
                     width: '100%',
                     padding: '14px 20px',
                     borderRadius: '999px',
@@ -238,23 +246,84 @@ export default function ProductPage() {
                     fontWeight: 600,
                     color: 'var(--ink)',
                     cursor: 'pointer',
-                    outline: 'none',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
                     boxShadow: 'var(--sh-sm)'
                   }}
                 >
-                  <option value="" disabled>Sélectionner une taille...</option>
-                  {balloonSizes.map((s) => {
-                    const soldOut = (Number(s.stock) || 0) < 12
-                    return (
-                      <option key={s.name} value={s.name} disabled={soldOut}>
-                        {s.name} — {fmt(s.price)} CFA / douzaine {soldOut ? '(Épuisé)' : ''}
-                      </option>
-                    )
-                  })}
-                </select>
-                <div style={{ position: 'absolute', right: 20, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', display: 'flex' }}>
-                  <Icon name="chevd" size={16} color="var(--ink)" />
-                </div>
+                  <span>
+                    {sizeName 
+                      ? `${sizeName} — ${fmt(balloonSizes.find(s => s.name === sizeName)?.price || 0)} CFA / dz`
+                      : 'Sélectionner une taille...'}
+                  </span>
+                  <div style={{ transform: isDropdownOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', display: 'flex' }}>
+                    <Icon name="chevd" size={16} color="var(--ink)" />
+                  </div>
+                </button>
+                
+                {isDropdownOpen && (
+                  <div style={{
+                    position: 'absolute',
+                    top: '100%',
+                    left: 0,
+                    right: 0,
+                    marginTop: 8,
+                    background: 'var(--paper)',
+                    border: '1px solid var(--line)',
+                    borderRadius: 'var(--r-md)',
+                    boxShadow: 'var(--sh-md)',
+                    zIndex: 10,
+                    overflow: 'hidden'
+                  }}>
+                    {balloonSizes.map((s, index) => {
+                      const soldOut = (Number(s.stock) || 0) < 12
+                      const isSelected = s.name === sizeName
+                      return (
+                        <button
+                          key={s.name}
+                          type="button"
+                          disabled={soldOut}
+                          onClick={() => {
+                            if (!soldOut) {
+                              setSizeName(s.name)
+                              setBalloons({})
+                              setQty(1)
+                              setIsDropdownOpen(false)
+                            }
+                          }}
+                          style={{
+                            width: '100%',
+                            textAlign: 'left',
+                            padding: '14px 20px',
+                            background: isSelected ? 'var(--coral-soft)' : 'transparent',
+                            border: 'none',
+                            borderBottom: index < balloonSizes.length - 1 ? '1px solid var(--line-2)' : 'none',
+                            fontSize: '15px',
+                            fontWeight: isSelected ? 700 : 500,
+                            color: soldOut ? 'var(--muted)' : (isSelected ? 'var(--coral-deep)' : 'var(--ink)'),
+                            cursor: soldOut ? 'not-allowed' : 'pointer',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            transition: 'background 0.2s'
+                          }}
+                          onMouseEnter={(e) => {
+                            if (!soldOut && !isSelected) e.currentTarget.style.background = 'var(--ivory-2)'
+                          }}
+                          onMouseLeave={(e) => {
+                            if (!soldOut && !isSelected) e.currentTarget.style.background = 'transparent'
+                          }}
+                        >
+                          <span>{s.name}</span>
+                          <span style={{ fontSize: '14px', color: isSelected ? 'var(--coral-deep)' : 'var(--muted)' }}>
+                            {fmt(s.price)} CFA {soldOut ? '(Épuisé)' : ''}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -320,6 +389,10 @@ export default function ProductPage() {
               Vue administrateur — l'achat est réservé aux comptes clients.
             </div>
           )}
+
+          <PlanCTA className="btn btn-ghost btn-lg" style={{ width: '100%', marginTop: 12, marginBottom: 16 }}>
+            Demander une décoration sur mesure
+          </PlanCTA>
 
           <div className="lun-fiche-reassure">
             {REASSURANCE.map(([ic, t]) => (
