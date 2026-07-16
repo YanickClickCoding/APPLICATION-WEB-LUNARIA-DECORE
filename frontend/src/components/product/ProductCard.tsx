@@ -19,7 +19,12 @@ export default function ProductCard({ product }: { product: Product }) {
   return (
     <div className="card lun-prodcard" {...clickable(() => navigate(`/produit/${product.slug}`), product.name)}>
       <div className="lun-prodcard-media">
-        {product.images?.[0] && <img src={cloudinaryImg(product.images[0], 'card')} alt={product.name} loading="lazy" decoding="async" />}
+        {/* Wrapper de clip DÉDIÉ à l'image : contient le zoom au survol sans
+            déborder des coins arrondis. Le cœur (en dehors) reste libre de
+            s'envoler au-dessus de la carte. */}
+        <div className="lun-prodcard-imgwrap">
+          {product.images?.[0] && <img src={cloudinaryImg(product.images[0], 'card')} alt={product.name} loading="lazy" decoding="async" />}
+        </div>
         {!isAdmin && (
           <FavoriteButton productId={product._id} className="lun-prodcard-fav" size={16} heartSize={14} stopPropagation />
         )}

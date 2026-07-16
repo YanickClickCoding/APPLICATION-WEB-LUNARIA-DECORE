@@ -460,11 +460,13 @@
 .lun-prodcard.card { overflow: visible; background: var(--paper); border: none; border-radius: var(--r-lg); box-shadow: var(--sh-sm); cursor: pointer; transition: transform .2s, box-shadow .2s; }
 .lun-prodcard:hover { transform: translateY(-3px); box-shadow: var(--sh-md); }
 /* Le média NE clippe PAS (les cœurs qui s'envolent doivent pouvoir monter
-   au-dessus). C'est l'IMAGE seule qui porte l'arrondi haut ; son zoom au survol
-   reste contenu par son propre border-radius. */
+   au-dessus). Le zoom de l'image est contenu par un wrapper interne DÉDIÉ
+   (.lun-prodcard-imgwrap, overflow hidden) qui ne contient pas le cœur —
+   sinon le scale(1.05) déborde des coins arrondis au survol (décalage visuel). */
 .lun-prodcard-media { height: 240px; position: relative; background: var(--ivory-2); border-radius: var(--r-lg) var(--r-lg) 0 0; }
-.lun-prodcard-media img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--r-lg) var(--r-lg) 0 0; transition: transform .5s var(--ease); }
-.lun-prodcard:hover .lun-prodcard-media img { transform: scale(1.05); }
+.lun-prodcard-imgwrap { position: absolute; inset: 0; overflow: hidden; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+.lun-prodcard-imgwrap img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s var(--ease); }
+.lun-prodcard:hover .lun-prodcard-imgwrap img { transform: scale(1.05); }
 .lun-prodcard-fav { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border-radius: 50%;
   background: rgba(255,255,255,.92); display: flex; align-items: center; justify-content: center;
   border: none; padding: 0; cursor: pointer; transition: transform .15s, background .15s; }
