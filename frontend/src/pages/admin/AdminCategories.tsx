@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Icon from '@/components/ui/Icon'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import api from '@/services/api'
 import { productsService } from '@/services/products.service'
 import { isBadImageUrl } from '@/utils/isImageUrl'
@@ -17,6 +18,7 @@ export default function AdminCategories() {
   const [form, setForm] = useState({ name: '', description: '', image: '', order: '0', isActive: true })
   const [uploading, setUploading] = useState(false)
   const [search, setSearch] = useState('')
+  const [toDelete, setToDelete] = useState<Category | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const load = async () => {
@@ -80,7 +82,6 @@ export default function AdminCategories() {
   }
 
   const onDelete = async (c: Category) => {
-    if (!confirm(`Supprimer la catégorie "${c.name}" ?`)) return
     setLoading(true)
     setError(null)
     try {
@@ -149,7 +150,7 @@ export default function AdminCategories() {
             </span>
             <div style={{ display: 'flex', gap: 12, color: 'var(--muted)' }}>
               <button type="button" onClick={() => openEdit(c)} aria-label={`Modifier la catégorie ${c.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="edit" size={17} /></button>
-              <button type="button" onClick={() => onDelete(c)} aria-label={`Supprimer la catégorie ${c.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="trash" size={17} /></button>
+              <button type="button" onClick={() => setToDelete(c)} aria-label={`Supprimer la catégorie ${c.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="trash" size={17} /></button>
             </div>
           </div>
         ))}
@@ -236,6 +237,16 @@ export default function AdminCategories() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={!!toDelete}
+        title="Supprimer cette catégorie ?"
+        message={toDelete ? `La catégorie « ${toDelete.name} » sera supprimée.` : undefined}
+        confirmLabel="Supprimer"
+        danger
+        onConfirm={() => { if (toDelete) { onDelete(toDelete); setToDelete(null) } }}
+        onCancel={() => setToDelete(null)}
+      />
     </div>
   )
 }

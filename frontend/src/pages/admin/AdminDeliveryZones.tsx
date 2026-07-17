@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Icon from '@/components/ui/Icon'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import { useToastStore } from '@/stores/useToastStore'
 import Pagination from '@/components/admin/Pagination'
 import {
@@ -43,6 +44,8 @@ export default function AdminDeliveryZones() {
   const [zoneSearch, setZoneSearch] = useState('')
   const [zonePage, setZonePage] = useState(1)
   const ZONES_PER_PAGE = 15
+  // Confirmations stylées LUNARIA (jamais de confirm() natif).
+  const [ask, setAsk] = useState<{ kind: 'seed' } | { kind: 'delete'; zone: DeliveryZone } | null>(null)
 
   // Modale zone
   const [modalOpen, setModalOpen] = useState(false)
@@ -98,7 +101,6 @@ export default function AdminDeliveryZones() {
   }
 
   const importDefaults = async () => {
-    if (!confirm('Réimporter la grille de zones par défaut (Cotonou / Calavi) ?\n\n⚠️ Cela REMPLACE toutes les zones actuelles par la grille officielle (tarif de base 1000 F, sans doublon). Les zones ajoutées ou modifiées à la main seront perdues.')) return
     setSeeding(true)
     setError(null)
     try {
@@ -160,7 +162,6 @@ export default function AdminDeliveryZones() {
   }
 
   const removeZone = async (z: DeliveryZone) => {
-    if (!confirm(`Supprimer la zone « ${z.name} » ?`)) return
     setLoading(true)
     try {
       await deliveryZonesService.remove(z._id)
@@ -191,7 +192,7 @@ export default function AdminDeliveryZones() {
           <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>{zones.length} zone{zones.length > 1 ? 's' : ''} · {activeCount} active{activeCount > 1 ? 's' : ''}</div>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button className="btn btn-ghost" onClick={importDefaults} disabled={seeding} style={{ whiteSpace: 'nowrap' }}>
+          <button className="btn btn-ghost" onClick={() => setAsk({ kind: 'seed' })} disabled={seeding} style={{ whiteSpace: 'nowrap' }}>
             <Icon name="truck" size={16} color="var(--coral)" /> {seeding ? 'Import…' : 'Importer les zones par défaut'}
           </button>
           <button className="btn btn-primary" onClick={openCreate} style={{ whiteSpace: 'nowrap' }}>
@@ -276,7 +277,7 @@ export default function AdminDeliveryZones() {
         {!loading && zones.length === 0 && (
           <div style={{ padding: '32px 24px', textAlign: 'center' }}>
             <p style={{ color: 'var(--muted)', margin: '0 0 14px' }}>Aucune zone pour l'instant.</p>
-            <button className="btn btn-primary" onClick={importDefaults} disabled={seeding}>
+            <button className="btn btn-primary" onClick={() => setAsk({ kind: 'seed' })} disabled={seeding}>
               <Icon name="truck" size={16} color="#fff" /> {seeding ? 'Import…' : 'Importer les zones par défaut (Cotonou / Calavi)'}
             </button>
             <p style={{ fontSize: 12.5, color: 'var(--muted-2)', margin: '10px 0 0' }}>Vous pourrez ensuite les modifier ou en ajouter d'autres.</p>
@@ -312,7 +313,7 @@ export default function AdminDeliveryZones() {
             </span>
             <div style={{ display: 'flex', gap: 12, color: 'var(--muted)' }}>
               <button type="button" onClick={() => openEdit(z)} aria-label={`Modifier ${z.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="edit" size={17} /></button>
-              <button type="button" onClick={() => removeZone(z)} aria-label={`Supprimer ${z.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="trash" size={17} /></button>
+              <button type="button" onClick={() => setAsk({ kind: 'delete', zone: z })} aria-label={`Supprimer ${z.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="trash" size={17} /></button>
             </div>
           </div>
             )
@@ -426,6 +427,23 @@ export default function AdminDeliveryZones() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={!!ask}
+        title={ask?.kind === 'seed' ? 'Réimporter la grille par défaut ?' : 'Supprimer cette zone ?'}
+        message={ask?.kind === 'seed'
+          ? 'Cela REMPLACE toutes les zones actuelles par la grille officielle Cotonou / Calavi (tarif de base 1000 F, sans doublon). Les zones ajoutées ou modifiées à la main seront perdues.'
+          : ask?.kind === 'delete' ? `La zone « ${ask.zone.name} » sera supprimée.` : undefined}
+        confirmLabel={ask?.kind === 'seed' ? 'Réimporter' : 'Supprimer'}
+        danger
+        icon={ask?.kind === 'seed' ? 'truck' : 'trash'}
+        onConfirm={() => {
+          if (ask?.kind === 'seed') importDefaults()
+          else if (ask?.kind === 'delete') removeZone(ask.zone)
+          setAsk(null)
+        }}
+        onCancel={() => setAsk(null)}
+      />
     </div>
   )
 }

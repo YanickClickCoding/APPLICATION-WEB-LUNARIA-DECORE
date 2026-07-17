@@ -7,6 +7,7 @@ import { reviewsService } from '@/services/reviews.service'
 import { useToastStore } from '@/stores/useToastStore'
 import type { Order, OrderStatus } from '@/types'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import ReviewModal from '@/components/reviews/ReviewModal'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
@@ -50,6 +51,7 @@ export default function OrderDetailPage() {
     queryFn: () => reviewsService.reviewableOrders().then((r) => r.data),
   })
   const [reviewOpen, setReviewOpen] = useState(false)
+  const [cancelAsk, setCancelAsk] = useState(false)
 
   // Statut précédent connu, pour détecter la transition « → Livrée » en direct.
   const prevStatus = useRef<OrderStatus | null>(null)
@@ -205,11 +207,23 @@ export default function OrderDetailPage() {
       )}
 
       {canCancel && (
-        <button onClick={() => { if (confirm('Annuler cette commande ?')) cancel.mutate() }} disabled={cancel.isPending}
+        <button onClick={() => setCancelAsk(true)} disabled={cancel.isPending}
           className="btn btn-ghost lun-btn-danger" style={{ width: '100%', marginTop: 20, borderColor: 'var(--coral)' }}>
           Annuler la commande
         </button>
       )}
+
+      <ConfirmDialog
+        open={cancelAsk}
+        title="Annuler cette commande ?"
+        message={`La commande ${order.orderNumber} sera annulée. Cette action est définitive.`}
+        confirmLabel="Annuler la commande"
+        cancelLabel="Garder ma commande"
+        danger
+        icon="close"
+        onConfirm={() => { cancel.mutate(); setCancelAsk(false) }}
+        onCancel={() => setCancelAsk(false)}
+      />
 
       <ReviewModal
         open={reviewOpen}

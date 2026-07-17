@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import api from '@/services/api'
 import { productsService } from '@/services/products.service'
 import { useToastStore } from '@/stores/useToastStore'
@@ -162,6 +163,7 @@ export default function AdminServices() {
   const toast = useToastStore()
   const [searchParams] = useSearchParams()
   const [editing, setEditing] = useState<DecorationService | null | 'new'>(null)
+  const [toArchive, setToArchive] = useState<DecorationService | null>(null)
   // Arrivée depuis la recherche globale admin (?q=...) : pré-remplit le filtre.
   const [search, setSearch] = useState(searchParams.get('q') ?? '')
 
@@ -230,7 +232,7 @@ export default function AdminServices() {
                   <button onClick={() => setEditing(s)} className="btn btn-ghost btn-sm" style={{ flex: 1 }}>
                     <Icon name="edit" size={13} /> Modifier
                   </button>
-                  <button onClick={() => { if (confirm('Archiver ce service ?')) archive.mutate(s._id) }}
+                  <button onClick={() => setToArchive(s)}
                     className="btn btn-ghost btn-sm lun-btn-icon" style={{ width: 42 }} title="Archiver">
                     <Icon name="trash" size={13} />
                   </button>
@@ -246,6 +248,16 @@ export default function AdminServices() {
       {editing && (
         <ServiceForm service={editing === 'new' ? undefined : editing} categories={categories ?? []} onClose={() => setEditing(null)} />
       )}
+
+      <ConfirmDialog
+        open={!!toArchive}
+        title="Archiver ce service ?"
+        message={toArchive ? `« ${toArchive.name} » sera archivé et retiré de la boutique.` : undefined}
+        confirmLabel="Archiver"
+        danger
+        onConfirm={() => { if (toArchive) { archive.mutate(toArchive._id); setToArchive(null) } }}
+        onCancel={() => setToArchive(null)}
+      />
     </div>
   )
 }

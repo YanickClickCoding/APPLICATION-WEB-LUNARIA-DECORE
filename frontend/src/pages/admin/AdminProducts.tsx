@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import { productsService } from '@/services/products.service'
 import api from '@/services/api'
 import { isBadImageUrl } from '@/utils/isImageUrl'
@@ -52,6 +53,7 @@ export default function AdminProducts() {
   const [categoryFilter, setCategoryFilter] = useState<string>('')
   // Arrivée depuis la recherche globale admin (?q=...) : pré-remplit le filtre texte.
   const [search, setSearch] = useState(searchParams.get('q') ?? '')
+  const [toDelete, setToDelete] = useState<Product | null>(null)
   // Recherche « au fur et à mesure » : requête serveur 300 ms après la frappe.
   const debouncedSearch = useDebounce(search, 300)
 
@@ -335,7 +337,6 @@ export default function AdminProducts() {
   }
 
   const onDelete = async (p: Product) => {
-    if (!confirm(`Supprimer (archiver) le produit "${p.name}" ?`)) return
     setLoading(true)
     setError(null)
     try {
@@ -508,7 +509,7 @@ export default function AdminProducts() {
                 <button type="button" onClick={() => openEdit(p)} aria-label={`Modifier le produit ${p.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}>
                   <Icon name="edit" size={17} />
                 </button>
-                <button type="button" onClick={() => onDelete(p)} aria-label={`Supprimer le produit ${p.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}>
+                <button type="button" onClick={() => setToDelete(p)} aria-label={`Supprimer le produit ${p.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}>
                   <Icon name="trash" size={17} />
                 </button>
               </div>
@@ -789,6 +790,16 @@ export default function AdminProducts() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={!!toDelete}
+        title="Supprimer ce produit ?"
+        message={toDelete ? `« ${toDelete.name} » sera archivé et retiré de la boutique.` : undefined}
+        confirmLabel="Supprimer"
+        danger
+        onConfirm={() => { if (toDelete) { onDelete(toDelete); setToDelete(null) } }}
+        onCancel={() => setToDelete(null)}
+      />
     </div>
   )
 }

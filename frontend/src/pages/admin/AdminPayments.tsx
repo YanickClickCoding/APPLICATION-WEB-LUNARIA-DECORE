@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '@/services/api'
 import Icon from '@/components/ui/Icon'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import { useToastStore } from '@/stores/useToastStore'
 import Pagination from '@/components/admin/Pagination'
 import type { Payment, User } from '@/types'
@@ -45,6 +46,8 @@ export default function AdminPayments() {
   const [methodFilter, setMethodFilter] = useState('') // '' | 'CASH' | 'ONLINE'
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
+  // Confirmation stylée LUNARIA (jamais de confirm() natif du navigateur).
+  const [ask, setAsk] = useState<{ kind: 'refund' | 'confirm'; payment: AdminPayment } | null>(null)
 
   const { data: stats } = useQuery<PayStats>({
     queryKey: ['admin-pay-stats'],
@@ -145,12 +148,12 @@ export default function AdminPayments() {
             <span className="tag" style={{ background: 'var(--ivory-2)', color: STATUS_COLORS[p.status] ?? 'var(--muted)', fontWeight: 700, justifySelf: 'start' }}>● {STATUS_LABELS[p.status] ?? p.status}</span>
             <span>
               {['EN_ATTENTE', 'EN_COURS'].includes(p.status) && (
-                <button onClick={() => confirm.mutate(p._id)} disabled={confirm.isPending} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12.5, fontWeight: 600, color: '#3ec47a' }}>
+                <button onClick={() => setAsk({ kind: 'confirm', payment: p })} disabled={confirm.isPending} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12.5, fontWeight: 600, color: '#3ec47a' }}>
                   {p.method === 'CASH' ? 'Marquer encaissé' : 'Confirmer'}
                 </button>
               )}
               {p.status === 'CONFIRME' && (
-                <button onClick={() => { if (window.confirm('Rembourser ce paiement ?')) refund.mutate(p._id) }} disabled={refund.isPending} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12.5, fontWeight: 600, color: 'var(--muted)' }}>Rembourser</button>
+                <button onClick={() => setAsk({ kind: 'refund', payment: p })} disabled={refund.isPending} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12.5, fontWeight: 600, color: 'var(--muted)' }}>Rembourser</button>
               )}
             </span>
           </div>
@@ -158,6 +161,17 @@ export default function AdminPayments() {
       </div>
 
       <Pagination page={page} totalPages={totalPages} onChange={setPage} total={total} pageSize={PAGE_SIZE} />
+
+      <ConfirmDialog
+        open={!!ask}
+        title={ask?.kind === 'refund' ? 'Rembourser ce paiement ?' : ask?.payment.method === 'CASH' ? 'Marquer ce paiement encaissé ?' : 'Confirmer ce paiement ?'}
+        message={ask ? `${fmt(ask.payment.amount)} · ${ask.payment.client ? `${ask.payment.client.firstName} ${ask.payment.client.lastName ?? ''}` : 'Client'}${ask.payment.order?.orderNumber ? ` · ${ask.payment.order.orderNumber}` : ''}` : undefined}
+        confirmLabel={ask?.kind === 'refund' ? 'Rembourser' : ask?.payment.method === 'CASH' ? 'Marquer encaissé' : 'Confirmer'}
+        danger={ask?.kind === 'refund'}
+        icon={ask?.kind === 'refund' ? 'card' : 'check'}
+        onConfirm={() => { if (ask) { (ask.kind === 'refund' ? refund : confirm).mutate(ask.payment._id); setAsk(null) } }}
+        onCancel={() => setAsk(null)}
+      />
     </div>
   )
 }

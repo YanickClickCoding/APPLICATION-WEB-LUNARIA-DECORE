@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import api from '@/services/api'
 import { useToastStore } from '@/stores/useToastStore'
 import type { Order, OrderStatus } from '@/types'
@@ -41,6 +42,7 @@ function fmtDate(d?: string) {
 function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const qc = useQueryClient()
   const toast = useToastStore()
+  const [cancelAsk, setCancelAsk] = useState(false)
 
   const { data: order, isLoading } = useQuery<Order>({
     queryKey: ['admin-order', id],
@@ -81,7 +83,7 @@ function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
         </div>
         <div className="lun-order-head-actions">
           {order.status !== 'ANNULE' && order.status !== 'LIVRE' && (
-            <button onClick={() => { if (confirm('Annuler cette commande ?')) updateStatus.mutate('ANNULE') }} className="btn btn-ghost btn-sm lun-btn-danger">Annuler</button>
+            <button onClick={() => setCancelAsk(true)} className="btn btn-ghost btn-sm lun-btn-danger">Annuler</button>
           )}
           {nextStatus && (
             <button onClick={() => updateStatus.mutate(nextStatus)} disabled={updateStatus.isPending} className="btn btn-dark btn-sm">
@@ -164,6 +166,18 @@ function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={cancelAsk}
+        title="Annuler cette commande ?"
+        message={`La commande ${order.orderNumber} sera annulée.`}
+        confirmLabel="Annuler la commande"
+        cancelLabel="Retour"
+        danger
+        icon="close"
+        onConfirm={() => { updateStatus.mutate('ANNULE'); setCancelAsk(false) }}
+        onCancel={() => setCancelAsk(false)}
+      />
     </div>
   )
 }

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import { blogService } from '@/services/blog.service'
 import { productsService } from '@/services/products.service'
 import { useToastStore } from '@/stores/useToastStore'
@@ -137,6 +138,7 @@ export default function AdminBlog() {
   const toast = useToastStore()
   const [searchParams] = useSearchParams()
   const [editing, setEditing] = useState<BlogPost | null | 'new'>(null)
+  const [toDelete, setToDelete] = useState<BlogPost | null>(null)
   // Arrivée depuis la recherche globale admin (?q=...) : pré-remplit le filtre.
   const [search, setSearch] = useState(searchParams.get('q') ?? '')
 
@@ -199,7 +201,7 @@ export default function AdminBlog() {
                   <button onClick={() => setEditing(p)} className="btn btn-ghost btn-sm" style={{ flex: 1 }}>
                     <Icon name="edit" size={13} /> Modifier
                   </button>
-                  <button onClick={() => { if (confirm('Supprimer cet article ?')) remove.mutate(p._id) }}
+                  <button onClick={() => setToDelete(p)}
                     className="btn btn-ghost btn-sm lun-btn-icon" style={{ width: 42 }} title="Supprimer">
                     <Icon name="trash" size={13} />
                   </button>
@@ -215,6 +217,16 @@ export default function AdminBlog() {
       {editing && (
         <PostForm post={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />
       )}
+
+      <ConfirmDialog
+        open={!!toDelete}
+        title="Supprimer cet article ?"
+        message={toDelete ? `« ${toDelete.title} » sera définitivement supprimé.` : undefined}
+        confirmLabel="Supprimer"
+        danger
+        onConfirm={() => { if (toDelete) { remove.mutate(toDelete._id); setToDelete(null) } }}
+        onCancel={() => setToDelete(null)}
+      />
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Icon from '@/components/ui/Icon'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import api from '@/services/api'
 import { useClientPaging } from '@/hooks/useClientPaging'
 import Pagination from '@/components/admin/Pagination'
@@ -25,6 +26,7 @@ export default function AdminSuppliers() {
   const [editing, setEditing] = useState<Supplier | null>(null)
   const [form, setForm] = useState({ ...empty })
   const [search, setSearch] = useState('')
+  const [toDelete, setToDelete] = useState<Supplier | null>(null)
 
   const load = async () => {
     setLoading(true)
@@ -65,7 +67,6 @@ export default function AdminSuppliers() {
   }
 
   const onDelete = async (s: Supplier) => {
-    if (!confirm(`Supprimer le fournisseur "${s.name}" ?`)) return
     setLoading(true)
     try {
       await api.delete(`/suppliers/${s._id}`)
@@ -119,7 +120,7 @@ export default function AdminSuppliers() {
             <span style={{ color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.email || '—'}</span>
             <div style={{ display: 'flex', gap: 12, color: 'var(--muted)' }}>
               <button type="button" onClick={() => openEdit(s)} aria-label={`Modifier le fournisseur ${s.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="edit" size={17} /></button>
-              <button type="button" onClick={() => onDelete(s)} aria-label={`Supprimer le fournisseur ${s.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="trash" size={17} /></button>
+              <button type="button" onClick={() => setToDelete(s)} aria-label={`Supprimer le fournisseur ${s.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="trash" size={17} /></button>
             </div>
           </div>
         ))}
@@ -169,6 +170,16 @@ export default function AdminSuppliers() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={!!toDelete}
+        title="Supprimer ce fournisseur ?"
+        message={toDelete ? `« ${toDelete.name} » sera supprimé.` : undefined}
+        confirmLabel="Supprimer"
+        danger
+        onConfirm={() => { if (toDelete) { onDelete(toDelete); setToDelete(null) } }}
+        onCancel={() => setToDelete(null)}
+      />
     </div>
   )
 }

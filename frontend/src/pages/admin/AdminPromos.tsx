@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import api from '@/services/api'
 import { useToastStore } from '@/stores/useToastStore'
 import { useClientPaging } from '@/hooks/useClientPaging'
@@ -89,6 +90,7 @@ export default function AdminPromos() {
   const [showForm, setShowForm] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)
   const [search, setSearch] = useState('')
+  const [toDelete, setToDelete] = useState<Promo | null>(null)
 
   const { data: promos, isLoading } = useQuery<Promo[]>({
     queryKey: ['admin-promos'],
@@ -166,7 +168,7 @@ export default function AdminPromos() {
                 <button onClick={() => toggle.mutate({ id: p._id, isActive: !p.isActive })} className="btn btn-ghost btn-sm" style={{ flex: 1 }}>
                   {p.isActive ? 'Désactiver' : 'Activer'}
                 </button>
-                <button onClick={() => { if (confirm('Supprimer ce code ?')) remove.mutate(p._id) }}
+                <button onClick={() => setToDelete(p)}
                   className="btn btn-ghost btn-sm lun-btn-icon" style={{ width: 42 }} title="Supprimer">
                   <Icon name="trash" size={13} />
                 </button>
@@ -179,6 +181,16 @@ export default function AdminPromos() {
       <Pagination page={page} totalPages={totalPages} onChange={setPage} total={total} pageSize={12} />
 
       {showForm && <PromoForm onClose={() => setShowForm(false)} />}
+
+      <ConfirmDialog
+        open={!!toDelete}
+        title="Supprimer ce code promo ?"
+        message={toDelete ? `Le code « ${toDelete.code} » sera supprimé.` : undefined}
+        confirmLabel="Supprimer"
+        danger
+        onConfirm={() => { if (toDelete) { remove.mutate(toDelete._id); setToDelete(null) } }}
+        onCancel={() => setToDelete(null)}
+      />
     </div>
   )
 }
