@@ -96,7 +96,7 @@ export default function ServicePage() {
           </div>
           {service.duration && <div style={{ fontSize: 13, color: 'var(--muted)' }}><Icon name="cal" size={14} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 6 }} />{service.duration}</div>}
 
-          <PlanCTA className="btn btn-primary btn-lg" style={{ width: '100%', marginTop: 24 }}>
+          <PlanCTA className="btn btn-primary btn-lg" style={{ width: '100%', marginTop: 24 }} prefill={{ service: service.name }}>
             Réserver cette prestation <Icon name="arrow" size={18} color="#fff" />
           </PlanCTA>
           <Link to="/services" style={{ display: 'block', textAlign: 'center', fontSize: 13, color: 'var(--muted)', marginTop: 14, textDecoration: 'none' }}>

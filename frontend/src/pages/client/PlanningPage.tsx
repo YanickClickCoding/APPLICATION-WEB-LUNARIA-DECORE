@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import api from '@/services/api'
 import { useToastStore } from '@/stores/useToastStore'
@@ -23,6 +23,24 @@ const STATUS_COLOR: Record<PlanningStatus, string> = {
 const fmt = (n?: number) => (n ?? 0).toLocaleString('fr-FR') + ' F'
 const fmtDate = (d?: string) => d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'
 
+/**
+ * Déduit le type d'événement depuis le nom d'une prestation (« Réserver cette
+ * prestation » sur une page service). Ex. « Décoration mariage champêtre » →
+ * Mariage. Si rien ne matche, on garde le défaut (Mariage) — le client peut
+ * toujours changer d'un clic sur les chips.
+ */
+function guessEventType(label: string): string | null {
+  const l = label.toLowerCase()
+  for (const t of EVENT_TYPES) {
+    if (t !== 'Autre' && l.includes(t.toLowerCase())) return t
+  }
+  if (/anniv/.test(l)) return 'Anniversaire'
+  if (/valentin/.test(l)) return 'Saint-Valentin'
+  if (/bapt[êe]me/.test(l)) return 'Baptême'
+  if (/c[ée]r[ée]monie|conf[ée]rence|gala|soutenance/.test(l)) return 'Cérémonie'
+  return null
+}
+
 export default function PlanningPage() {
   const qc = useQueryClient()
   const toast = useToastStore()
@@ -30,6 +48,36 @@ export default function PlanningPage() {
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState({ eventType: 'Mariage', eventDate: '', locationType: 'Domicile', ville: 'Cotonou', address: '', guestCount: '', budgetMin: '', budgetMax: '', description: '' })
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }))
+
+  // Arrivée depuis un CTA du site (« Réserver cette prestation », « Demander un
+  // devis », « Demander une décoration sur mesure ») : ?nouveau=1 ouvre le
+  // formulaire directement, ?service= / ?produit= pré-remplissent la demande.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const formRef = useRef<HTMLDivElement>(null)
+  const prefillDone = useRef(false)
+  useEffect(() => {
+    if (prefillDone.current) return
+    if (searchParams.get('nouveau') !== '1') return
+    prefillDone.current = true
+
+    const service = searchParams.get('service')
+    const produit = searchParams.get('produit')
+    const label = service || produit
+    setForm((f) => ({
+      ...f,
+      eventType: (label && guessEventType(label)) || f.eventType,
+      description: service
+        ? `Je souhaite réserver la prestation « ${service} ».\n`
+        : produit
+          ? `Je souhaite une décoration sur mesure autour du produit « ${produit} ».\n`
+          : f.description,
+    }))
+    setShowForm(true)
+    // On nettoie l'URL (pas de re-déclenchement au refresh / navigation retour).
+    setSearchParams({}, { replace: true })
+    // Petit scroll vers le formulaire une fois monté.
+    setTimeout(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80)
+  }, [searchParams, setSearchParams])
 
   const { data, isLoading } = useQuery<{ data: DecorationPlanning[] }>({
     queryKey: ['my-plannings'],
@@ -75,7 +123,7 @@ export default function PlanningPage() {
         </div>
 
         {showForm && (
-          <div className="card" style={{ padding: 28, marginBottom: 28, boxShadow: 'var(--sh-sm)' }}>
+          <div ref={formRef} className="card" style={{ padding: 28, marginBottom: 28, boxShadow: 'var(--sh-sm)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
               <h3 className="serif" style={{ fontSize: 22, fontWeight: 600 }}>Planifions votre événement</h3>
               <button onClick={() => setShowForm(false)} className="lun-icon-btn" aria-label="Fermer"><Icon name="close" size={18} color="var(--muted)" /></button>

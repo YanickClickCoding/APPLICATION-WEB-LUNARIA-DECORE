@@ -390,7 +390,7 @@ export default function ProductPage() {
             </div>
           )}
 
-          <PlanCTA className="btn btn-ghost btn-lg" style={{ width: '100%', marginTop: 12, marginBottom: 16 }}>
+          <PlanCTA className="btn btn-ghost btn-lg" style={{ width: '100%', marginTop: 12, marginBottom: 16 }} prefill={{ produit: product.name }}>
             Demander une décoration sur mesure
           </PlanCTA>
 
