@@ -77,7 +77,7 @@ export interface Product {
   /** Couleurs proposées (noms) pour un produit BALLOON. */
   balloonColors?: string[]
   /** Tailles d'un produit BALLOON : prix par douzaine + stock (par taille). */
-  balloonSizes?: { name: string; price: number; stock: number }[]
+  balloonSizes?: { name: string; price: number; stock: number; description?: string }[]
   createdAt: string
 }
 

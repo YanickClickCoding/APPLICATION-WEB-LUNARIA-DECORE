@@ -207,7 +207,7 @@ export default function AdminProducts() {
       images: (p.images ?? []).join('\n'),
       productType: (p.productType as 'STANDARD' | 'BALLOON') ?? 'STANDARD',
       balloonColors: p.balloonColors ?? [],
-      balloonSizes: (p.balloonSizes ?? []).map((s) => ({ name: s.name, price: s.price, stock: s.stock })),
+      balloonSizes: (p.balloonSizes ?? []).map((s) => ({ name: s.name, price: s.price, stock: s.stock, description: s.description ?? '' })),
     })
     setModalOpen(true)
   }
@@ -244,7 +244,7 @@ export default function AdminProducts() {
         form.productType === 'BALLOON'
           ? form.balloonSizes
               .filter((s) => s.name.trim())
-              .map((s) => ({ name: s.name.trim(), price: Math.max(0, Math.trunc(Number(s.price) || 0)), stock: Math.max(0, Math.trunc(Number(s.stock) || 0)) }))
+              .map((s) => ({ name: s.name.trim(), price: Math.max(0, Math.trunc(Number(s.price) || 0)), stock: Math.max(0, Math.trunc(Number(s.stock) || 0)), description: (s.description ?? '').trim() }))
           : [],
     }
 
@@ -630,7 +630,7 @@ export default function AdminProducts() {
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, fontWeight: 600, gridColumn: '1 / -1' }}>
                         Tailles (prix par douzaine + stock)
                         <span style={{ fontWeight: 400, color: 'var(--muted-2)', fontSize: 12 }}>
-                          Le prix ET le stock dépendent de la taille. Le stock est en nombre de ballons (12 = 1 douzaine).
+                          Le prix ET le stock dépendent de la taille. Le stock se saisit en douzaines (1 douzaine = 12 ballons).
                         </span>
                         <BalloonSizesEditor value={form.balloonSizes} onChange={(sizes) => setForm((f) => ({ ...f, balloonSizes: sizes }))} />
                       </div>

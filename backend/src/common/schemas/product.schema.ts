@@ -22,12 +22,14 @@ export class Product {
   @Prop({ type: [String], default: [] }) balloonColors: string[];
   // Tailles d'un produit BALLOON : chacune a SON prix par douzaine et SON stock
   // (en nombre de ballons), indépendant de la couleur. Le stock de la taille
-  // choisie diminue à la commande. Ex. [{ name: 'Moyen', price: 3500, stock: 60 }].
+  // choisie diminue à la commande. `description` (optionnelle) permet d'afficher
+  // un texte spécifique à la taille sur la fiche produit (ex. « Ø 80 cm »).
+  // Ex. [{ name: 'Moyen', price: 3500, stock: 60, description: 'Ø 50 cm' }].
   @Prop({
-    type: [{ name: String, price: Number, stock: { type: Number, default: 0 } }],
+    type: [{ name: String, price: Number, stock: { type: Number, default: 0 }, description: String }],
     default: [],
   })
-  balloonSizes: { name: string; price: number; stock: number }[];
+  balloonSizes: { name: string; price: number; stock: number; description?: string }[];
   // Catégorie principale (rétrocompat) + appartenance à plusieurs familles
   @Prop({ type: Types.ObjectId, ref: 'Category' }) category: Types.ObjectId;
   @Prop({ type: [{ type: Types.ObjectId, ref: 'Category' }], default: [] })

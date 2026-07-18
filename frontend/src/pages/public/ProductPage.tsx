@@ -31,6 +31,8 @@ export default function ProductPage() {
   const [balloons, setBalloons] = useState<Record<string, number>>({})
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
+  // Carte « Composez votre douzaine » pliable (ouverte par défaut).
+  const [composerOpen, setComposerOpen] = useState(true)
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -210,6 +212,12 @@ export default function ProductPage() {
           </div>
 
           <p className="lun-fiche-desc">{product.description}</p>
+          {/* Description propre à la taille de ballon choisie (si renseignée). */}
+          {isBalloon && size?.description && (
+            <p className="lun-fiche-desc" style={{ marginTop: -6, color: 'var(--coral-deep)', fontWeight: 600 }}>
+              {size.name} — {size.description}
+            </p>
+          )}
 
           <div className="display lun-fiche-price">
             {fmt(displayPrice)} <span className="cur">CFA{isBalloon ? ' / douzaine' : ''}</span>
@@ -290,6 +298,7 @@ export default function ProductPage() {
                               setBalloons({})
                               setQty(1)
                               setIsDropdownOpen(false)
+                              setComposerOpen(true)
                             }
                           }}
                           style={{
@@ -331,10 +340,17 @@ export default function ProductPage() {
           {/* Composition des couleurs pour un produit ballon (après le choix de taille). */}
           {isBalloon && inStock && !isAdmin && size && (
             <div style={{ marginTop: 16, padding: 16, border: '1px solid var(--line-2)', borderRadius: 'var(--r-md)', background: 'var(--paper)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <div style={{ fontWeight: 700, fontSize: 14 }}>Composez votre douzaine</div>
-                <div style={{ fontSize: 13, fontWeight: 700, color: chosen === needed ? 'var(--gold)' : 'var(--coral)' }}>{chosen} / {needed}</div>
-              </div>
+              {/* En-tête cliquable : plie/déplie la carte. */}
+              <button type="button" onClick={() => setComposerOpen((o) => !o)}
+                aria-expanded={composerOpen}
+                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', background: 'none', border: 'none', padding: 0, cursor: 'pointer', marginBottom: composerOpen ? 12 : 0 }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 14 }}>
+                  <Icon name="chevd" size={16} color="var(--muted)" style={{ transform: composerOpen ? 'none' : 'rotate(-90deg)', transition: 'transform .2s' }} />
+                  Composez votre douzaine
+                </span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: chosen === needed ? 'var(--gold)' : 'var(--coral)' }}>{chosen} / {needed}</span>
+              </button>
+              {composerOpen && (<>
               <div style={{ position: 'relative' }}>
                 <div
                   ref={colorsRef}
@@ -346,14 +362,23 @@ export default function ProductPage() {
                     const val = balloons[color] ?? 0
                     const remaining = needed - chosen
                     const canPlus = remaining > 0
+                    // « +12 » : ajoute une douzaine entière de cette couleur d'un
+                    // coup, sans dépasser ce qu'il reste à placer.
+                    const addDozen = () => setColor(color, val + Math.min(12, remaining))
                     return (
-                      <div key={color} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <div key={color} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                         <span style={{ flex: 1, fontSize: 14 }}>{color}</span>
                         <div className="lun-fiche-qty" style={{ margin: 0 }}>
-                          <button type="button" onClick={() => setColor(color, val - 1)} disabled={val <= 0}><Icon name="minus" size={15} /></button>
+                          <button type="button" onClick={() => setColor(color, val - 1)} disabled={val <= 0} aria-label={`Retirer un ballon ${color}`}><Icon name="minus" size={15} /></button>
                           <span>{val}</span>
-                          <button type="button" onClick={() => setColor(color, val + 1)} disabled={!canPlus}><Icon name="plus" size={15} /></button>
+                          <button type="button" onClick={() => setColor(color, val + 1)} disabled={!canPlus} aria-label={`Ajouter un ballon ${color}`}><Icon name="plus" size={15} /></button>
                         </div>
+                        {/* Raccourci « une douzaine » : même famille visuelle que -/+ */}
+                        <button type="button" onClick={addDozen} disabled={remaining <= 0}
+                          className="lun-fiche-dozen" aria-label={`Ajouter une douzaine de ${color}`}
+                          title="Ajouter une douzaine">
+                          +12
+                        </button>
                       </div>
                     )
                   })}
@@ -370,19 +395,34 @@ export default function ProductPage() {
               <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 10 }}>
                 Chaque douzaine = 12 ballons à répartir librement entre les couleurs.
               </div>
+              </>)}
             </div>
           )}
 
           {inStock && !isAdmin && (
-            <div className="lun-fiche-buy">
-              <div className="lun-fiche-qty">
-                <button onClick={() => setQty(Math.max(1, qty - 1))}><Icon name="minus" size={16} /></button>
-                <span>{qty}</span>
-                <button onClick={() => setQty(isBalloon ? Math.min(maxDozens, qty + 1) : Math.min(product.stock, qty + 1))}><Icon name="plus" size={16} /></button>
-              </div>
-              <button onClick={handleAdd} className="btn btn-primary btn-lg" style={{ flex: 1, minWidth: 200 }}>Ajouter au panier <Icon name="cart" size={18} color="#fff" /></button>
-              <FavoriteButton productId={product._id} className="btn btn-ghost btn-lg" size={20} heartSize={18} />
-            </div>
+            <>
+              {/* Un ballon exige d'abord le choix d'une taille : tant qu'aucune
+                  n'est choisie, la quantité et l'ajout au panier sont bloqués
+                  (sinon « + » butait sur maxDozens=0 → affichait 0). */}
+              {isBalloon && !size ? (
+                <div className="lun-fiche-buy">
+                  <button type="button" disabled className="btn btn-primary btn-lg" style={{ flex: 1, minWidth: 200, opacity: .5, cursor: 'not-allowed' }}>
+                    Choisissez une taille d'abord
+                  </button>
+                  <FavoriteButton productId={product._id} className="btn btn-ghost btn-lg" size={20} heartSize={18} />
+                </div>
+              ) : (
+                <div className="lun-fiche-buy">
+                  <div className="lun-fiche-qty">
+                    <button onClick={() => setQty(Math.max(1, qty - 1))}><Icon name="minus" size={16} /></button>
+                    <span>{qty}</span>
+                    <button onClick={() => setQty(isBalloon ? Math.min(maxDozens, qty + 1) : Math.min(product.stock, qty + 1))}><Icon name="plus" size={16} /></button>
+                  </div>
+                  <button onClick={handleAdd} className="btn btn-primary btn-lg" style={{ flex: 1, minWidth: 200 }}>Ajouter au panier <Icon name="cart" size={18} color="#fff" /></button>
+                  <FavoriteButton productId={product._id} className="btn btn-ghost btn-lg" size={20} heartSize={18} />
+                </div>
+              )}
+            </>
           )}
           {isAdmin && (
             <div style={{ marginTop: 8, padding: '12px 16px', background: 'var(--ivory-2)', borderRadius: 'var(--r-md)', fontSize: 13.5, color: 'var(--muted)' }}>
