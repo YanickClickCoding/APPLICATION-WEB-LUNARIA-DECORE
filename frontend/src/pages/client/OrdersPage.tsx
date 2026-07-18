@@ -99,9 +99,9 @@ export default function OrdersPage() {
                       constante), le bouton n'apparaît que si la commande est notable. */}
                   <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                     {canReview && (
-                      <button type="button" onClick={(e) => { e.stopPropagation(); setReviewOrder(o) }} className="btn btn-sm"
-                        style={{ background: 'var(--coral-soft)', color: 'var(--coral-deep)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 7, whiteSpace: 'nowrap' }}>
-                        <Icon name="star" size={14} color="var(--gold)" fill="var(--gold)" sw={0} /> Donner mon avis
+                      <button type="button" onClick={(e) => { e.stopPropagation(); setReviewOrder(o) }} className="lun-review-link"
+                        aria-label={`Donner mon avis sur la commande ${o.orderNumber}`}>
+                        <Icon name="star" size={13} color="var(--gold)" fill="var(--gold)" sw={0} /> Donner mon avis
                       </button>
                     )}
                   </div>

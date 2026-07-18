@@ -360,6 +360,21 @@
   .lun-profile-cards { grid-template-columns: 1fr; }
 }
 
+/* Lien « Donner mon avis » dans la liste des commandes : discret et élégant
+   (pas de pastille pleine qui écrase le montant) — texte corail + étoile dorée,
+   souligné au survol. */
+.lun-review-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: none; border: none; padding: 4px 2px; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 600;
+  color: var(--coral-deep); white-space: nowrap;
+  border-bottom: 1px solid transparent; line-height: 1.2;
+  transition: border-color .15s ease, opacity .15s ease;
+}
+.lun-review-link:hover { border-bottom-color: var(--coral-deep); }
+.lun-review-link:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; border-radius: 3px; }
+@media (prefers-reduced-motion: reduce) { .lun-review-link { transition: none; } }
+
 /* Ligne cliquable réutilisable (commandes, événements, favoris…) */
 .lun-row {
   display: flex; align-items: center; gap: 18px; width: 100%;
