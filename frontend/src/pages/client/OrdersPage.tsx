@@ -59,7 +59,12 @@ export default function OrdersPage() {
     <div className="lun-acc">
       <AccountSidebar />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <h1 className="display" style={{ fontSize: 40, margin: '0 0 24px' }}>Mes commandes</h1>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 24 }}>
+          <h1 className="display" style={{ fontSize: 40, margin: 0 }}>Mes commandes</h1>
+          <button onClick={() => navigate('/catalogue')} className="btn btn-primary">
+            <Icon name="cart" size={16} color="#fff" /> Aller en boutique
+          </button>
+        </div>
         {isLoading ? <LoadingSpinner /> : orders.length === 0 ? (
           <div className="card" style={{ padding: 48, textAlign: 'center' }}>
             <p style={{ color: 'var(--muted)', marginBottom: 16 }}>Aucune commande.</p>

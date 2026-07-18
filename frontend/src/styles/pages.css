@@ -343,6 +343,10 @@
   position: sticky;
   top: 96px; /* sous la navbar fixe (~76px) + marge */
   align-self: flex-start;
+  /* Le menu tient toujours dans la fenêtre sous la navbar ; s'il est plus haut
+     (petits écrans), il défile en interne au lieu de passer sous le header. */
+  max-height: calc(100dvh - 112px);
+  overflow-y: auto;
 }
 
 /* Profil : les deux cartes (infos + adresse) côte à côte */

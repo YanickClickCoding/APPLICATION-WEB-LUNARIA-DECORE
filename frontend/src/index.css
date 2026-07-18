@@ -61,9 +61,12 @@ html { scroll-behavior: smooth; }
 
 /* Empêche tout scroll horizontal parasite : les halos décoratifs (.glow) et
    certains éléments larges dépassaient le viewport sur mobile → bande vide +
-   scroll latéral. On coupe le débordement horizontal à la racine. */
-html, body { overflow-x: hidden; max-width: 100%; }
-#root { overflow-x: hidden; width: 100%; position: relative; }
+   scroll latéral. On coupe le débordement horizontal à la racine.
+   IMPORTANT : `overflow-x: clip` (et non `hidden`) — `hidden` crée un contexte
+   de défilement qui CASSE `position: sticky` des enfants (menu du compte). `clip`
+   coupe le débordement horizontal de la même façon MAIS sans casser le sticky. */
+html, body { overflow-x: clip; max-width: 100%; }
+#root { overflow-x: clip; width: 100%; position: relative; }
 
 body {
   font-family: var(--sans);

@@ -102,10 +102,10 @@ export default function PaymentPage() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--surface-dark)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, position: 'relative', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', top: -100, left: -60, width: 460, height: 460, borderRadius: '50%', background: 'radial-gradient(circle, rgba(239,168,56,.18), transparent 62%)' }} />
+    <div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'var(--surface-dark)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, overflowY: 'auto' }}>
+      <div style={{ position: 'absolute', top: -100, left: -60, width: 460, height: 460, borderRadius: '50%', background: 'radial-gradient(circle, rgba(239,168,56,.18), transparent 62%)', pointerEvents: 'none' }} />
 
-      <div style={{ width: 480, maxWidth: '100%', background: 'var(--paper)', borderRadius: 'var(--r-lg)', padding: 38, boxShadow: 'var(--sh-lg)', position: 'relative' }}>
+      <div style={{ width: 480, maxWidth: '100%', background: 'var(--paper)', borderRadius: 'var(--r-lg)', padding: 38, boxShadow: 'var(--sh-lg)', position: 'relative', margin: 'auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <Logo size={20} />
           <button onClick={() => navigate(isPlanning ? `/compte/planification/${planningId}` : '/compte/commandes')} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="close" size={18} color="var(--muted)" /></button>

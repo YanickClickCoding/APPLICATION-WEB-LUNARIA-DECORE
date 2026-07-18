@@ -80,46 +80,64 @@ export function AccountSidebar() {
 
 export default function AccountPage() {
   const navigate = useNavigate()
+  const { user } = useAuthStore()
   const { data } = useQuery({ queryKey: ['my-orders-summary'], queryFn: () => ordersService.getMyOrders({ page: 1 }).then((r) => r.data) })
-  const orders: Order[] = data?.data ?? []
+  // Aperçu du compte : seulement les 4 dernières commandes (la liste complète
+  // est sur /compte/commandes).
+  const recent: Order[] = (data?.data ?? []).slice(0, 4)
 
   return (
     <div className="lun-acc">
       <AccountSidebar />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <h1 className="display" style={{ fontSize: 40, margin: '0 0 6px' }}>Mes commandes</h1>
-        <div style={{ fontSize: 14, color: 'var(--muted)', marginBottom: 24 }}>Suivez vos commandes et événements en cours.</div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 24 }}>
+          <div>
+            <h1 className="display" style={{ fontSize: 40, margin: '0 0 6px' }}>Bonjour {user?.firstName}</h1>
+            <div style={{ fontSize: 14, color: 'var(--muted)' }}>Voici vos dernières commandes.</div>
+          </div>
+          <button onClick={() => navigate('/catalogue')} className="btn btn-primary">
+            <Icon name="cart" size={16} color="#fff" /> Aller en boutique
+          </button>
+        </div>
 
-        {orders.length === 0 ? (
+        {recent.length === 0 ? (
           <div className="card" style={{ padding: 48, textAlign: 'center' }}>
             <p style={{ color: 'var(--muted)', marginBottom: 16 }}>Aucune commande pour le moment.</p>
             <button onClick={() => navigate('/catalogue')} className="btn btn-primary">Découvrir la boutique</button>
           </div>
         ) : (
-          // Même modèle « tableau » que l'admin (grille à colonnes fixes) → scroll
-          // latéral propre sur mobile au lieu d'un débordement tronqué.
-          <div className="lun-table" style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh-sm)' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '64px 1fr 130px 120px 40px', alignItems: 'center', gap: 14, padding: '13px 22px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--line-2)' }}>
-              <span></span><span>Commande</span><span>Statut</span><span style={{ textAlign: 'right' }}>Total</span><span></span>
+          <>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <div className="serif" style={{ fontSize: 20, fontWeight: 600 }}>Dernières commandes</div>
+              <Link to="/compte/commandes" style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--coral)', textDecoration: 'none' }}>
+                Voir toutes mes commandes →
+              </Link>
             </div>
-            {orders.map((o, i) => (
-              <div key={o._id} role="button" tabIndex={0} onClick={() => navigate(`/compte/commandes/${o._id}`)}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`/compte/commandes/${o._id}`) } }}
-                aria-label={`Commande ${o.orderNumber}, ${STATUS_LABELS[o.status] ?? o.status}, ${fmt(o.total)}`}
-                style={{ display: 'grid', gridTemplateColumns: '64px 1fr 130px 120px 40px', alignItems: 'center', gap: 14, padding: '14px 22px', borderBottom: i < orders.length - 1 ? '1px solid var(--line-2)' : 'none', cursor: 'pointer' }}>
-                <div style={{ width: 56, height: 56, borderRadius: 'var(--r-sm)', overflow: 'hidden', flexShrink: 0, background: 'var(--ivory-2)' }}>
-                  {o.items?.[0]?.image && <img src={o.items[0].image} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
-                </div>
-                <div style={{ minWidth: 0 }}>
-                  <div className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>{o.orderNumber}</div>
-                  <div className="serif" style={{ fontSize: 19, fontWeight: 600 }}>{o.items?.[0]?.name}{o.items?.length > 1 ? ` +${o.items.length - 1}` : ''}</div>
-                </div>
-                <span className="tag" style={{ background: 'var(--ivory-2)', color: STATUS_COLORS[o.status] ?? 'var(--muted)', fontWeight: 700, justifySelf: 'start' }}>● {STATUS_LABELS[o.status] ?? o.status}</span>
-                <div className="display" style={{ fontSize: 20, textAlign: 'right' }}>{fmt(o.total)}</div>
-                <Icon name="chevr" size={18} color="var(--muted)" />
+            {/* Même modèle « tableau » que l'admin (grille à colonnes fixes) → scroll
+                latéral propre sur mobile au lieu d'un débordement tronqué. */}
+            <div className="lun-table" style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh-sm)' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '64px 1fr 130px 120px 40px', alignItems: 'center', gap: 14, padding: '13px 22px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--line-2)' }}>
+                <span></span><span>Commande</span><span>Statut</span><span style={{ textAlign: 'right' }}>Total</span><span></span>
               </div>
-            ))}
-          </div>
+              {recent.map((o, i) => (
+                <div key={o._id} role="button" tabIndex={0} onClick={() => navigate(`/compte/commandes/${o._id}`)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`/compte/commandes/${o._id}`) } }}
+                  aria-label={`Commande ${o.orderNumber}, ${STATUS_LABELS[o.status] ?? o.status}, ${fmt(o.total)}`}
+                  style={{ display: 'grid', gridTemplateColumns: '64px 1fr 130px 120px 40px', alignItems: 'center', gap: 14, padding: '14px 22px', borderBottom: i < recent.length - 1 ? '1px solid var(--line-2)' : 'none', cursor: 'pointer' }}>
+                  <div style={{ width: 56, height: 56, borderRadius: 'var(--r-sm)', overflow: 'hidden', flexShrink: 0, background: 'var(--ivory-2)' }}>
+                    {o.items?.[0]?.image && <img src={o.items[0].image} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>{o.orderNumber}</div>
+                    <div className="serif" style={{ fontSize: 19, fontWeight: 600 }}>{o.items?.[0]?.name}{o.items?.length > 1 ? ` +${o.items.length - 1}` : ''}</div>
+                  </div>
+                  <span className="tag" style={{ background: 'var(--ivory-2)', color: STATUS_COLORS[o.status] ?? 'var(--muted)', fontWeight: 700, justifySelf: 'start' }}>● {STATUS_LABELS[o.status] ?? o.status}</span>
+                  <div className="display" style={{ fontSize: 20, textAlign: 'right' }}>{fmt(o.total)}</div>
+                  <Icon name="chevr" size={18} color="var(--muted)" />
+                </div>
+              ))}
+            </div>
+          </>
         )}
       </div>
     </div>
