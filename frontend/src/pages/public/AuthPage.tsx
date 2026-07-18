@@ -113,6 +113,7 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
           <motion.img
             key={panel.img}
             src={panel.img} alt=""
+            fetchPriority="high" decoding="async"
             style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
             initial={reduce ? undefined : { opacity: 0 }}
             animate={reduce ? undefined : { opacity: 1 }}
