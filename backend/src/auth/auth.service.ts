@@ -217,7 +217,9 @@ export class AuthService {
       { sub: user._id },
       {
         secret: this.config.get('JWT_REFRESH_SECRET'),
-        expiresIn: this.config.get('JWT_REFRESH_EXPIRES_IN', '7d'),
+        // 24h : l'utilisateur reste connecté tant qu'il revient dans la journée
+        // (le refresh renouvelle l'accès) ; sinon reconnexion après 24h d'inactivité.
+        expiresIn: this.config.get('JWT_REFRESH_EXPIRES_IN', '24h'),
       },
     );
   }
