@@ -67,7 +67,7 @@ export default function ReviewModal({
             <Icon name="star" size={22} color="var(--gold)" fill="var(--gold)" sw={0} />
           </div>
           <div>
-            <h2 style={{ fontSize: 19, fontWeight: 800, color: 'var(--ink)', margin: 0 }}>Merci pour votre commande&nbsp;! 🎉</h2>
+            <h2 style={{ fontSize: 19, fontWeight: 800, color: 'var(--ink)', margin: 0 }}>Merci pour votre commande&nbsp;!</h2>
             {orderNumber && <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>Commande {orderNumber} · livrée</div>}
           </div>
         </div>

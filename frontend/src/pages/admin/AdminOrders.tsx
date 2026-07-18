@@ -107,7 +107,7 @@ function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
                   {it.selectedOptions?.length ? <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{it.selectedOptions.join(' · ')}</div> : null}
                   {it.balloonBreakdown && (
                     <div style={{ fontSize: 12.5, color: 'var(--coral-deep)', fontWeight: 600, marginTop: 2 }}>
-                      🎈 {it.balloonSize ? `${it.balloonSize} · ` : ''}{Object.entries(it.balloonBreakdown).map(([c, n]) => `${c} ×${n}`).join(' · ')}
+                      {it.balloonSize ? `${it.balloonSize} · ` : ''}{Object.entries(it.balloonBreakdown).map(([c, n]) => `${c} ×${n}`).join(' · ')}
                     </div>
                   )}
                 </div>

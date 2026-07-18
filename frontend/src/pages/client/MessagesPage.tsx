@@ -285,7 +285,7 @@ export default function MessagesPage() {
           )}
           {messages.length === 0 && !showWaBanner && (
             <div style={{ textAlign: 'center', color: 'var(--muted-2)', fontSize: 13.5, margin: 'auto' }}>
-              Envoyez un message, notre équipe vous répond rapidement ✨
+              Envoyez un message, notre équipe vous répond rapidement.
             </div>
           )}
           {messages.map((m) => {

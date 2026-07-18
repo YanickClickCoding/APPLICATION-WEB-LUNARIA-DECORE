@@ -128,7 +128,7 @@ export default function AdminStock() {
           return (
             <div key={p._id} style={{ display: 'grid', gridTemplateColumns: '2.4fr 1fr 1fr 130px', alignItems: 'center', padding: '12px 24px', borderBottom: i < prodPaging.pageItems.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14 }}>
               <span className="serif" style={{ fontSize: 16, fontWeight: 600 }}>{p.name}</span>
-              <span style={{ fontWeight: 700, color: low ? 'var(--coral)' : 'var(--ink)' }}>{p.stock ?? 0}{low && ' ⚠'}</span>
+              <span style={{ fontWeight: 700, color: low ? 'var(--coral)' : 'var(--ink)' }}>{p.stock ?? 0}{low && <span title="Stock bas" style={{ marginLeft: 6, fontSize: 11 }}>● Stock bas</span>}</span>
               <span style={{ color: 'var(--muted)' }}>{(p as any).lowStockThreshold ?? 5}</span>
               <button className="btn btn-ghost btn-sm" onClick={() => openMovement(p._id)} style={{ justifySelf: 'start' }}>Ajuster</button>
             </div>

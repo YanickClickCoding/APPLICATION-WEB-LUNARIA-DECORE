@@ -58,7 +58,7 @@ export default function OrderDetailPage() {
   // Garde-fou pour ne pas rouvrir le modal en boucle une fois qu'on l'a proposé.
   const autoPrompted = useRef(false)
 
-  // Ouvre automatiquement le modal « Merci pour votre commande 🎉 » (avis) quand
+  // Ouvre automatiquement le modal « Merci pour votre commande » (avis) quand
   // la commande PASSE à « Livrée » alors que le client est encore sur la page
   // (mise à jour temps réel via le socket → le statut du cache change).
   //

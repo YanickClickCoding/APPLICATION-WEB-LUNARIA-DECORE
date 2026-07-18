@@ -410,14 +410,15 @@ export default function AdminDeliveryZones() {
                 <li><strong>Prix actuel d'1&nbsp;L d'essence</strong>&nbsp;: mettez le prix réel du litre. Changez-le et <strong>toutes les zones se réajustent d'un coup</strong> (en montant ou descendant de palier).</li>
               </ul>
 
-              <h3 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 8px' }}>Sur chaque zone (bouton «&nbsp;Nouvelle zone&nbsp;» ou ✏️)</h3>
+              <h3 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 8px', display: 'flex', alignItems: 'center', gap: 6 }}>Sur chaque zone (bouton «&nbsp;Nouvelle zone&nbsp;» ou <Icon name="edit" size={15} color="var(--muted)" />)</h3>
               <ul style={{ margin: '0 0 20px', paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <li><strong>Nom</strong>&nbsp;: le quartier tel que le client le tapera (ex.&nbsp;Fidjrossè).</li>
                 <li><strong>Autres noms / quartiers</strong>&nbsp;: variantes et quartiers voisins, séparés par des virgules. Ils aident la recherche du client mais n'apparaissent pas comme des zones séparées.</li>
                 <li><strong>Tarif de base</strong>&nbsp;: le palier de la zone (1000, 1500 ou 2000&nbsp;F) selon sa distance.</li>
               </ul>
-              <p style={{ fontSize: 13.5, color: 'var(--muted)', margin: 0 }}>
-                💡 En modifiant une zone, la boîte rose vous montre <strong>en direct</strong> le palier qui sera facturé au client. La colonne «&nbsp;Tarif calculé&nbsp;» du tableau affiche ce prix (toujours 1000, 1500 ou 2000&nbsp;F) pour chaque zone.
+              <p style={{ fontSize: 13.5, color: 'var(--muted)', margin: 0, display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                <Icon name="spark" size={16} color="var(--gold)" style={{ flexShrink: 0, marginTop: 2 }} />
+                <span>En modifiant une zone, la boîte rose vous montre <strong>en direct</strong> le palier qui sera facturé au client. La colonne «&nbsp;Tarif calculé&nbsp;» du tableau affiche ce prix (toujours 1000, 1500 ou 2000&nbsp;F) pour chaque zone.</span>
               </p>
             </div>
 

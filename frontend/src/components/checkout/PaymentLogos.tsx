@@ -11,7 +11,7 @@
 interface Props {
   /** Taille des pastilles. */
   size?: 'md' | 'sm'
-  /** Affiche l'en-tête « 🔒 Paiement 100 % sécurisé » + le cadre. */
+  /** Affiche l'en-tête « Paiement 100 % sécurisé » (icône cadenas SVG) + le cadre. */
   framed?: boolean
 }
 
