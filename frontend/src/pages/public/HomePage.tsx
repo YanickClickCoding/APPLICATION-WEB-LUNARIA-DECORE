@@ -14,7 +14,7 @@ import api from '@/services/api'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useFavorites } from '@/hooks/useFavorites'
 import { CATEGORIES, GALLERY } from '@/utils/images'
-import type { Product, Category } from '@/types'
+import type { Product, Category, DecorationService } from '@/types'
 import Seo from '@/components/seo/Seo'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -66,23 +66,35 @@ export default function HomePage() {
     queryFn: () => productsService.getFeatured().then((r) => r.data),
   })
 
-  // Réalisations du carrousel « sur mesure » : mêmes vraies photos que la page
-  // /galerie (produits en base ayant une image). Repli sur les images de stock
-  // tant qu'aucun produit n'a encore de photo.
+  // Carrousel « sur mesure » : les images de NOS DÉCORATIONS (services de
+  // décoration en base ayant une photo). Repli sur les photos des produits, puis
+  // sur les images de stock, tant qu'aucun service n'a encore de photo.
+  const { data: bandServices } = useQuery<DecorationService[]>({
+    queryKey: ['services', 'band-gallery'],
+    queryFn: () => api.get<DecorationService[]>('/services').then((r) => r.data),
+  })
   const { data: galleryProducts } = useQuery({
     queryKey: ['products', 'band-gallery'],
     queryFn: () => productsService.getAll({ limit: 60 }).then((r) => r.data),
   })
   const bandGallery = useMemo(() => {
-    const list: Product[] = Array.isArray(galleryProducts?.data)
-      ? galleryProducts.data
-      : []
-    const imgs = list
+    // 1) images des services de décoration
+    const services: DecorationService[] = Array.isArray(bandServices) ? bandServices : []
+    const svcImgs = services
+      .map((s) => s.images?.[0])
+      .filter((src): src is string => Boolean(src))
+      .slice(0, 8)
+    if (svcImgs.length >= 2) return svcImgs
+    // 2) repli : images des produits en boutique
+    const list: Product[] = Array.isArray(galleryProducts?.data) ? galleryProducts.data : []
+    const prodImgs = list
       .map((p) => p.images?.[0])
       .filter((src): src is string => Boolean(src))
       .slice(0, 8)
-    return imgs.length >= 2 ? imgs : BAND_GALLERY_FALLBACK
-  }, [galleryProducts])
+    if (prodImgs.length >= 2) return prodImgs
+    // 3) repli final : images de stock
+    return BAND_GALLERY_FALLBACK
+  }, [bandServices, galleryProducts])
 
   // Témoignages statiques de l'accueil (les avis clients réels s'affichent, eux,
   // sur la fiche produit concernée — pas ici).
