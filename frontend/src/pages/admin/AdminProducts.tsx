@@ -191,17 +191,30 @@ export default function AdminProducts() {
       .catch(() => setCategories([]))
   }, [])
 
+  // Synchronise le surlignage avec le param d'URL À CHAQUE changement (pas
+  // seulement au montage) : on peut déjà être sur /admin/produits quand le modal
+  // d'alerte relance un ?highlight=<id> — l'état initial ne suffirait pas.
+  const highlightParam = searchParams.get('highlight')
+  useEffect(() => {
+    if (highlightParam) setHighlightId(highlightParam)
+  }, [highlightParam])
+
   // Arrivée depuis le modal d'alerte de stock (?highlight=<id>) : on scrolle vers
   // la ligne du produit et on la met en évidence quelques secondes, puis on
   // nettoie l'URL (pas de re-surlignage au refresh).
+  // On attend que le produit soit présent dans la liste chargée (la ligne existe
+  // alors dans le DOM), et on scrolle au tick suivant (après peinture).
   useEffect(() => {
     if (!highlightId || loading) return
-    const el = rowRefs.current[highlightId]
-    if (!el) return // produit sur une autre page/filtre : on ne force rien
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    const inList = products.some((p) => p._id === highlightId)
+    if (!inList) return // produit sur une autre page/filtre : on n'insiste pas
+    // rAF : la ligne (et son ref) est montée après la peinture du rendu courant.
+    const raf = requestAnimationFrame(() => {
+      rowRefs.current[highlightId]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    })
     setSearchParams((prev) => { prev.delete('highlight'); return prev }, { replace: true })
-    const t = setTimeout(() => setHighlightId(null), 3500)
-    return () => clearTimeout(t)
+    const t = setTimeout(() => setHighlightId(null), 4000)
+    return () => { cancelAnimationFrame(raf); clearTimeout(t) }
   }, [highlightId, loading, products, setSearchParams])
 
   const openCreate = () => {
