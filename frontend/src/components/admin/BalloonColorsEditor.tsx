@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Icon from '@/components/ui/Icon'
 import ColorPicker from '@/components/ui/ColorPicker'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import { balloonColorsService, type BalloonColorRef } from '@/services/balloonColors.service'
 import { useToastStore } from '@/stores/useToastStore'
 
@@ -23,6 +24,8 @@ export default function BalloonColorsEditor({ value, onChange }: Props) {
   const [newHex, setNewHex] = useState('#F48FB1')
   const [pickerOpen, setPickerOpen] = useState(false)
   const [saving, setSaving] = useState(false)
+  // Couleur de la palette qu'on s'apprête à supprimer (clic droit).
+  const [toDelete, setToDelete] = useState<BalloonColorRef | null>(null)
 
   const loadPalette = () =>
     balloonColorsService.list().then((r) => setPalette(r.data)).catch(() => {})
@@ -50,6 +53,20 @@ export default function BalloonColorsEditor({ value, onChange }: Props) {
     } finally { setSaving(false) }
   }
 
+  // Supprime une couleur de la palette partagée (retire aussi la sélection sur
+  // ce produit si elle l'utilisait).
+  const deleteColor = async (c: BalloonColorRef) => {
+    try {
+      await balloonColorsService.remove(c._id)
+      setPalette((p) => p.filter((x) => x._id !== c._id))
+      if (used.has(c.name)) onChange(value.filter((n) => n !== c.name))
+      toast.success('Couleur supprimée', `${c.name} a été retirée de la palette.`)
+    } catch (err) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+      toast.error('Erreur', msg || 'Suppression impossible.')
+    }
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {/* Couleurs sélectionnées (chips retirables). */}
@@ -67,9 +84,10 @@ export default function BalloonColorsEditor({ value, onChange }: Props) {
         </div>
       )}
 
-      {/* Palette : pastilles cliquables. */}
+      {/* Palette : pastilles cliquables. Clic gauche = ajouter/retirer du produit ;
+          clic droit = supprimer la couleur de la palette (avec confirmation). */}
       <div>
-        <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--muted)', marginBottom: 8 }}>Palette enregistrée (cliquer pour ajouter / retirer)</div>
+        <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--muted)', marginBottom: 8 }}>Palette enregistrée <span style={{ fontWeight: 400 }}>(clic pour ajouter / retirer · clic droit pour supprimer)</span></div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {palette.length === 0 && (
             <span style={{ fontSize: 12.5, color: 'var(--muted-2)' }}>Palette vide — ajoutez une couleur ci-dessous.</span>
@@ -78,6 +96,8 @@ export default function BalloonColorsEditor({ value, onChange }: Props) {
             const on = used.has(c.name)
             return (
               <button key={c._id} type="button" onClick={() => toggle(c.name)}
+                onContextMenu={(e) => { e.preventDefault(); setToDelete(c) }}
+                title="Clic droit pour supprimer cette couleur"
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '6px 12px', borderRadius: 'var(--r-pill)', cursor: 'pointer', font: 'inherit', fontSize: 12.5,
                   border: `1px solid ${on ? 'var(--coral)' : 'var(--line)'}`, background: on ? 'var(--coral-soft)' : 'var(--paper)' }}>
                 <span style={{ width: 14, height: 14, borderRadius: '50%', background: c.hex, border: '1px solid var(--line)' }} />
@@ -113,6 +133,16 @@ export default function BalloonColorsEditor({ value, onChange }: Props) {
           onCancel={() => setPickerOpen(false)}
         />
       )}
+
+      <ConfirmDialog
+        open={!!toDelete}
+        title="Supprimer cette couleur ?"
+        message={toDelete ? `« ${toDelete.name} » sera retirée de la palette (pour tous les produits).` : undefined}
+        confirmLabel="Supprimer"
+        danger
+        onConfirm={() => { if (toDelete) { deleteColor(toDelete); setToDelete(null) } }}
+        onCancel={() => setToDelete(null)}
+      />
     </div>
   )
 }
