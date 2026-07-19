@@ -69,6 +69,10 @@ export default function AdminProducts() {
   // Modal CRUD (création / édition)
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
+  // Étape « choix du type » à la création : true tant qu'aucun type n'a été
+  // choisi (affiche les cartes Standard / Ballon). Passe à false une fois le
+  // type sélectionné (ou d'emblée à l'édition, où le type est déjà connu).
+  const [choosingType, setChoosingType] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
   // Aperçus locaux des fichiers en cours de téléversement (avant retour des URLs Cloudinary)
   const [pendingPreviews, setPendingPreviews] = useState<{ id: string; url: string; status: 'uploading' | 'error' }[]>([])
@@ -186,13 +190,26 @@ export default function AdminProducts() {
   const openCreate = () => {
     setEditing(null)
     resetForm()
+    setChoosingType(true) // on montre d'abord le choix du type
     setModalOpen(true)
+  }
+
+  // Choix d'un type sur l'écran de sélection → passe au formulaire adapté.
+  const pickType = (type: 'STANDARD' | 'BALLOON') => {
+    setForm((f) => ({
+      ...f,
+      productType: type,
+      // Un ballon n'a ni prix ni stock global (tout est par taille/couleur).
+      ...(type === 'BALLOON' ? { price: '', stock: '' } : {}),
+    }))
+    setChoosingType(false)
   }
 
   const openEdit = (p: Product) => {
     setPendingPreviews((prev) => { prev.forEach((pv) => URL.revokeObjectURL(pv.url)); return [] })
     setUploadError(null)
     setEditing(p)
+    setChoosingType(false) // à l'édition, le type est déjà connu → formulaire direct
     setForm({
       name: p.name,
       description: p.description ?? '',
@@ -207,7 +224,7 @@ export default function AdminProducts() {
       images: (p.images ?? []).join('\n'),
       productType: (p.productType as 'STANDARD' | 'BALLOON') ?? 'STANDARD',
       balloonColors: p.balloonColors ?? [],
-      balloonSizes: (p.balloonSizes ?? []).map((s) => ({ name: s.name, price: s.price, stock: s.stock, description: s.description ?? '' })),
+      balloonSizes: (p.balloonSizes ?? []).map((s) => ({ name: s.name, price: s.price, stock: s.stock, description: s.description ?? '', stockByColor: { ...(s.stockByColor ?? {}) } })),
     })
     setModalOpen(true)
   }
@@ -242,9 +259,27 @@ export default function AdminProducts() {
       balloonColors: form.productType === 'BALLOON' ? form.balloonColors.filter((c) => c.trim()) : [],
       balloonSizes:
         form.productType === 'BALLOON'
-          ? form.balloonSizes
-              .filter((s) => s.name.trim())
-              .map((s) => ({ name: s.name.trim(), price: Math.max(0, Math.trunc(Number(s.price) || 0)), stock: Math.max(0, Math.trunc(Number(s.stock) || 0)), description: (s.description ?? '').trim() }))
+          ? (() => {
+              const validColors = new Set(form.balloonColors.filter((c) => c.trim()))
+              return form.balloonSizes
+                .filter((s) => s.name.trim())
+                .map((s) => {
+                  // Ne garder que les couleurs encore proposées, en ballons ≥ 0.
+                  const sbc: Record<string, number> = {}
+                  for (const [color, n] of Object.entries(s.stockByColor ?? {})) {
+                    if (!validColors.has(color)) continue
+                    sbc[color] = Math.max(0, Math.trunc(Number(n) || 0))
+                  }
+                  const total = Object.values(sbc).reduce((a, b) => a + b, 0)
+                  return {
+                    name: s.name.trim(),
+                    price: Math.max(0, Math.trunc(Number(s.price) || 0)),
+                    stock: total,
+                    description: (s.description ?? '').trim(),
+                    stockByColor: sbc,
+                  }
+                })
+            })()
           : [],
     }
 
@@ -555,11 +590,35 @@ export default function AdminProducts() {
             {/* En-tête fixe */}
             <div style={{ padding: '18px 24px', borderBottom: '1px solid var(--line-2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
               <h2 className="display" style={{ fontSize: 24, margin: 0 }}>
-                {editing ? 'Modifier le produit' : 'Ajouter un produit'}
+                {editing ? 'Modifier le produit' : choosingType ? 'Ajouter un produit' : `Nouveau produit · ${form.productType === 'BALLOON' ? 'Ballons' : 'Standard'}`}
               </h2>
               <button onClick={() => setModalOpen(false)} className="btn btn-ghost btn-sm">Fermer</button>
             </div>
 
+            {/* Étape 1 (création) : choix du type de produit */}
+            {choosingType ? (
+              <div style={{ padding: '28px 24px', overflowY: 'auto' }}>
+                <div style={{ fontSize: 14, color: 'var(--muted)', marginBottom: 20 }}>Quel type de produit souhaitez-vous créer&nbsp;?</div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }} className="lun-form-grid">
+                  {([
+                    ['STANDARD', 'box', 'Produit standard', 'Article classique vendu à l’unité (prix + stock simples).'],
+                    ['BALLOON', 'spark', 'Ballons', 'Vendus par douzaine · prix par taille · stock par couleur.'],
+                  ] as const).map(([type, icon, title, desc]) => (
+                    <button key={type} type="button" onClick={() => pickType(type)}
+                      style={{ textAlign: 'left', padding: 22, borderRadius: 'var(--r-lg)', border: '1.5px solid var(--line-2)', background: 'var(--paper)', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 10, transition: 'border-color .15s, background .15s' }}
+                      onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--coral)'; e.currentTarget.style.background = 'var(--coral-soft)' }}
+                      onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--line-2)'; e.currentTarget.style.background = 'var(--paper)' }}>
+                      <div style={{ width: 48, height: 48, borderRadius: '50%', background: 'var(--coral-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <Icon name={icon} size={24} color="var(--coral-deep)" />
+                      </div>
+                      <div className="serif" style={{ fontSize: 20, fontWeight: 700 }}>{title}</div>
+                      <div style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.5 }}>{desc}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+            <>
             {/* Corps scrollable */}
             <div style={{ padding: 24, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 26 }}>
               {/* — Section : Informations — */}
@@ -599,14 +658,8 @@ export default function AdminProducts() {
                     </div>
                   </div>
 
-                  {/* Type de produit : bascule le formulaire (standard vs ballon). */}
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600 }}>
-                    Type de produit
-                    <select value={form.productType} onChange={(e) => setForm((f) => ({ ...f, productType: e.target.value as 'STANDARD' | 'BALLOON' }))} className="field">
-                      <option value="STANDARD">Standard</option>
-                      <option value="BALLOON">Ballons (vendus par douzaine, couleurs au choix)</option>
-                    </select>
-                  </label>
+                  {/* Le type de produit est choisi à l'étape 1 (cartes) — pas de
+                      sélecteur ici. */}
 
                   {form.productType === 'STANDARD' && (
                     <>
@@ -627,19 +680,21 @@ export default function AdminProducts() {
 
                   {form.productType === 'BALLOON' && (
                     <>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, fontWeight: 600, gridColumn: '1 / -1' }}>
-                        Tailles (prix par douzaine + stock)
-                        <span style={{ fontWeight: 400, color: 'var(--muted-2)', fontSize: 12 }}>
-                          Le prix ET le stock dépendent de la taille. Le stock se saisit en douzaines (1 douzaine = 12 ballons).
-                        </span>
-                        <BalloonSizesEditor value={form.balloonSizes} onChange={(sizes) => setForm((f) => ({ ...f, balloonSizes: sizes }))} />
-                      </div>
+                      {/* Les COULEURS d'abord : le stock des tailles se saisit
+                          ensuite couleur par couleur. */}
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, fontWeight: 600, gridColumn: '1 / -1' }}>
                         Couleurs proposées
                         <span style={{ fontWeight: 400, color: 'var(--muted-2)', fontSize: 12 }}>
                           Le client compose ses douzaines avec ces couleurs (sans incidence sur le prix). Palette réutilisable.
                         </span>
                         <BalloonColorsEditor value={form.balloonColors} onChange={(colors) => setForm((f) => ({ ...f, balloonColors: colors }))} />
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, fontWeight: 600, gridColumn: '1 / -1' }}>
+                        Tailles (prix par douzaine + stock par couleur)
+                        <span style={{ fontWeight: 400, color: 'var(--muted-2)', fontSize: 12 }}>
+                          Le prix dépend de la taille. Le stock se saisit EN DOUZAINES, par couleur (1 douzaine = 12 ballons).
+                        </span>
+                        <BalloonSizesEditor colors={form.balloonColors} value={form.balloonSizes} onChange={(sizes) => setForm((f) => ({ ...f, balloonSizes: sizes }))} />
                       </div>
                     </>
                   )}
@@ -787,6 +842,8 @@ export default function AdminProducts() {
                 {loading ? 'En cours…' : uploading ? 'Téléversement…' : editing ? 'Enregistrer' : 'Créer'}
               </button>
             </div>
+            </>
+            )}
           </div>
         </div>
       )}

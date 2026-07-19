@@ -74,7 +74,12 @@ export class OrdersService {
     sizeName: string | undefined,
     breakdown: Record<string, number> | undefined,
     colors: string[],
-    sizes: { name: string; price: number; stock: number }[],
+    sizes: {
+      name: string;
+      price: number;
+      stock: number;
+      stockByColor?: Record<string, number>;
+    }[],
     quantity: number,
   ): { price: number; size: string; cleaned: Record<string, number> } {
     const size = sizes.find((s) => s.name === sizeName);
@@ -84,6 +89,8 @@ export class OrdersService {
     if (!breakdown || typeof breakdown !== 'object')
       throw new BadRequestException('Veuillez répartir les ballons par couleur.');
     const allowed = new Set(colors);
+    // Stock disponible pour cette taille, PAR COULEUR (en ballons).
+    const stockByColor = size.stockByColor ?? {};
     const cleaned: Record<string, number> = {};
     let sum = 0;
     for (const [color, raw] of Object.entries(breakdown)) {
@@ -93,6 +100,13 @@ export class OrdersService {
       if (n === 0) continue;
       if (!allowed.has(color))
         throw new BadRequestException(`Couleur non disponible : ${color}.`);
+      // Anti-fraude : on ne peut pas commander plus qu'il n'y a en stock POUR
+      // CETTE COULEUR à cette taille.
+      const colorStock = Number(stockByColor[color]) || 0;
+      if (n > colorStock)
+        throw new BadRequestException(
+          `Stock insuffisant pour ${color} en taille ${size.name} (${colorStock} disponible(s)).`,
+        );
       cleaned[color] = n;
       sum += n;
     }
@@ -100,29 +114,39 @@ export class OrdersService {
       throw new BadRequestException(
         `La répartition doit totaliser ${expected} ballon(s) (${quantity} douzaine(s)).`,
       );
-    if (expected > (Number(size.stock) || 0))
-      throw new BadRequestException(
-        `Stock insuffisant pour la taille ${size.name}.`,
-      );
     return { price: Number(size.price) || 0, size: size.name, cleaned };
   }
 
   /**
-   * Décrémente le stock de la TAILLE choisie pour chaque produit ballon d'une
-   * commande (12 × douzaines par ligne). Le stock ne peut pas passer sous 0
-   * (borné par la validation en amont).
+   * Décrémente le stock de la TAILLE choisie PAR COULEUR pour chaque produit
+   * ballon d'une commande. On retire, couleur par couleur, exactement ce que le
+   * client a commandé (item.balloonBreakdown). Le champ `stock` total est aussi
+   * mis à jour pour rester cohérent avec l'affichage global. Le stock ne peut
+   * pas passer sous 0 (borné par la validation resolveBalloon en amont).
    */
   private async decrementBalloonStock(priced: Array<Record<string, unknown>>) {
     const ops: Promise<unknown>[] = [];
     for (const item of priced) {
       const size = item.balloonSize as string | undefined;
-      const qty = Number(item.quantity) || 0;
-      if (!item.product || !size || qty <= 0) continue;
-      const balls = OrdersService.BALLOONS_PER_DOZEN * qty;
+      const breakdown = item.balloonBreakdown as
+        | Record<string, number>
+        | undefined;
+      if (!item.product || !size || !breakdown) continue;
+      // Construit les décréments par couleur : { 'balloonSizes.$.stockByColor.Or': -6, ... }
+      const inc: Record<string, number> = {};
+      let total = 0;
+      for (const [color, raw] of Object.entries(breakdown)) {
+        const n = Math.trunc(Number(raw)) || 0;
+        if (n <= 0) continue;
+        inc[`balloonSizes.$.stockByColor.${color}`] = -n;
+        total += n;
+      }
+      if (total <= 0) continue;
+      inc['balloonSizes.$.stock'] = -total; // total, pour l'affichage global
       ops.push(
         this.productModel.updateOne(
           { _id: item.product, 'balloonSizes.name': size },
-          { $inc: { 'balloonSizes.$.stock': -balls } },
+          { $inc: inc },
         ),
       );
     }

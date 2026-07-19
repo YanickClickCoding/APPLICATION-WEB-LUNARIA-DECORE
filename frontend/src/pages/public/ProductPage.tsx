@@ -97,8 +97,12 @@ export default function ProductPage() {
   // Prix affiché : celui de la taille choisie pour un ballon, sinon prix produit.
   const displayPrice = isBalloon ? (size?.price ?? balloonSizes[0]?.price ?? product.price) : product.price
 
-  const setColor = (name: string, value: number) =>
-    setBalloons((b) => ({ ...b, [name]: Math.max(0, value) }))
+  // Borne la quantité d'une couleur entre 0 et le stock disponible de cette
+  // couleur pour la taille choisie (anti-dépassement côté client).
+  const setColor = (name: string, value: number) => {
+    const colorStock = Number(size?.stockByColor?.[name]) || 0
+    setBalloons((b) => ({ ...b, [name]: Math.max(0, Math.min(value, colorStock)) }))
+  }
 
   const handleAdd = () => {
     if (isBalloon) {
@@ -361,24 +365,37 @@ export default function ProductPage() {
                   {balloonColors.map((color) => {
                     const val = balloons[color] ?? 0
                     const remaining = needed - chosen
-                    const canPlus = remaining > 0
-                    // « +12 » : ajoute une douzaine entière de cette couleur d'un
-                    // coup, sans dépasser ce qu'il reste à placer.
-                    const addDozen = () => setColor(color, val + Math.min(12, remaining))
+                    // Stock disponible de CETTE couleur pour la taille choisie
+                    // (en ballons). Le client ne peut pas dépasser ce stock.
+                    const colorStock = Number(size?.stockByColor?.[color]) || 0
+                    const soldOut = colorStock <= 0
+                    // On peut ajouter tant qu'il reste à placer ET qu'il reste du
+                    // stock de cette couleur.
+                    const canPlus = remaining > 0 && val < colorStock
+                    // « +12 » / « −12 » : une douzaine de cette couleur, bornée par
+                    // ce qu'il reste à placer / par ce qui est déjà posé.
+                    const addDozen = () => setColor(color, val + Math.min(12, remaining, colorStock - val))
+                    const removeDozen = () => setColor(color, val - Math.min(12, val))
                     return (
-                      <div key={color} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <span style={{ flex: 1, fontSize: 14 }}>{color}</span>
-                        <div className="lun-fiche-qty" style={{ margin: 0 }}>
-                          <button type="button" onClick={() => setColor(color, val - 1)} disabled={val <= 0} aria-label={`Retirer un ballon ${color}`}><Icon name="minus" size={15} /></button>
-                          <span>{val}</span>
-                          <button type="button" onClick={() => setColor(color, val + 1)} disabled={!canPlus} aria-label={`Ajouter un ballon ${color}`}><Icon name="plus" size={15} /></button>
+                      <div key={color} className="lun-balloon-row" style={{ opacity: soldOut ? 0.5 : 1 }}>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: 14, fontWeight: 500 }}>{color}</div>
+                          <div style={{ fontSize: 11.5, color: soldOut ? 'var(--coral)' : 'var(--muted)' }}>
+                            {soldOut ? 'Épuisée' : `${Math.floor(colorStock / 12)} dz dispo`}
+                          </div>
                         </div>
-                        {/* Raccourci « une douzaine » : même famille visuelle que -/+ */}
-                        <button type="button" onClick={addDozen} disabled={remaining <= 0}
-                          className="lun-fiche-dozen" aria-label={`Ajouter une douzaine de ${color}`}
-                          title="Ajouter une douzaine">
-                          +12
-                        </button>
+                        {/* Contrôles alignés, tous à la même hauteur : −12 · [− val +] · +12 */}
+                        <div className="lun-balloon-ctrls">
+                          <button type="button" onClick={removeDozen} disabled={val < 12}
+                            className="lun-dozen-btn" aria-label={`Retirer une douzaine de ${color}`} title="Retirer une douzaine">−12</button>
+                          <div className="lun-fiche-qty" style={{ margin: 0 }}>
+                            <button type="button" onClick={() => setColor(color, val - 1)} disabled={val <= 0} aria-label={`Retirer un ballon ${color}`}><Icon name="minus" size={15} /></button>
+                            <span>{val}</span>
+                            <button type="button" onClick={() => setColor(color, val + 1)} disabled={!canPlus} aria-label={`Ajouter un ballon ${color}`}><Icon name="plus" size={15} /></button>
+                          </div>
+                          <button type="button" onClick={addDozen} disabled={remaining <= 0 || soldOut || val >= colorStock}
+                            className="lun-dozen-btn" aria-label={`Ajouter une douzaine de ${color}`} title="Ajouter une douzaine">+12</button>
+                        </div>
                       </div>
                     )
                   })}

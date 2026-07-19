@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  BadRequestException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -9,6 +10,9 @@ import { Category, CategoryDocument } from '../common/schemas/category.schema';
 
 @Injectable()
 export class CategoriesService {
+  // Nombre maximal de catégories autorisées.
+  private static readonly MAX_CATEGORIES = 20;
+
   constructor(
     @InjectModel(Category.name) private categoryModel: Model<CategoryDocument>,
   ) {}
@@ -31,6 +35,12 @@ export class CategoriesService {
   }
 
   async create(data: Partial<Category>) {
+    // Limite le nombre total de catégories (garde-fou serveur).
+    const count = await this.categoryModel.countDocuments();
+    if (count >= CategoriesService.MAX_CATEGORIES)
+      throw new BadRequestException(
+        `Limite atteinte : ${CategoriesService.MAX_CATEGORIES} catégories maximum.`,
+      );
     const slug = this.toSlug(data.name ?? '');
     const exists = await this.categoryModel.findOne({ slug });
     if (exists) throw new ConflictException('Slug déjà utilisé');

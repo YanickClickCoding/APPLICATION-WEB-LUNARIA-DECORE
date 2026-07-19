@@ -20,16 +20,32 @@ export class Product {
   // Couleurs proposées pour un produit BALLOON (juste des noms — la couleur
   // n'affecte ni le prix ni le stock). Ex. ['Rose', 'Bleu', 'Or'].
   @Prop({ type: [String], default: [] }) balloonColors: string[];
-  // Tailles d'un produit BALLOON : chacune a SON prix par douzaine et SON stock
-  // (en nombre de ballons), indépendant de la couleur. Le stock de la taille
-  // choisie diminue à la commande. `description` (optionnelle) permet d'afficher
-  // un texte spécifique à la taille sur la fiche produit (ex. « Ø 80 cm »).
-  // Ex. [{ name: 'Moyen', price: 3500, stock: 60, description: 'Ø 50 cm' }].
+  // Tailles d'un produit BALLOON : chacune a SON prix par douzaine et son stock
+  // DÉTAILLÉ PAR COULEUR (en nombre de ballons). Le stock d'une taille pour une
+  // couleur donnée diminue à la commande. `description` (optionnelle) affiche un
+  // texte spécifique à la taille sur la fiche (ex. « Ø 80 cm »). Le champ `stock`
+  // (total, en ballons) est conservé pour rétrocompat/affichage global mais la
+  // source de vérité est `stockByColor` (Map couleur → ballons).
+  // Ex. [{ name: 'Grand', price: 3500, stockByColor: { Or: 36, Bleu: 120 } }].
   @Prop({
-    type: [{ name: String, price: Number, stock: { type: Number, default: 0 }, description: String }],
+    type: [
+      {
+        name: String,
+        price: Number,
+        stock: { type: Number, default: 0 },
+        description: String,
+        stockByColor: { type: Object, default: {} },
+      },
+    ],
     default: [],
   })
-  balloonSizes: { name: string; price: number; stock: number; description?: string }[];
+  balloonSizes: {
+    name: string;
+    price: number;
+    stock: number;
+    description?: string;
+    stockByColor?: Record<string, number>;
+  }[];
   // Catégorie principale (rétrocompat) + appartenance à plusieurs familles
   @Prop({ type: Types.ObjectId, ref: 'Category' }) category: Types.ObjectId;
   @Prop({ type: [{ type: Types.ObjectId, ref: 'Category' }], default: [] })

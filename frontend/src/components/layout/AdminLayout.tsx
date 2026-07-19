@@ -9,6 +9,7 @@ import Icon from '@/components/ui/Icon'
 import Logo from '@/components/ui/Logo'
 import AdminGlobalSearch from '@/components/layout/AdminGlobalSearch'
 import NotificationBell from '@/components/notifications/NotificationBell'
+import StockAlertModal from '@/components/admin/StockAlertModal'
 import { clickable } from '@/hooks/useClickable'
 
 interface NavItem {
@@ -256,6 +257,10 @@ export default function AdminLayout() {
           <Outlet />
         </div>
       </div>
+
+      {/* Alertes de stock (rupture + bientôt épuisé) : à la connexion et à
+          chaque arrivée sur /admin/produits. */}
+      <StockAlertModal />
     </div>
   )
 }

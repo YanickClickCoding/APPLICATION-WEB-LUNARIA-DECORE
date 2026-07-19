@@ -8,6 +8,9 @@ import { useClientPaging } from '@/hooks/useClientPaging'
 import Pagination from '@/components/admin/Pagination'
 import type { Category } from '@/types'
 
+// Nombre maximal de catégories (doit rester aligné avec le garde-fou backend).
+const MAX_CATEGORIES = 20
+
 export default function AdminCategories() {
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(false)
@@ -37,6 +40,10 @@ export default function AdminCategories() {
   useEffect(() => { load() }, [])
 
   const openCreate = () => {
+    if (categories.length >= MAX_CATEGORIES) {
+      setError(`Limite atteinte : ${MAX_CATEGORIES} catégories maximum.`)
+      return
+    }
     setEditing(null)
     setForm({ name: '', description: '', image: '', order: String(categories.length), isActive: true })
     setModalOpen(true)
@@ -104,9 +111,11 @@ export default function AdminCategories() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, gap: 14, flexWrap: 'wrap' }}>
         <div>
           <h1 className="display" style={{ fontSize: 36, margin: 0 }}>Catégories</h1>
-          <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>{categories.length} catégorie{categories.length > 1 ? 's' : ''}</div>
+          <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>{categories.length} / {MAX_CATEGORIES} catégorie{categories.length > 1 ? 's' : ''}</div>
         </div>
-        <button className="btn btn-primary" onClick={openCreate} style={{ whiteSpace: 'nowrap' }}>
+        <button className="btn btn-primary" onClick={openCreate} disabled={categories.length >= MAX_CATEGORIES}
+          title={categories.length >= MAX_CATEGORIES ? `Limite de ${MAX_CATEGORIES} catégories atteinte` : undefined}
+          style={{ whiteSpace: 'nowrap', ...(categories.length >= MAX_CATEGORIES ? { opacity: 0.5, cursor: 'not-allowed' } : {}) }}>
           <Icon name="plus" size={17} color="#fff" /> Nouvelle catégorie
         </button>
       </div>

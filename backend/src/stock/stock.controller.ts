@@ -27,6 +27,11 @@ export class StockController {
     return this.stockService.findLowStock();
   }
 
+  @Get('alerts')
+  stockAlerts() {
+    return this.stockService.findStockAlerts();
+  }
+
   @Post('movements')
   createMovement(@Body() data: any) {
     return this.stockService.createMovement(data);

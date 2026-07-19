@@ -80,4 +80,36 @@ export class StockService {
       (p) => (p.stock ?? 0) <= (p.lowStockThreshold ?? 5),
     );
   }
+
+  /**
+   * Alertes de stock pour la cloche/le modal admin, en deux groupes :
+   * - `outOfStock` : produits épuisés (stock 0 ; pour un ballon, < 12 = plus une
+   *   seule douzaine possible).
+   * - `lowStock` : produits pas épuisés mais au niveau/sous le seuil d'alerte.
+   * On ignore les produits archivés. Le champ `stock` est déjà le total (pour un
+   * ballon = somme des stocks par couleur, maintenu à chaque commande).
+   */
+  async findStockAlerts() {
+    const products = await this.productModel
+      .find({ isArchived: { $ne: true } })
+      .select('name slug stock lowStockThreshold productType images')
+      .exec();
+
+    const DOZEN = 12;
+    const outOfStock: ProductDocument[] = [];
+    const lowStock: ProductDocument[] = [];
+
+    for (const p of products) {
+      const stock = p.stock ?? 0;
+      const threshold = p.lowStockThreshold ?? 5;
+      // Rupture : 0 partout ; pour un ballon, moins d'une douzaine dispo.
+      const empty = p.productType === 'BALLOON' ? stock < DOZEN : stock <= 0;
+      if (empty) {
+        outOfStock.push(p);
+      } else if (stock <= threshold) {
+        lowStock.push(p);
+      }
+    }
+    return { outOfStock, lowStock };
+  }
 }
