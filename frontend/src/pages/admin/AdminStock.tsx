@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import api from '@/services/api'
 import { productsService } from '@/services/products.service'
@@ -20,6 +21,7 @@ const TYPE_LABEL: Record<string, string> = { IN: 'Entrée', OUT: 'Sortie', ADJUS
 const TYPE_COLOR: Record<string, string> = { IN: '#3ec47a', OUT: 'var(--coral)', ADJUST: 'var(--gold)' }
 
 export default function AdminStock() {
+  const navigate = useNavigate()
   const [products, setProducts] = useState<Product[]>([])
   const [lowStock, setLowStock] = useState<Product[]>([])
   const [movements, setMovements] = useState<Movement[]>([])
@@ -78,6 +80,10 @@ export default function AdminStock() {
   const filteredProducts = products.filter((p) =>
     !search || p.name.toLowerCase().includes(search.toLowerCase()),
   )
+  // Les ballons ne se gèrent PAS par mouvement global (stock par couleur×taille) :
+  // on ne les propose pas dans le sélecteur de mouvement.
+  const isBalloon = (p: Product) => (p as any).productType === 'BALLOON'
+  const movableProducts = products.filter((p) => !isBalloon(p))
   const prodPaging = useClientPaging(filteredProducts, 15)
   const movePaging = useClientPaging(movements, 15)
 
@@ -125,12 +131,23 @@ export default function AdminStock() {
         </div>
         {prodPaging.pageItems.map((p, i) => {
           const low = (p.stock ?? 0) <= ((p as any).lowStockThreshold ?? 5)
+          const balloon = isBalloon(p)
           return (
             <div key={p._id} style={{ display: 'grid', gridTemplateColumns: '2.4fr 1fr 1fr 130px', alignItems: 'center', padding: '12px 24px', borderBottom: i < prodPaging.pageItems.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14 }}>
               <span className="serif" style={{ fontSize: 16, fontWeight: 600 }}>{p.name}</span>
-              <span style={{ fontWeight: 700, color: low ? 'var(--coral)' : 'var(--ink)' }}>{p.stock ?? 0}{low && <span title="Stock bas" style={{ marginLeft: 6, fontSize: 11 }}>● Stock bas</span>}</span>
-              <span style={{ color: 'var(--muted)' }}>{(p as any).lowStockThreshold ?? 5}</span>
-              <button className="btn btn-ghost btn-sm" onClick={() => openMovement(p._id)} style={{ justifySelf: 'start' }}>Ajuster</button>
+              {/* Ballon : le stock est par couleur×taille → on affiche les douzaines
+                  totales (indicatif) et on renvoie vers l'édition du produit. */}
+              <span style={{ fontWeight: 700, color: low ? 'var(--coral)' : 'var(--ink)' }}>
+                {balloon
+                  ? <>{Math.floor((p.stock ?? 0) / 12)} dz <span style={{ fontWeight: 400, color: 'var(--muted-2)', fontSize: 12 }}>(par couleur)</span></>
+                  : <>{p.stock ?? 0}{low && <span title="Stock bas" style={{ marginLeft: 6, fontSize: 11 }}>● Stock bas</span>}</>}
+              </span>
+              <span style={{ color: 'var(--muted)' }}>{balloon ? '—' : (p as any).lowStockThreshold ?? 5}</span>
+              {balloon ? (
+                <button className="btn btn-ghost btn-sm" onClick={() => navigate(`/admin/produits?highlight=${p._id}`)} style={{ justifySelf: 'start', whiteSpace: 'nowrap' }}>Gérer par couleur</button>
+              ) : (
+                <button className="btn btn-ghost btn-sm" onClick={() => openMovement(p._id)} style={{ justifySelf: 'start' }}>Ajuster</button>
+              )}
             </div>
           )
         })}
@@ -170,8 +187,11 @@ export default function AdminStock() {
                 Produit
                 <select value={form.product} onChange={(e) => setForm((f) => ({ ...f, product: e.target.value }))} className="field">
                   <option value="">— Choisir un produit —</option>
-                  {products.map((p) => <option key={p._id} value={p._id}>{p.name} (stock: {p.stock ?? 0})</option>)}
+                  {movableProducts.map((p) => <option key={p._id} value={p._id}>{p.name} (stock: {p.stock ?? 0})</option>)}
                 </select>
+                <span style={{ fontWeight: 400, color: 'var(--muted-2)', fontSize: 12 }}>
+                  Les ballons ne sont pas listés : leur stock se règle par couleur et par taille dans « Modifier le produit ».
+                </span>
               </label>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600 }}>
                 Type de mouvement

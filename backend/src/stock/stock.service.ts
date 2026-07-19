@@ -35,6 +35,15 @@ export class StockService {
     const product = await this.productModel.findById(input.product);
     if (!product) throw new NotFoundException('Produit introuvable');
 
+    // Les ballons ont un stock DÉTAILLÉ par couleur × taille (stockByColor) : un
+    // mouvement global sur le total désynchroniserait le détail. On l'interdit —
+    // leur stock se règle dans « Modifier le produit » (grille par couleur).
+    if (product.productType === 'BALLOON') {
+      throw new BadRequestException(
+        'Le stock des ballons se règle par couleur et par taille dans « Modifier le produit ».',
+      );
+    }
+
     let newStock = product.stock ?? 0;
     if (input.type === 'IN') newStock += qty;
     else if (input.type === 'OUT') newStock -= qty;

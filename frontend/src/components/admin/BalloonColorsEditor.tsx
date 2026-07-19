@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Icon from '@/components/ui/Icon'
+import ColorPicker from '@/components/ui/ColorPicker'
 import { balloonColorsService, type BalloonColorRef } from '@/services/balloonColors.service'
 import { useToastStore } from '@/stores/useToastStore'
 
@@ -20,6 +21,7 @@ export default function BalloonColorsEditor({ value, onChange }: Props) {
   const [palette, setPalette] = useState<BalloonColorRef[]>([])
   const [newName, setNewName] = useState('')
   const [newHex, setNewHex] = useState('#F48FB1')
+  const [pickerOpen, setPickerOpen] = useState(false)
   const [saving, setSaving] = useState(false)
 
   const loadPalette = () =>
@@ -86,11 +88,16 @@ export default function BalloonColorsEditor({ value, onChange }: Props) {
         </div>
       </div>
 
-      {/* Ajout d'une nouvelle couleur au catalogue. */}
+      {/* Ajout d'une nouvelle couleur au catalogue. Le carré d'aperçu ouvre le
+          sélecteur de couleur (boîte façon Windows). */}
       <div style={{ borderTop: '1px dashed var(--line)', paddingTop: 12 }}>
         <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--muted)', marginBottom: 8 }}>Nouvelle couleur (enregistrée pour tous les produits)</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <input type="color" value={newHex} onChange={(e) => setNewHex(e.target.value)} aria-label="Choisir la teinte" style={{ width: 44, height: 40, padding: 2, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', cursor: 'pointer', flexShrink: 0 }} />
+          <button type="button" onClick={() => setPickerOpen(true)} aria-label="Choisir la teinte"
+            title="Choisir la couleur"
+            style={{ width: 44, height: 40, padding: 2, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', cursor: 'pointer', flexShrink: 0 }}>
+            <span style={{ display: 'block', width: '100%', height: '100%', borderRadius: 3, background: newHex }} />
+          </button>
           <input value={newName} onChange={(e) => setNewName(e.target.value)} className="field" placeholder="Nom (ex : Turquoise)" style={{ flex: 1, minWidth: 140 }}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); saveNewColor() } }} />
           <button type="button" onClick={saveNewColor} disabled={saving} className="btn btn-primary btn-sm" style={{ flexShrink: 0 }}>
@@ -98,6 +105,14 @@ export default function BalloonColorsEditor({ value, onChange }: Props) {
           </button>
         </div>
       </div>
+
+      {pickerOpen && (
+        <ColorPicker
+          value={newHex}
+          onValidate={(hx) => { setNewHex(hx); setPickerOpen(false) }}
+          onCancel={() => setPickerOpen(false)}
+        />
+      )}
     </div>
   )
 }
