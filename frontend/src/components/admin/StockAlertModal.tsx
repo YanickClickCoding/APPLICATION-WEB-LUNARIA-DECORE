@@ -64,15 +64,16 @@ export default function StockAlertModal() {
 
   if (!isAdmin || !open || !hasAlerts) return null
 
-  const goToProducts = () => {
+  const goToProduct = (p?: AlertProduct) => {
     close()
-    navigate('/admin/produits')
+    // On passe l'id du produit pour que la page Produits surligne sa ligne.
+    navigate(p ? `/admin/produits?highlight=${p._id}` : '/admin/produits')
   }
 
   const Row = ({ p, danger }: { p: AlertProduct; danger: boolean }) => (
     <button
       type="button"
-      onClick={goToProducts}
+      onClick={() => goToProduct(p)}
       style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: 'var(--r-sm)', border: '1px solid var(--line-2)', background: 'var(--paper)', cursor: 'pointer' }}
     >
       <div style={{ width: 40, height: 40, borderRadius: 'var(--r-sm)', overflow: 'hidden', flexShrink: 0, background: 'var(--ivory-2)' }}>

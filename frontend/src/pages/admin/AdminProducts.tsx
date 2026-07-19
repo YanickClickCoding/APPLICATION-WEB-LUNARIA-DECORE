@@ -41,7 +41,11 @@ function fmtMoneyF(n: number) {
 }
 
 export default function AdminProducts() {
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
+  // Produit à mettre en évidence (arrivée depuis le modal d'alerte de stock).
+  const [highlightId, setHighlightId] = useState<string | null>(searchParams.get('highlight'))
+  // Refs des lignes, pour scroller vers la ligne surlignée.
+  const rowRefs = useRef<Record<string, HTMLDivElement | null>>({})
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [products, setProducts] = useState<Product[]>([])
@@ -186,6 +190,19 @@ export default function AdminProducts() {
       .then((r) => setCategories(r.data ?? []))
       .catch(() => setCategories([]))
   }, [])
+
+  // Arrivée depuis le modal d'alerte de stock (?highlight=<id>) : on scrolle vers
+  // la ligne du produit et on la met en évidence quelques secondes, puis on
+  // nettoie l'URL (pas de re-surlignage au refresh).
+  useEffect(() => {
+    if (!highlightId || loading) return
+    const el = rowRefs.current[highlightId]
+    if (!el) return // produit sur une autre page/filtre : on ne force rien
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    setSearchParams((prev) => { prev.delete('highlight'); return prev }, { replace: true })
+    const t = setTimeout(() => setHighlightId(null), 3500)
+    return () => clearTimeout(t)
+  }, [highlightId, loading, products, setSearchParams])
 
   const openCreate = () => {
     setEditing(null)
@@ -508,9 +525,11 @@ export default function AdminProducts() {
 
         {products.map((p, i) => {
           const st = getStatus(p)
+          const isHighlighted = p._id === highlightId
           return (
             <div
               key={p._id}
+              ref={(el) => { rowRefs.current[p._id] = el }}
               style={{
                 display: 'grid',
                 gridTemplateColumns: '2fr 1.2fr 1fr 90px 110px 140px',
@@ -518,6 +537,10 @@ export default function AdminProducts() {
                 padding: '14px 24px',
                 borderBottom: i < products.length - 1 ? '1px solid var(--line-2)' : 'none',
                 fontSize: 14,
+                // Mise en évidence à l'arrivée depuis le modal d'alerte de stock.
+                background: isHighlighted ? 'var(--coral-soft)' : 'transparent',
+                boxShadow: isHighlighted ? 'inset 3px 0 0 var(--coral)' : 'none',
+                transition: 'background .4s ease',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
