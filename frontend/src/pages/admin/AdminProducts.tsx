@@ -473,7 +473,7 @@ export default function AdminProducts() {
 
       {/* Filtre par type de produit. */}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 20 }}>
-        {([['', 'Tous les types'], ['STANDARD', 'Standard'], ['BALLOON', 'Ballons']] as const).map(([v, label]) => (
+        {([['', 'Tous les types'], ['STANDARD', 'Standard'], ['BALLOON', 'Détaillé']] as const).map(([v, label]) => (
           <button key={v} type="button" aria-pressed={typeFilter === v}
             className={`chip ${typeFilter === v ? 'chip-active' : ''}`}
             style={{ fontSize: 12.5, padding: '7px 14px', cursor: 'pointer', font: 'inherit', background: typeFilter === v ? 'var(--coral)' : undefined, color: typeFilter === v ? '#fff' : undefined, border: '1px solid var(--line)', borderRadius: 'var(--r-pill)' }}
@@ -672,7 +672,7 @@ export default function AdminProducts() {
             {/* En-tête fixe */}
             <div style={{ padding: '18px 24px', borderBottom: '1px solid var(--line-2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
               <h2 className="display" style={{ fontSize: 24, margin: 0 }}>
-                {editing ? 'Modifier le produit' : choosingType ? 'Ajouter un produit' : `Nouveau produit · ${form.productType === 'BALLOON' ? 'Ballons' : 'Standard'}`}
+                {editing ? 'Modifier le produit' : choosingType ? 'Ajouter un produit' : `Nouveau produit · ${form.productType === 'BALLOON' ? 'Détaillé' : 'Standard'}`}
               </h2>
               <button onClick={() => setModalOpen(false)} className="btn btn-ghost btn-sm">Fermer</button>
             </div>
@@ -684,7 +684,7 @@ export default function AdminProducts() {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }} className="lun-form-grid">
                   {([
                     ['STANDARD', 'box', 'Produit standard', 'Article classique vendu à l’unité (prix + stock simples).'],
-                    ['BALLOON', 'spark', 'Ballons', 'Vendus par douzaine · prix par taille · stock par couleur.'],
+                    ['BALLOON', 'spark', 'Détaillé', 'Vendu par douzaine · prix par taille · stock par couleur.'],
                   ] as const).map(([type, icon, title, desc]) => (
                     <button key={type} type="button" onClick={() => pickType(type)}
                       style={{ textAlign: 'left', padding: 22, borderRadius: 'var(--r-lg)', border: '1.5px solid var(--line-2)', background: 'var(--paper)', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 10, transition: 'border-color .15s, background .15s' }}
