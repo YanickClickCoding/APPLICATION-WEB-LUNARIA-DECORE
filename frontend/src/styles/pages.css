@@ -292,7 +292,10 @@
 
 /* ═══════════════════ HOME — BANDE SUR MESURE ═══════════════════ */
 .lun-band-inner { display: flex; gap: 56px; align-items: center; }
-.lun-band-img { flex: 1; height: 340px; border-radius: var(--r-lg); overflow: hidden; }
+/* Cadre du carrousel : ratio CONSTANT (paysage 16/11) → même proportion sur
+   TOUS les écrans (plus de hauteurs qui varient selon le breakpoint). Format
+   « plus court » façon carte. object-fit: cover adapte toute image. */
+.lun-band-img { flex: 1; aspect-ratio: 16 / 11; border-radius: var(--r-lg); overflow: hidden; }
 /* Bords arrondis appliqués aussi À CHAQUE image : le clip du cadre ne suffit pas
    toujours sur la piste translatée → certaines images gardaient des angles
    droits. object-fit: cover adapte toute image (quel que soit son format) au
@@ -318,9 +321,8 @@
 @media (max-width: 980px) {
   .lun-hero-grid { padding-top: 120px; padding-bottom: 60px; }
   .lun-band-inner { flex-direction: column; }
-  /* Mobile : l'image remplit le cadre (cover), bords arrondis, hauteur adaptée
-     au petit écran. */
-  .lun-band-img { width: 100%; height: 300px; }
+  /* Mobile : pleine largeur ; la hauteur découle du ratio 4/3 (identique partout). */
+  .lun-band-img { width: 100%; }
   /* Mobile : recentre l'image sur les fleurs + voile vertical pour lisibilité */
   .lun-hero {
     background:
