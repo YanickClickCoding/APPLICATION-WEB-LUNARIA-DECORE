@@ -1,12 +1,14 @@
 import { Link } from 'react-router-dom'
 import Logo from '@/components/ui/Logo'
 import Icon from '@/components/ui/Icon'
+import SocialIcon, { type SocialName } from '@/components/ui/SocialIcon'
 import { CONTACT } from '@/utils/contact'
 
-const SOCIALS: { name: 'whatsapp' | 'facebook' | 'tiktok'; label: string; href: string }[] = [
-  { name: 'whatsapp', label: 'WhatsApp', href: CONTACT.whatsapp },
+const SOCIALS: { name: SocialName; label: string; href: string }[] = [
+  { name: 'instagram', label: 'Instagram', href: CONTACT.instagram },
   { name: 'facebook', label: 'Facebook', href: CONTACT.facebook },
   { name: 'tiktok', label: 'TikTok', href: CONTACT.tiktok },
+  { name: 'whatsapp', label: 'WhatsApp', href: CONTACT.whatsapp },
 ]
 
 // Liens de navigation rapides vers les pages principales.
@@ -69,8 +71,8 @@ export default function Footer() {
           <div className="eyebrow lun-footer-h">Suivez-nous</div>
           <div className="lun-footer-socials">
             {SOCIALS.map((s) => (
-              <a key={s.name} href={s.href} target="_blank" rel="noopener noreferrer" className="lun-footer-soc" aria-label={s.label}>
-                <Icon name={s.name} size={18} color="#fff" />
+              <a key={s.name} href={s.href} target="_blank" rel="noopener noreferrer" className="lun-footer-soc-o" aria-label={s.label}>
+                <SocialIcon name={s.name} size={24} color="currentColor" sw={1.6} />
               </a>
             ))}
           </div>

@@ -11,6 +11,7 @@ export const CONTACT = {
   whatsapp: 'https://wa.me/message/YRSHRAYJZGAPC1',
   facebook: 'https://www.facebook.com/profile.php?id=100063862703772',
   tiktok: 'https://www.tiktok.com/@lunaria07.cotonou', // ← à confirmer / remplacer
+  instagram: 'https://www.instagram.com/lunaria_decor_benin', // ← à confirmer
 
   // Google Maps — fiche établissement officielle « Lunaria Cotonou »
   // (issue du lien partagé https://share.google/BJC2svuy0v0k2NKLD → kgmid /g/11q1rkf_f4).
