@@ -17,13 +17,37 @@ export default function CartDrawer() {
     return () => window.removeEventListener('keydown', onKey)
   }, [isOpen, closeCart])
 
-  // Panier ouvert : on FIGE le scroll de la page derrière (sinon le site — footer
-  // compris — défilait sous le tiroir). Restauré à la fermeture.
+  // Panier ouvert : on FIGE le scroll de la page derrière. Sur mobile,
+  // `overflow: hidden` seul est ignoré → on fige le body en `position: fixed` à
+  // sa position de scroll courante, puis on restaure exactement cette position
+  // à la fermeture (méthode fiable iOS/Android).
   useEffect(() => {
     if (!isOpen) return
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => { document.body.style.overflow = prev }
+    const scrollY = window.scrollY
+    const body = document.body
+    const prev = {
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      right: body.style.right,
+      width: body.style.width,
+      overflow: body.style.overflow,
+    }
+    body.style.position = 'fixed'
+    body.style.top = `-${scrollY}px`
+    body.style.left = '0'
+    body.style.right = '0'
+    body.style.width = '100%'
+    body.style.overflow = 'hidden'
+    return () => {
+      body.style.position = prev.position
+      body.style.top = prev.top
+      body.style.left = prev.left
+      body.style.right = prev.right
+      body.style.width = prev.width
+      body.style.overflow = prev.overflow
+      window.scrollTo(0, scrollY) // restaure la position exacte
+    }
   }, [isOpen])
 
   if (!isOpen) return null
@@ -49,7 +73,7 @@ export default function CartDrawer() {
           </button>
         </div>
 
-        <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
+        <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: 16 }}>
           {items.length === 0 ? (
             <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, textAlign: 'center' }}>
               <Icon name="cart" size={48} color="var(--line)" />
