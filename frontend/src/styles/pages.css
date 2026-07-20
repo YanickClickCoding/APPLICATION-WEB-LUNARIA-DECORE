@@ -293,8 +293,6 @@
 /* ═══════════════════ HOME — BANDE SUR MESURE ═══════════════════ */
 .lun-band-inner { display: flex; gap: 56px; align-items: center; }
 .lun-band-img { flex: 1; height: 340px; border-radius: var(--r-lg); overflow: hidden; }
-/* La piste du carrousel (div flex) remplit toute la hauteur du cadre. */
-.lun-band-img > div { height: 100%; }
 .lun-band-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .lun-band-copy { flex: 1; }
 .lun-band-title { font-size: clamp(30px, 4vw, 46px); margin: 14px 0 0; line-height: 1.05; }

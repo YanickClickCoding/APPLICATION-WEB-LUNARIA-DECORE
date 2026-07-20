@@ -74,14 +74,11 @@ export default function ImageCarousel({
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      {/* Piste : toutes les images côte à côte, on translate horizontalement.
-          En position absolue (inset:0) pour remplir le cadre même quand sa
-          hauteur vient d'un aspect-ratio (sinon height:100% s'effondrait). */}
+      {/* Piste : toutes les images côte à côte, on translate horizontalement. */}
       <div
         style={{
-          position: 'absolute',
-          inset: 0,
           display: 'flex',
+          height: '100%',
           width: `${count * 100}%`,
           transform: `translateX(-${index * (100 / count)}%)`,
           transition: reduce ? 'none' : 'transform .7s cubic-bezier(.4,0,.2,1)',
