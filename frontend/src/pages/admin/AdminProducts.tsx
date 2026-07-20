@@ -267,13 +267,46 @@ export default function AdminProducts() {
         form.images.split(/[\n,]/).map((x) => x.trim()).filter(Boolean),
       ),
     )
+    // Tailles ballon (nom + prix + description + stock par couleur), avec total
+    // par taille recalculé depuis stockByColor.
+    const balloonSizes =
+      form.productType === 'BALLOON'
+        ? (() => {
+            const validColors = new Set(form.balloonColors.filter((c) => c.trim()))
+            return form.balloonSizes
+              .filter((s) => s.name.trim())
+              .map((s) => {
+                // Ne garder que les couleurs encore proposées, en ballons ≥ 0.
+                const sbc: Record<string, number> = {}
+                for (const [color, n] of Object.entries(s.stockByColor ?? {})) {
+                  if (!validColors.has(color)) continue
+                  sbc[color] = Math.max(0, Math.trunc(Number(n) || 0))
+                }
+                const total = Object.values(sbc).reduce((a, b) => a + b, 0)
+                return {
+                  name: s.name.trim(),
+                  price: Math.max(0, Math.trunc(Number(s.price) || 0)),
+                  stock: total,
+                  description: (s.description ?? '').trim(),
+                  stockByColor: sbc,
+                }
+              })
+          })()
+        : []
+    // Stock global : pour un ballon = somme des stocks de toutes les tailles
+    // (sinon l'ancien total figé s'affiche à tort). Sinon, le stock saisi.
+    const globalStock =
+      form.productType === 'BALLOON'
+        ? balloonSizes.reduce((a, s) => a + s.stock, 0)
+        : Number(form.stock)
+
     const payload = {
       name: form.name,
       description: form.description,
       price: Number(form.price),
       // Prix barré (promo) : null si vide → retire la promo
       comparePrice: form.comparePrice.trim() ? Number(form.comparePrice) : null,
-      stock: Number(form.stock),
+      stock: globalStock,
       isAvailable: form.isAvailable,
       isFeatured: form.isFeatured,
       tags: form.tags
@@ -287,30 +320,7 @@ export default function AdminProducts() {
       productType: form.productType,
       // Couleurs (noms) et tailles (nom + prix + stock). Vidés si non-ballon.
       balloonColors: form.productType === 'BALLOON' ? form.balloonColors.filter((c) => c.trim()) : [],
-      balloonSizes:
-        form.productType === 'BALLOON'
-          ? (() => {
-              const validColors = new Set(form.balloonColors.filter((c) => c.trim()))
-              return form.balloonSizes
-                .filter((s) => s.name.trim())
-                .map((s) => {
-                  // Ne garder que les couleurs encore proposées, en ballons ≥ 0.
-                  const sbc: Record<string, number> = {}
-                  for (const [color, n] of Object.entries(s.stockByColor ?? {})) {
-                    if (!validColors.has(color)) continue
-                    sbc[color] = Math.max(0, Math.trunc(Number(n) || 0))
-                  }
-                  const total = Object.values(sbc).reduce((a, b) => a + b, 0)
-                  return {
-                    name: s.name.trim(),
-                    price: Math.max(0, Math.trunc(Number(s.price) || 0)),
-                    stock: total,
-                    description: (s.description ?? '').trim(),
-                    stockByColor: sbc,
-                  }
-                })
-            })()
-          : [],
+      balloonSizes,
     }
 
     setLoading(true)

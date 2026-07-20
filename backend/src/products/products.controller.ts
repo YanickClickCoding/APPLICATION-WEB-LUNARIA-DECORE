@@ -61,6 +61,15 @@ export class ProductsController {
     return this.productsService.create(data);
   }
 
+  // Recalcule le stock global (et par taille) de tous les produits ballon depuis
+  // leur stockByColor — répare les totaux figés à 0 des anciens produits.
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @Post('recompute-balloon-stock')
+  recomputeBalloonStock() {
+    return this.productsService.recomputeBalloonStock();
+  }
+
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   @Patch(':id')

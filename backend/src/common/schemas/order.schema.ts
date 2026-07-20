@@ -51,6 +51,9 @@ export class Order {
   @Prop({ type: Types.ObjectId, ref: 'Delivery' }) delivery: Types.ObjectId;
   @Prop() notes: string;
   @Prop([{ status: String, date: Date, note: String }]) statusHistory: object[];
+  // Vrai une fois que le stock a été remis suite à une annulation : évite une
+  // double restauration si la commande est ré-annulée / re-sauvegardée.
+  @Prop({ default: false }) stockRestored: boolean;
 }
 
 export const OrderSchema = SchemaFactory.createForClass(Order);

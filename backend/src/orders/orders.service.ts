@@ -118,31 +118,33 @@ export class OrdersService {
   }
 
   /**
-   * Décrémente le stock de la TAILLE choisie PAR COULEUR pour chaque produit
-   * ballon d'une commande. On retire, couleur par couleur, exactement ce que le
-   * client a commandé (item.balloonBreakdown). Le champ `stock` total est aussi
-   * mis à jour pour rester cohérent avec l'affichage global. Le stock ne peut
-   * pas passer sous 0 (borné par la validation resolveBalloon en amont).
+   * Ajuste le stock des produits ballon d'une commande, PAR COULEUR et par
+   * taille. `sign = -1` retire (à la commande), `sign = +1` remet (annulation).
+   * Le champ `stock` total est mis à jour en parallèle pour rester cohérent avec
+   * l'affichage global. À la restauration, on ne dépasse évidemment jamais : on
+   * remet exactement ce qui avait été commandé.
    */
-  private async decrementBalloonStock(priced: Array<Record<string, unknown>>) {
+  private async adjustBalloonStock(
+    items: Array<Record<string, unknown>>,
+    sign: 1 | -1,
+  ) {
     const ops: Promise<unknown>[] = [];
-    for (const item of priced) {
+    for (const item of items) {
       const size = item.balloonSize as string | undefined;
       const breakdown = item.balloonBreakdown as
         | Record<string, number>
         | undefined;
       if (!item.product || !size || !breakdown) continue;
-      // Construit les décréments par couleur : { 'balloonSizes.$.stockByColor.Or': -6, ... }
       const inc: Record<string, number> = {};
       let total = 0;
       for (const [color, raw] of Object.entries(breakdown)) {
         const n = Math.trunc(Number(raw)) || 0;
         if (n <= 0) continue;
-        inc[`balloonSizes.$.stockByColor.${color}`] = -n;
+        inc[`balloonSizes.$.stockByColor.${color}`] = sign * n;
         total += n;
       }
       if (total <= 0) continue;
-      inc['balloonSizes.$.stock'] = -total; // total, pour l'affichage global
+      inc['balloonSizes.$.stock'] = sign * total;
       ops.push(
         this.productModel.updateOne(
           { _id: item.product, 'balloonSizes.name': size },
@@ -251,8 +253,9 @@ export class OrdersService {
       statusHistory: [{ status: 'EN_ATTENTE', date: new Date() }],
     });
 
-    // Décrémente le stock des couleurs pour les produits ballon commandés.
-    await this.decrementBalloonStock(priced);
+    // Décrémente le stock des couleurs pour les produits ballon commandés
+    // (réservation dès la commande).
+    await this.adjustBalloonStock(priced, -1);
 
     // Comptabilise l'utilisation du code promo (limites maxUses / par client).
     if (dto.promoCode && discount > 0) {
@@ -331,6 +334,14 @@ export class OrdersService {
   async updateStatus(id: string, status: string, note?: string) {
     const order = await this.orderModel.findById(id);
     if (!order) throw new NotFoundException('Commande introuvable');
+
+    // Annulation : on remet en stock ce qui avait été réservé à la commande
+    // (ballons par couleur/taille), une seule fois.
+    if (status === 'ANNULE' && !order.stockRestored) {
+      await this.adjustBalloonStock(order.items as any[], 1);
+      order.stockRestored = true;
+    }
+
     order.status = status;
     order.statusHistory.push({ status, date: new Date(), note });
     await order.save();

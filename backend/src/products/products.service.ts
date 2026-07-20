@@ -163,17 +163,63 @@ export class ProductsService {
     return out as T;
   }
 
+  /**
+   * Pour un produit BALLOON, le stock global et le stock de chaque taille sont
+   * DÉRIVÉS des stocks par couleur (stockByColor). On les recalcule ici pour que
+   * la valeur soit toujours cohérente, quelle que soit la valeur envoyée par le
+   * client (sinon le total pouvait rester à 0 → « Rupture » à tort).
+   */
+  private normalizeBalloonStock(data: Partial<Product>): Partial<Product> {
+    if (data.productType !== 'BALLOON' || !Array.isArray(data.balloonSizes)) {
+      return data;
+    }
+    let globalTotal = 0;
+    const sizes = data.balloonSizes.map((s) => {
+      const sbc = (s.stockByColor ?? {}) as Record<string, number>;
+      const sizeTotal = Object.values(sbc).reduce(
+        (a, b) => a + (Math.max(0, Math.trunc(Number(b))) || 0),
+        0,
+      );
+      globalTotal += sizeTotal;
+      return { ...s, stock: sizeTotal };
+    });
+    return { ...data, balloonSizes: sizes, stock: globalTotal };
+  }
+
   async create(data: Partial<Product>) {
     const slug = this.toSlug(data.name ?? '');
-    return this.productModel.create(this.normalizeCategory({ ...data, slug }));
+    return this.productModel.create(
+      this.normalizeBalloonStock(this.normalizeCategory({ ...data, slug })),
+    );
   }
 
   async update(id: string, data: Partial<Product>) {
     const product = await this.productModel
-      .findByIdAndUpdate(id, { $set: this.normalizeCategory({ ...data }) }, { new: true })
+      .findByIdAndUpdate(
+        id,
+        { $set: this.normalizeBalloonStock(this.normalizeCategory({ ...data })) },
+        { new: true },
+      )
       .populate('category');
     if (!product) throw new NotFoundException('Produit introuvable');
     return product;
+  }
+
+  /** Répare les totaux de stock de TOUS les produits ballon (one-shot admin). */
+  async recomputeBalloonStock() {
+    const balloons = await this.productModel.find({ productType: 'BALLOON' });
+    let fixed = 0;
+    for (const p of balloons) {
+      const normalized = this.normalizeBalloonStock({
+        productType: 'BALLOON',
+        balloonSizes: p.balloonSizes,
+      });
+      p.balloonSizes = normalized.balloonSizes as typeof p.balloonSizes;
+      p.stock = normalized.stock ?? 0;
+      await p.save();
+      fixed++;
+    }
+    return { fixed };
   }
 
   async archive(id: string) {
