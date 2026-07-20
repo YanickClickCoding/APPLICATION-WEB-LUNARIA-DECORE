@@ -595,6 +595,18 @@
   .lun-fiche-bread { padding: 20px 24px 0; }
 }
 
+/* Optimisation mobile de la fiche produit : image moins haute + bloc d'avis
+   compact (note + étoiles sur la MÊME ligne que les barres). */
+@media (max-width: 560px) {
+  .lun-fiche-main { height: 280px; }
+  .lun-fiche-thumb { height: 68px; }
+  .lun-fiche-rate-box { gap: 14px; padding: 14px 16px; flex-wrap: nowrap; align-items: center; }
+  /* La note reste à gauche, à côté des barres — plus d'empilement. */
+  .lun-fiche-rate-score { min-width: 66px; }
+  .lun-fiche-rate-num { font-size: 34px; }
+  .lun-fiche-rate-bars { min-width: 0; }
+}
+
 /* ═══════════════════ GALERIE ═══════════════════ */
 .lun-gal-hero { background: var(--surface-dark); color: #fff; position: relative; overflow: hidden; text-align: center; }
 .lun-gal-hero-inner { padding: 64px var(--gutter); position: relative; }
