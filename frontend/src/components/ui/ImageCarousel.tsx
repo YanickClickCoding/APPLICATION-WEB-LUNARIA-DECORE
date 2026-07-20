@@ -34,9 +34,22 @@ export default function ImageCarousel({
   const reduce = useReducedMotion()
   const count = images.length
 
+  // Pause TEMPORAIRE après une interaction : l'auto-défilement REPREND tout seul
+  // quelques secondes plus tard (sinon un simple survol/toucher le figeait
+  // définitivement → « pas persistant »).
+  const resumeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const pauseThenResume = useCallback(() => {
+    setPaused(true)
+    if (resumeTimer.current) clearTimeout(resumeTimer.current)
+    resumeTimer.current = setTimeout(() => setPaused(false), 5000)
+  }, [])
+
   const go = useCallback(
-    (dir: number) => setIndex((i) => (i + dir + count) % count),
-    [count],
+    (dir: number) => {
+      setIndex((i) => (i + dir + count) % count)
+      pauseThenResume() // clic flèche : on avance ET on programme la reprise auto
+    },
+    [count, pauseThenResume],
   )
 
   // Auto-défilement : on N'annule PLUS en reduce-motion (seule la transition
@@ -51,14 +64,15 @@ export default function ImageCarousel({
     return () => clearInterval(id)
   }, [count, interval])
 
+  // Nettoyage du timer de reprise au démontage.
+  useEffect(() => () => { if (resumeTimer.current) clearTimeout(resumeTimer.current) }, [])
+
   return (
     <div
       className={className}
       style={{ position: 'relative', overflow: 'hidden', background: bg }}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      onTouchStart={() => setPaused(true)}
-      onTouchEnd={() => setPaused(false)}
     >
       {/* Piste : toutes les images côte à côte, on translate horizontalement. */}
       <div
@@ -125,7 +139,7 @@ export default function ImageCarousel({
                 key={i}
                 type="button"
                 aria-label={`Voir la réalisation ${i + 1}`}
-                onClick={() => setIndex(i)}
+                onClick={() => { setIndex(i); pauseThenResume() }}
                 style={{
                   width: i === index ? 22 : 8,
                   height: 8,

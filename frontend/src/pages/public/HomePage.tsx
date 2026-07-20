@@ -277,7 +277,7 @@ export default function HomePage() {
       {/* ═══ BANDE SERVICE SUR MESURE ═══ */}
       <div className="bg-ivory section reveal-sec">
         <div className="container lun-band-inner">
-          <ImageCarousel className="lun-band-img" alt="Réalisation LUNARIA" images={bandGallery} fit="contain" bg="var(--ivory-2)" />
+          <ImageCarousel className="lun-band-img" alt="Réalisation LUNARIA" images={bandGallery} />
           <div className="lun-band-copy">
             <div className="eyebrow" style={{ color: 'var(--gold)' }}>Décoration clé-en-main</div>
             <h2 className="display lun-band-title">Un projet sur mesure&nbsp;? <em className="it" style={{ color: 'var(--gold)' }}>Parlons-en.</em></h2>
