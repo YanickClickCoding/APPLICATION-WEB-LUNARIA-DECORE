@@ -574,11 +574,12 @@
 /* Mobile : quantité + « Ajouter au panier » + cœur tiennent sur UNE ligne.
    Le bouton principal devient flexible (min-width levé), le cœur reste compact. */
 @media (max-width: 560px) {
-  .lun-fiche-buy { flex-wrap: nowrap; gap: 10px; margin-top: 22px; }
+  .lun-fiche-buy { flex-wrap: nowrap; gap: 10px; margin-top: 22px; align-items: stretch; }
+  /* Les 3 éléments à la MÊME hauteur (48px) pour un alignement net. */
   .lun-fiche-buy > .btn-primary,
-  .lun-fiche-buy > .btn-lg:not(.lun-fav-btn) { flex: 1; min-width: 0 !important; padding-left: 14px; padding-right: 14px; }
-  .lun-fiche-buy .lun-fiche-qty { padding: 9px 12px; gap: 12px; flex-shrink: 0; }
-  .lun-fiche-buy .lun-fav-btn { flex-shrink: 0; width: 46px; padding: 0; }
+  .lun-fiche-buy > .btn-lg:not(.lun-fav-btn) { flex: 1; min-width: 0 !important; height: 48px; padding: 0 14px; }
+  .lun-fiche-buy .lun-fiche-qty { height: 48px; padding: 0 12px; gap: 12px; flex-shrink: 0; box-sizing: border-box; }
+  .lun-fiche-buy .lun-fav-btn { flex-shrink: 0; width: 48px; height: 48px; padding: 0; }
 }
 .lun-fiche-qty { display: flex; align-items: center; gap: 18px; border: 1.5px solid var(--line);
   border-radius: var(--r-pill); padding: 11px 18px; }
