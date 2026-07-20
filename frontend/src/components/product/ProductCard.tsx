@@ -9,6 +9,18 @@ import { cloudinaryImg } from '@/utils/cloudinaryImg'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
 
+/** Prix affiché sur la carte. Un produit « détaillé » (ballon) n'a pas de prix
+ *  unique (prix par taille) → on montre la fourchette « min – max F ». */
+function priceLabel(p: Product): string {
+  if (p.productType === 'BALLOON') {
+    const prices = (p.balloonSizes ?? []).map((s) => Number(s.price) || 0).filter((n) => n > 0)
+    if (prices.length === 0) return '—'
+    const min = Math.min(...prices), max = Math.max(...prices)
+    return min === max ? fmt(min) : `${min.toLocaleString('fr-FR')} – ${fmt(max)}`
+  }
+  return fmt(p.price)
+}
+
 export default function ProductCard({ product }: { product: Product }) {
   const { addProduct } = useCartStore()
   const { user } = useAuthStore()
@@ -35,8 +47,8 @@ export default function ProductCard({ product }: { product: Product }) {
         <div className="serif lun-prodcard-name">{product.name}</div>
         <div className="lun-prodcard-foot">
           <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 8 }}>
-            <span className="lun-prodcard-price">{fmt(product.price)}</span>
-            {product.comparePrice != null && product.comparePrice > product.price && (
+            <span className="lun-prodcard-price">{priceLabel(product)}</span>
+            {product.productType !== 'BALLOON' && product.comparePrice != null && product.comparePrice > product.price && (
               <span style={{ fontSize: 13, color: 'var(--muted-2)', textDecoration: 'line-through' }}>{fmt(product.comparePrice)}</span>
             )}
           </span>
