@@ -66,6 +66,11 @@ html { scroll-behavior: smooth; }
    de défilement qui CASSE `position: sticky` des enfants (menu du compte). `clip`
    coupe le débordement horizontal de la même façon MAIS sans casser le sticky. */
 html, body { overflow-x: clip; max-width: 100%; }
+/* Empêche le « rebond » élastique (overscroll) qui laissait apparaître une
+   bande vide sous le footer. `html` prend la couleur du footer : même si un
+   overscroll résiduel survient, on voit du bordeaux, pas du blanc. */
+html { overscroll-behavior-y: none; background: var(--surface-dark); }
+body { overscroll-behavior-y: none; }
 #root { overflow-x: clip; width: 100%; position: relative; }
 
 body {

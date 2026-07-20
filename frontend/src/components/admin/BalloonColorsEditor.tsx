@@ -69,11 +69,12 @@ export default function BalloonColorsEditor({ value, onChange }: Props) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {/* Couleurs sélectionnées (chips retirables). */}
+      {/* Couleurs sélectionnées (chips retirables). Défilement horizontal si
+          nombreuses. */}
       {value.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        <div className="lun-balloon-colors" style={{ display: 'flex', flexWrap: 'nowrap', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
           {value.map((name) => (
-            <span key={name} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '6px 10px 6px 12px', borderRadius: 'var(--r-pill)', background: 'var(--coral-soft)', color: 'var(--coral-deep)', fontSize: 12.5, fontWeight: 600 }}>
+            <span key={name} style={{ flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 7, padding: '6px 10px 6px 12px', borderRadius: 'var(--r-pill)', background: 'var(--coral-soft)', color: 'var(--coral-deep)', fontSize: 12.5, fontWeight: 600 }}>
               <span style={{ width: 13, height: 13, borderRadius: '50%', background: hexOf(name) ?? 'var(--line)', border: '1px solid var(--line)' }} />
               {name}
               <button type="button" onClick={() => toggle(name)} aria-label={`Retirer ${name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', padding: 0 }}>
@@ -88,7 +89,7 @@ export default function BalloonColorsEditor({ value, onChange }: Props) {
           clic droit = supprimer la couleur de la palette (avec confirmation). */}
       <div>
         <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--muted)', marginBottom: 8 }}>Palette enregistrée <span style={{ fontWeight: 400 }}>(clic pour ajouter / retirer · clic droit pour supprimer)</span></div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        <div className="lun-balloon-colors" style={{ display: 'flex', flexWrap: 'nowrap', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
           {palette.length === 0 && (
             <span style={{ fontSize: 12.5, color: 'var(--muted-2)' }}>Palette vide — ajoutez une couleur ci-dessous.</span>
           )}
@@ -98,7 +99,7 @@ export default function BalloonColorsEditor({ value, onChange }: Props) {
               <button key={c._id} type="button" onClick={() => toggle(c.name)}
                 onContextMenu={(e) => { e.preventDefault(); setToDelete(c) }}
                 title="Clic droit pour supprimer cette couleur"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '6px 12px', borderRadius: 'var(--r-pill)', cursor: 'pointer', font: 'inherit', fontSize: 12.5,
+                style={{ flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 7, padding: '6px 12px', borderRadius: 'var(--r-pill)', cursor: 'pointer', font: 'inherit', fontSize: 12.5,
                   border: `1px solid ${on ? 'var(--coral)' : 'var(--line)'}`, background: on ? 'var(--coral-soft)' : 'var(--paper)' }}>
                 <span style={{ width: 14, height: 14, borderRadius: '50%', background: c.hex, border: '1px solid var(--line)' }} />
                 {c.name}{on ? ' ✓' : ''}
