@@ -66,13 +66,13 @@ html { scroll-behavior: smooth; }
    de défilement qui CASSE `position: sticky` des enfants (menu du compte). `clip`
    coupe le débordement horizontal de la même façon MAIS sans casser le sticky. */
 html, body { overflow-x: clip; max-width: 100%; }
-/* Rebond élastique sous le footer : `html` prend la couleur du footer, donc un
-   overscroll ne montre plus de bande blanche mais du bordeaux.
-   IMPORTANT : `contain` (et NON `none`) — `none` désactivait aussi le
-   pull-to-refresh mobile (tirer vers le bas pour rafraîchir). `contain` évite
-   seulement le chaînage du scroll, sans casser le pull-to-refresh. */
-html { overscroll-behavior-y: contain; background: var(--surface-dark); }
-body { overscroll-behavior-y: contain; }
+/* Bande blanche sous le footer au rebond élastique : `html` prend la couleur du
+   footer → on voit du bordeaux, pas du blanc.
+   IMPORTANT : le pull-to-refresh mobile n'est actif QUE si `html` a
+   `overscroll-behavior-y: auto` (Chrome Android le désactive dès que ce n'est
+   pas `auto`). On laisse donc `html` en `auto` et on ne « contient » rien à la
+   racine — le fond bordeaux suffit à masquer le rebond. */
+html { overscroll-behavior-y: auto; background: var(--surface-dark); }
 #root { overflow-x: clip; width: 100%; position: relative; }
 
 body {
