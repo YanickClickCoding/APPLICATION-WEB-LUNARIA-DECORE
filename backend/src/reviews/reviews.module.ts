@@ -5,6 +5,14 @@ import { ReviewsService } from './reviews.service';
 import { Review, ReviewSchema } from '../common/schemas/review.schema';
 import { Order, OrderSchema } from '../common/schemas/order.schema';
 import { Product, ProductSchema } from '../common/schemas/product.schema';
+import {
+  DecorationPlanning,
+  PlanningSchema,
+} from '../common/schemas/planning.schema';
+import {
+  DecorationService,
+  DecorationServiceSchema,
+} from '../common/schemas/decoration-service.schema';
 import { AuthModule } from '../auth/auth.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 
@@ -14,6 +22,8 @@ import { NotificationsModule } from '../notifications/notifications.module';
       { name: Review.name, schema: ReviewSchema },
       { name: Order.name, schema: OrderSchema },
       { name: Product.name, schema: ProductSchema },
+      { name: DecorationPlanning.name, schema: PlanningSchema },
+      { name: DecorationService.name, schema: DecorationServiceSchema },
     ]),
     AuthModule,
     NotificationsModule,

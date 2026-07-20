@@ -4,6 +4,7 @@ import Icon from '@/components/ui/Icon'
 import PlanCTA from '@/components/ui/PlanCTA'
 import Stars from '@/components/ui/Stars'
 import api from '@/services/api'
+import { reviewsService } from '@/services/reviews.service'
 import type { DecorationService } from '@/types'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import Seo from '@/components/seo/Seo'
@@ -19,6 +20,13 @@ export default function ServicePage() {
     enabled: !!slug,
   })
 
+  // Avis approuvés (modérés admin) du service → résumé des notes (sans commentaires).
+  const { data: reviews } = useQuery({
+    queryKey: ['service-reviews', service?._id],
+    queryFn: () => reviewsService.byService(service!._id).then((r) => r.data),
+    enabled: !!service?._id,
+  })
+
   if (isLoading) return <LoadingSpinner fullScreen />
   if (!service) return (
     <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -27,6 +35,13 @@ export default function ServicePage() {
   )
 
   const cat = typeof service.category === 'object' ? service.category?.name : ''
+
+  // Résumé des notes issu des avis approuvés (moyenne réelle + répartition).
+  const reviewList = reviews ?? []
+  const reviewCount = reviewList.length
+  const avgRating = reviewCount
+    ? Math.round((reviewList.reduce((s, r) => s + r.rating, 0) / reviewCount) * 10) / 10
+    : (service.ratings?.average ?? 0)
 
   return (
     <div style={{ maxWidth: 1280, margin: '0 auto' }} className="lun-svc">
@@ -57,6 +72,31 @@ export default function ServicePage() {
               ))}
             </div>
           )}
+
+          {/* Résumé des notes clients (avis approuvés par l'admin). Notes
+              uniquement, sans les commentaires. */}
+          {reviewCount > 0 && (
+            <div className="lun-fiche-rate-box" style={{ marginTop: 18 }}>
+              <div className="lun-fiche-rate-score">
+                <div className="display lun-fiche-rate-num">{avgRating.toFixed(1)}</div>
+                <div style={{ margin: '6px 0 3px' }}><Stars value={avgRating} size={15} /></div>
+                <div style={{ fontSize: 12, color: 'var(--muted)' }}>{reviewCount} avis</div>
+              </div>
+              <div className="lun-fiche-rate-bars">
+                {[5, 4, 3, 2, 1].map((star) => {
+                  const n = reviewList.filter((r) => Math.round(r.rating) === star).length
+                  const pct = reviewCount ? Math.round((n / reviewCount) * 100) : 0
+                  return (
+                    <div key={star} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5 }}>
+                      <span style={{ fontSize: 12, color: 'var(--muted)', width: 30, flexShrink: 0 }}>{star} ★</span>
+                      <div className="lun-fiche-rate-track"><div className="lun-fiche-rate-fill" style={{ width: `${pct}%` }} /></div>
+                      <span style={{ fontSize: 12, color: 'var(--muted)', width: 18, textAlign: 'right', flexShrink: 0 }}>{n}</span>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Infos */}
@@ -64,8 +104,8 @@ export default function ServicePage() {
           <div className="eyebrow">{cat}</div>
           <h1 className="display" style={{ fontSize: 48, margin: '12px 0 0', lineHeight: 1.02 }}>{service.name}</h1>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 14 }}>
-            <Stars value={service.ratings?.average ?? 5} size={15} />
-            <span style={{ fontSize: 13, color: 'var(--muted)' }}>{service.ratings?.count ?? 0} avis</span>
+            <Stars value={avgRating} size={15} />
+            <span style={{ fontSize: 13, color: 'var(--muted)' }}>{avgRating.toFixed(1)} · {reviewCount} avis</span>
           </div>
           <p style={{ fontSize: 16, color: 'var(--muted)', lineHeight: 1.7, marginTop: 20 }}>{service.description}</p>
 

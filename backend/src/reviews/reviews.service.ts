@@ -9,6 +9,14 @@ import { Model, Types } from 'mongoose';
 import { Review } from '../common/schemas/review.schema';
 import { Order, OrderDocument } from '../common/schemas/order.schema';
 import { Product, ProductDocument } from '../common/schemas/product.schema';
+import {
+  DecorationPlanning,
+  PlanningDocument,
+} from '../common/schemas/planning.schema';
+import {
+  DecorationService,
+  DecorationServiceDocument,
+} from '../common/schemas/decoration-service.schema';
 import { NotificationsService } from '../notifications/notifications.service';
 
 type ReviewDoc = Review & { _id: string };
@@ -26,6 +34,10 @@ export class ReviewsService {
     @InjectModel(Review.name) private reviewModel: Model<ReviewDoc>,
     @InjectModel(Order.name) private orderModel: Model<OrderDocument>,
     @InjectModel(Product.name) private productModel: Model<ProductDocument>,
+    @InjectModel(DecorationPlanning.name)
+    private planningModel: Model<PlanningDocument>,
+    @InjectModel(DecorationService.name)
+    private serviceModel: Model<DecorationServiceDocument>,
     private notifications: NotificationsService,
   ) {}
 
@@ -84,6 +96,100 @@ export class ReviewsService {
       .catch(() => {});
 
     return review;
+  }
+
+  /**
+   * Crée un avis sur un ÉVÉNEMENT (planification) : le client doit posséder
+   * l'événement ET celui-ci doit être TERMINÉ. Un seul avis par événement.
+   * L'avis part en modération (EN_ATTENTE) comme pour les produits.
+   */
+  async createForService(
+    userId: string,
+    data: { planningId?: string; rating?: number; title?: string; comment?: string },
+  ) {
+    const rating = Number(data.rating);
+    if (!rating || rating < 1 || rating > 5)
+      throw new BadRequestException('Note invalide (1 à 5).');
+    const comment = (data.comment ?? '').trim();
+    if (comment.length < 3)
+      throw new BadRequestException('Le commentaire est trop court.');
+    if (!data.planningId || !Types.ObjectId.isValid(data.planningId))
+      throw new BadRequestException('Événement invalide.');
+
+    const planning = await this.planningModel.findById(data.planningId);
+    if (!planning) throw new NotFoundException('Événement introuvable.');
+    if (String(planning.client) !== userId)
+      throw new ForbiddenException("Cet événement ne vous appartient pas.");
+    if (planning.status !== 'TERMINE')
+      throw new BadRequestException(
+        "Vous pourrez laisser un avis une fois l'événement terminé.",
+      );
+
+    const existing = await this.reviewModel.findOne({ planning: planning._id });
+    if (existing)
+      throw new BadRequestException('Vous avez déjà laissé un avis pour cet événement.');
+
+    const review = await this.reviewModel.create({
+      client: userId,
+      planning: planning._id,
+      // Rattache le service concerné s'il est connu (sinon avis d'événement seul).
+      service: planning.service ?? undefined,
+      rating,
+      title: data.title?.trim(),
+      comment,
+      status: 'EN_ATTENTE',
+    });
+
+    this.notifications
+      .createForAdmins({
+        type: 'NOUVEL_AVIS',
+        title: 'Nouvel avis',
+        body: `Un nouvel avis (${rating}★) sur un événement est en attente de modération.`,
+        link: '/admin/avis',
+        data: { reviewId: String(review._id) },
+        dedupeKey: `review-new:${String(review._id)}`,
+      })
+      .catch(() => {});
+
+    return review;
+  }
+
+  /**
+   * Événements TERMINÉS du client encore notables (pas d'avis déjà déposé) →
+   * pour afficher le bouton « Donner mon avis » sur « Mes événements ».
+   */
+  async reviewablePlannings(userId: string): Promise<string[]> {
+    const done = await this.planningModel
+      .find({ client: new Types.ObjectId(userId), status: 'TERMINE' })
+      .select('_id')
+      .exec();
+    if (!done.length) return [];
+    const reviewed = await this.reviewModel
+      .find({ planning: { $ne: null }, client: new Types.ObjectId(userId) })
+      .select('planning')
+      .exec();
+    const reviewedSet = new Set(
+      reviewed.map((r) => String((r as { planning?: unknown }).planning)),
+    );
+    return done
+      .map((p) => String(p._id))
+      .filter((id) => !reviewedSet.has(id));
+  }
+
+  /** Recalcule la note moyenne d'un service depuis ses avis approuvés. */
+  private async recalcRatingsForService(serviceId: string) {
+    if (!Types.ObjectId.isValid(serviceId)) return;
+    const reviews = await this.reviewModel
+      .find({ service: new Types.ObjectId(serviceId), status: 'APPROUVE' })
+      .select('rating')
+      .exec();
+    const count = reviews.length;
+    const average = count
+      ? Math.round((reviews.reduce((s, r) => s + (r.rating ?? 0), 0) / count) * 10) / 10
+      : 0;
+    await this.serviceModel
+      .findByIdAndUpdate(serviceId, { $set: { ratings: { average, count } } })
+      .catch(() => {});
   }
 
   /** Admin : tous les avis (modération). */
@@ -161,6 +267,19 @@ export class ReviewsService {
     return reviews;
   }
 
+  /** Avis APPROUVÉS (modérés admin) d'un service de décoration. */
+  async findByService(serviceId: string) {
+    if (!Types.ObjectId.isValid(serviceId)) return [];
+    const reviews = await this.reviewModel
+      .find({ service: new Types.ObjectId(serviceId), status: 'APPROUVE' })
+      .populate('client', 'firstName lastName avatar')
+      .sort({ approvedAt: -1, createdAt: -1 })
+      .exec();
+    // Auto-réparation de la note stockée du service (avis approuvés réels).
+    this.recalcRatingsForService(serviceId).catch(() => {});
+    return reviews;
+  }
+
   async approve(id: string) {
     const r = await this.reviewModel.findByIdAndUpdate(
       id,
@@ -172,6 +291,10 @@ export class ReviewsService {
     if ((r as { order?: unknown }).order) {
       await this.recalcRatingsForOrder(String((r as { order?: unknown }).order));
     }
+    // Avis d'événement : répercute la note sur le service concerné.
+    if ((r as { service?: unknown }).service) {
+      await this.recalcRatingsForService(String((r as { service?: unknown }).service));
+    }
     return r;
   }
 
@@ -181,6 +304,9 @@ export class ReviewsService {
     // Un avis supprimé ne doit plus compter : on recalcule les produits liés.
     if ((r as { order?: unknown }).order) {
       await this.recalcRatingsForOrder(String((r as { order?: unknown }).order));
+    }
+    if ((r as { service?: unknown }).service) {
+      await this.recalcRatingsForService(String((r as { service?: unknown }).service));
     }
     return { deleted: true };
   }

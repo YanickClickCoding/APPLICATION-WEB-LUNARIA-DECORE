@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { ReviewsService } from './reviews.service';
 import { CreateReviewDto } from './dto/create-review.dto';
+import { CreateServiceReviewDto } from './dto/create-service-review.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -32,6 +33,11 @@ export class ReviewsController {
     return this.reviewsService.findByProduct(id);
   }
 
+  @Get('service/:id')
+  byService(@Param('id') id: string) {
+    return this.reviewsService.findByService(id);
+  }
+
   /** Les avis du client connecté. */
   @UseGuards(JwtAuthGuard)
   @Get('mine')
@@ -46,10 +52,27 @@ export class ReviewsController {
     return this.reviewsService.reviewableOrderIds(String(user._id));
   }
 
+  /** IDs des événements TERMINÉS du client pouvant encore recevoir un avis. */
+  @UseGuards(JwtAuthGuard)
+  @Get('reviewable-plannings')
+  reviewablePlannings(@CurrentUser() user: UserDocument) {
+    return this.reviewsService.reviewablePlannings(String(user._id));
+  }
+
   @UseGuards(JwtAuthGuard)
   @Post()
   create(@CurrentUser() user: UserDocument, @Body() dto: CreateReviewDto) {
     return this.reviewsService.create(String(user._id), dto);
+  }
+
+  /** Avis sur un événement (planification) terminé. */
+  @UseGuards(JwtAuthGuard)
+  @Post('service')
+  createForService(
+    @CurrentUser() user: UserDocument,
+    @Body() dto: CreateServiceReviewDto,
+  ) {
+    return this.reviewsService.createForService(String(user._id), dto);
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)

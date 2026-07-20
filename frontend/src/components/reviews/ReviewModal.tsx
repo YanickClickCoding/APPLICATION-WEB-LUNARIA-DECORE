@@ -4,23 +4,28 @@ import { reviewsService } from '@/services/reviews.service'
 import { useToastStore } from '@/stores/useToastStore'
 
 /**
- * Modale « Donner mon avis » sur une commande livrée. Étoiles cliquables +
- * titre optionnel + commentaire. À la validation, crée l'avis (achat vérifié
- * côté serveur) puis prévient le parent (onDone) pour retirer le bouton.
+ * Modale « Donner mon avis ». Deux usages :
+ * - commande livrée (`orderId`) → avis produit,
+ * - événement terminé (`planningId`) → avis sur la prestation.
+ * Étoiles + titre optionnel + commentaire. À la validation, crée l'avis
+ * (vérifié côté serveur) puis prévient le parent (onDone) pour retirer le bouton.
  */
 export default function ReviewModal({
   open,
   orderId,
+  planningId,
   orderNumber,
   onClose,
   onDone,
 }: {
   open: boolean
-  orderId: string
+  orderId?: string
+  planningId?: string
   orderNumber?: string
   onClose: () => void
   onDone: () => void
 }) {
+  const isPlanning = !!planningId
   const toast = useToastStore()
   const [rating, setRating] = useState(0)
   const [hover, setHover] = useState(0)
@@ -47,7 +52,11 @@ export default function ReviewModal({
     if (comment.trim().length < 3) { setError('Écrivez quelques mots sur votre expérience.'); return }
     setLoading(true); setError('')
     try {
-      await reviewsService.create({ orderId, rating, title: title.trim() || undefined, comment: comment.trim() })
+      if (isPlanning) {
+        await reviewsService.createForService({ planningId: planningId!, rating, title: title.trim() || undefined, comment: comment.trim() })
+      } else {
+        await reviewsService.create({ orderId: orderId!, rating, title: title.trim() || undefined, comment: comment.trim() })
+      }
       toast.success('Merci pour votre avis !', 'Il sera publié après validation par notre équipe.')
       onDone()
       onClose()
@@ -67,13 +76,17 @@ export default function ReviewModal({
             <Icon name="star" size={22} color="var(--gold)" fill="var(--gold)" sw={0} />
           </div>
           <div>
-            <h2 style={{ fontSize: 19, fontWeight: 800, color: 'var(--ink)', margin: 0 }}>Merci pour votre commande&nbsp;!</h2>
-            {orderNumber && <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>Commande {orderNumber} · livrée</div>}
+            <h2 style={{ fontSize: 19, fontWeight: 800, color: 'var(--ink)', margin: 0 }}>
+              {isPlanning ? 'Comment s’est passé votre événement ?' : 'Merci pour votre commande !'}
+            </h2>
+            {orderNumber && <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{isPlanning ? `Événement ${orderNumber} · terminé` : `Commande ${orderNumber} · livrée`}</div>}
           </div>
         </div>
 
         <p style={{ fontSize: 14, color: 'var(--muted)', lineHeight: 1.55, margin: '4px 0 8px' }}>
-          Votre commande a bien été livrée. Nous espérons qu'elle vous a plu&nbsp;! Partagez votre expérience en quelques mots — votre avis compte beaucoup pour nous.
+          {isPlanning
+            ? 'Votre événement est terminé. Partagez votre expérience avec notre prestation en quelques mots — votre avis compte beaucoup pour nous.'
+            : 'Votre commande a bien été livrée. Nous espérons qu’elle vous a plu ! Partagez votre expérience en quelques mots — votre avis compte beaucoup pour nous.'}
         </p>
 
         {/* Étoiles cliquables */}

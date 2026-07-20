@@ -11,6 +11,10 @@ export class Review {
   @Prop({ type: Types.ObjectId, ref: 'DecorationService' })
   service: Types.ObjectId;
   @Prop({ type: Types.ObjectId, ref: 'Order' }) order: Types.ObjectId;
+  // Avis lié à un événement (planification) : le client note la prestation une
+  // fois l'événement TERMINÉ. Un seul avis par planification.
+  @Prop({ type: Types.ObjectId, ref: 'DecorationPlanning' })
+  planning: Types.ObjectId;
   @Prop({ required: true, min: 1, max: 5 }) rating: number;
   @Prop() title: string;
   @Prop({ required: true }) comment: string;

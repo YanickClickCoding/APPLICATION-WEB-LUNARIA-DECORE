@@ -36,12 +36,23 @@ export const reviewsService = {
   byProduct: (productId: string) =>
     api.get<PublicReview[]>(`/reviews/product/${productId}`),
 
+  /** Avis approuvés d'un service de décoration. */
+  byService: (serviceId: string) =>
+    api.get<PublicReview[]>(`/reviews/service/${serviceId}`),
+
   /** Les avis du client connecté. */
   mine: () => api.get<MyReview[]>('/reviews/mine'),
 
   /** IDs des commandes livrées pouvant encore recevoir un avis. */
   reviewableOrders: () => api.get<string[]>('/reviews/reviewable-orders'),
 
+  /** IDs des événements TERMINÉS pouvant encore recevoir un avis. */
+  reviewablePlannings: () => api.get<string[]>('/reviews/reviewable-plannings'),
+
   /** Créer un avis (achat vérifié : commande livrée). */
   create: (dto: CreateReviewDto) => api.post('/reviews', dto),
+
+  /** Créer un avis sur un événement terminé. */
+  createForService: (dto: { planningId: string; rating: number; title?: string; comment: string }) =>
+    api.post('/reviews/service', dto),
 }

@@ -3,11 +3,13 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import api from '@/services/api'
+import { reviewsService } from '@/services/reviews.service'
 import { useToastStore } from '@/stores/useToastStore'
 import type { DecorationPlanning, PlanningStatus } from '@/types'
 import { AccountSidebar } from './AccountPage'
 import { useClientPaging } from '@/hooks/useClientPaging'
 import Pagination from '@/components/admin/Pagination'
+import ReviewModal from '@/components/reviews/ReviewModal'
 
 const EVENT_TYPES = ['Mariage', 'Anniversaire', 'Saint-Valentin', 'Baptême', 'Cérémonie', 'Autre']
 
@@ -85,6 +87,17 @@ export default function PlanningPage() {
   })
   const allEvents = data?.data ?? []
   const { page, setPage, totalPages, pageItems: events, total } = useClientPaging(allEvents, 10)
+
+  // Événements TERMINÉS encore notables → bouton « Donner mon avis ».
+  const { data: reviewable, refetch: refetchReviewable } = useQuery({
+    queryKey: ['reviewable-plannings'],
+    queryFn: () => reviewsService.reviewablePlannings().then((r) => r.data),
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+  })
+  const reviewableSet = new Set(reviewable ?? [])
+  const [reviewEvent, setReviewEvent] = useState<DecorationPlanning | null>(null)
 
   const submit = useMutation({
     mutationFn: () => api.post('/planning', {
@@ -165,14 +178,16 @@ export default function PlanningPage() {
           // Même modèle « tableau » que l'admin (grille à colonnes fixes) → scroll
           // latéral propre sur mobile au lieu d'un débordement tronqué.
           <div className="lun-table" style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh-sm)' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '56px 1fr 130px 120px 40px', alignItems: 'center', gap: 14, padding: '13px 22px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--line-2)' }}>
-              <span></span><span>Événement</span><span>Statut</span><span style={{ textAlign: 'right' }}>Devis</span><span></span>
+            <div style={{ display: 'grid', gridTemplateColumns: '56px 1fr 130px 120px 150px 40px', alignItems: 'center', gap: 14, padding: '13px 22px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--line-2)' }}>
+              <span></span><span>Événement</span><span>Statut</span><span style={{ textAlign: 'right' }}>Devis</span><span></span><span></span>
             </div>
-            {events.map((e, i) => (
+            {events.map((e, i) => {
+              const canReview = reviewableSet.has(e._id)
+              return (
               <div key={e._id} role="button" tabIndex={0} onClick={() => navigate(`/compte/planification/${e._id}`)}
                 onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); navigate(`/compte/planification/${e._id}`) } }}
                 aria-label={`Événement ${e.eventType}, ${e.planningNumber}, ${STATUS_LABEL[e.status]}`}
-                style={{ display: 'grid', gridTemplateColumns: '56px 1fr 130px 120px 40px', alignItems: 'center', gap: 14, padding: '14px 22px', borderBottom: i < events.length - 1 ? '1px solid var(--line-2)' : 'none', cursor: 'pointer' }}>
+                style={{ display: 'grid', gridTemplateColumns: '56px 1fr 130px 120px 150px 40px', alignItems: 'center', gap: 14, padding: '14px 22px', borderBottom: i < events.length - 1 ? '1px solid var(--line-2)' : 'none', cursor: 'pointer' }}>
                 <div style={{ width: 48, height: 48, borderRadius: 'var(--r-sm)', flexShrink: 0, background: 'var(--coral-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <Icon name="cal" size={22} color="var(--coral-deep)" />
                 </div>
@@ -185,13 +200,32 @@ export default function PlanningPage() {
                 </div>
                 <span className="tag" style={{ background: 'var(--ivory-2)', color: STATUS_COLOR[e.status] ?? 'var(--muted)', fontWeight: 700, justifySelf: 'start' }}>● {STATUS_LABEL[e.status]}</span>
                 <div className="display" style={{ fontSize: 20, textAlign: 'right' }}>{e.quote ? fmt(e.quote.amount) : '—'}</div>
+                {/* Colonne dédiée « avis » : bouton visible seulement si l'événement
+                    est terminé et pas encore noté. */}
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  {canReview && (
+                    <button type="button" onClick={(ev) => { ev.stopPropagation(); setReviewEvent(e) }} className="lun-review-link"
+                      aria-label={`Donner mon avis sur l'événement ${e.planningNumber}`}>
+                      <Icon name="star" size={13} color="var(--gold)" fill="var(--gold)" sw={0} /> Donner mon avis
+                    </button>
+                  )}
+                </div>
                 <Icon name="chevr" size={18} color="var(--muted)" />
               </div>
-            ))}
+              )
+            })}
           </div>
         )}
         {allEvents.length > 0 && <Pagination page={page} totalPages={totalPages} onChange={setPage} total={total} pageSize={10} />}
       </div>
+
+      <ReviewModal
+        open={!!reviewEvent}
+        planningId={reviewEvent?._id}
+        orderNumber={reviewEvent?.planningNumber}
+        onClose={() => setReviewEvent(null)}
+        onDone={() => refetchReviewable()}
+      />
       <style>{`@keyframes lun-spin { to { transform: rotate(360deg); } }`}</style>
     </div>
   )
