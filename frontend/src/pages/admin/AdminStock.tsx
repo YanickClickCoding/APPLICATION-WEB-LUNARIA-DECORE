@@ -144,7 +144,7 @@ export default function AdminStock() {
               </span>
               <span style={{ color: 'var(--muted)' }}>{balloon ? '—' : (p as any).lowStockThreshold ?? 5}</span>
               {balloon ? (
-                <button className="btn btn-ghost btn-sm" onClick={() => navigate(`/admin/produits?highlight=${p._id}`)} style={{ justifySelf: 'start', whiteSpace: 'nowrap' }}>Gérer par couleur</button>
+                <button className="btn btn-ghost btn-sm" onClick={() => navigate(`/admin/produits?edit=${p._id}`)} style={{ justifySelf: 'start', whiteSpace: 'nowrap' }}>Gérer par couleur</button>
               ) : (
                 <button className="btn btn-ghost btn-sm" onClick={() => openMovement(p._id)} style={{ justifySelf: 'start' }}>Ajuster</button>
               )}

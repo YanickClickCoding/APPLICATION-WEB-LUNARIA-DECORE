@@ -216,6 +216,22 @@ export default function AdminProducts() {
     if (highlightParam) setHighlightId(highlightParam)
   }, [highlightParam])
 
+  // Arrivée depuis « Gérer par couleur » (page Stock) : ?edit=<id> ouvre
+  // directement le produit en édition. On le récupère (liste chargée ou API),
+  // puis on nettoie l'URL.
+  const editParam = searchParams.get('edit')
+  useEffect(() => {
+    if (!editParam) return
+    const inList = products.find((p) => p._id === editParam)
+    const open = (p: Product) => {
+      openEdit(p)
+      setSearchParams((prev) => { prev.delete('edit'); return prev }, { replace: true })
+    }
+    if (inList) open(inList)
+    else productsService.getById(editParam).then((r) => open(r.data)).catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editParam, products])
+
   // Arrivée depuis le modal d'alerte de stock (?highlight=<id>) : on scrolle vers
   // la ligne du produit et on la met en évidence quelques secondes, puis on
   // nettoie l'URL (pas de re-surlignage au refresh).
