@@ -7,6 +7,11 @@ interface ImageCarouselProps {
   interval?: number
   className?: string
   alt?: string
+  /** Cadrage des images : 'cover' remplit (rogne), 'contain' montre l'image
+   *  entière (bandes possibles). Défaut 'cover'. */
+  fit?: 'cover' | 'contain'
+  /** Couleur de fond derrière l'image (utile avec 'contain'). */
+  bg?: string
 }
 
 /**
@@ -21,6 +26,8 @@ export default function ImageCarousel({
   interval = 3500,
   className,
   alt = '',
+  fit = 'cover',
+  bg = 'transparent',
 }: ImageCarouselProps) {
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
@@ -47,7 +54,7 @@ export default function ImageCarousel({
   return (
     <div
       className={className}
-      style={{ position: 'relative', overflow: 'hidden' }}
+      style={{ position: 'relative', overflow: 'hidden', background: bg }}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onTouchStart={() => setPaused(true)}
@@ -72,7 +79,7 @@ export default function ImageCarousel({
             style={{
               width: `${100 / count}%`,
               height: '100%',
-              objectFit: 'cover',
+              objectFit: fit,
               flexShrink: 0,
               display: 'block',
             }}

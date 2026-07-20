@@ -292,11 +292,12 @@
 
 /* ═══════════════════ HOME — BANDE SUR MESURE ═══════════════════ */
 .lun-band-inner { display: flex; gap: 56px; align-items: center; }
-.lun-band-img { flex: 1; height: 340px; border-radius: var(--r-lg); overflow: hidden; }
-/* La piste du carrousel (div flex) et les images doivent remplir toute la
-   hauteur du cadre — sinon l'image apparaît coupée avec un vide en dessous. */
+/* Carrousel « Nos décorations » : cadre CARRÉ (1:1). L'image s'affiche en
+   entier (contain, cf prop du composant) sur un fond neutre — rien n'est coupé. */
+.lun-band-img { flex: 1; aspect-ratio: 1 / 1; max-width: 460px; border-radius: var(--r-lg); overflow: hidden; }
+/* La piste du carrousel (div flex) remplit tout le cadre carré. */
 .lun-band-img > div { height: 100%; }
-.lun-band-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lun-band-img img { width: 100%; height: 100%; display: block; }
 .lun-band-copy { flex: 1; }
 .lun-band-title { font-size: clamp(30px, 4vw, 46px); margin: 14px 0 0; line-height: 1.05; }
 
@@ -317,7 +318,9 @@
 @media (max-width: 980px) {
   .lun-hero-grid { padding-top: 120px; padding-bottom: 60px; }
   .lun-band-inner { flex-direction: column; }
-  .lun-band-img { width: 100%; height: 300px; }
+  /* Mobile : le carré occupe toute la largeur (max-width levé), aspect-ratio 1:1
+     conserve la hauteur automatiquement. */
+  .lun-band-img { width: 100%; max-width: none; }
   /* Mobile : recentre l'image sur les fleurs + voile vertical pour lisibilité */
   .lun-hero {
     background:
