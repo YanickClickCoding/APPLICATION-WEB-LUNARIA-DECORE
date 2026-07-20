@@ -454,7 +454,9 @@ export default function ProductPage() {
             </div>
           )}
 
-          <PlanCTA className="btn btn-ghost btn-lg" style={{ width: '100%', marginTop: 12, marginBottom: 16 }} prefill={{ produit: product.name }}>
+          {/* Depuis la fiche produit : on ouvre le formulaire de planification
+              VIDE (pas de pré-remplissage du nom du produit). */}
+          <PlanCTA className="btn btn-ghost btn-lg" style={{ width: '100%', marginTop: 12, marginBottom: 16 }}>
             Demander une décoration sur mesure
           </PlanCTA>
 
