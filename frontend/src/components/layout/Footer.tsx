@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import Logo from '@/components/ui/Logo'
 import Icon from '@/components/ui/Icon'
 import { CONTACT } from '@/utils/contact'
@@ -6,6 +7,19 @@ const SOCIALS: { name: 'whatsapp' | 'facebook' | 'tiktok'; label: string; href: 
   { name: 'whatsapp', label: 'WhatsApp', href: CONTACT.whatsapp },
   { name: 'facebook', label: 'Facebook', href: CONTACT.facebook },
   { name: 'tiktok', label: 'TikTok', href: CONTACT.tiktok },
+]
+
+// Liens de navigation rapides vers les pages principales.
+const QUICK_LINKS: { label: string; to: string }[] = [
+  { label: 'Accueil', to: '/' },
+  { label: 'Boutique', to: '/catalogue' },
+  { label: 'Nos décorations', to: '/services' },
+  { label: 'Réalisations', to: '/galerie' },
+  { label: 'Demander un devis', to: '/compte/planification' },
+  { label: 'Notre histoire', to: '/a-propos' },
+  { label: 'Blog', to: '/blog' },
+  { label: 'FAQ / Aide', to: '/faq' },
+  { label: 'Contact', to: '/contact' },
 ]
 
 export default function Footer() {
@@ -18,6 +32,16 @@ export default function Footer() {
           <p className="lun-footer-desc">
             L'art de sublimer vos moments. Décorations romantiques et festives, livrées et installées à Cotonou.
           </p>
+        </div>
+
+        {/* Liens rapides */}
+        <div>
+          <div className="eyebrow lun-footer-h">Liens rapides</div>
+          <nav className="lun-footer-links" aria-label="Liens rapides">
+            {QUICK_LINKS.map((l) => (
+              <Link key={l.to} to={l.to} className="lun-footer-link">{l.label}</Link>
+            ))}
+          </nav>
         </div>
 
         {/* Contact */}
