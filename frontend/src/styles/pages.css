@@ -571,6 +571,15 @@
 .lun-fiche-price .old { font-size: 20px; color: var(--muted-2); text-decoration: line-through; font-family: var(--sans); }
 .lun-fiche-stock { font-size: 13px; font-weight: 600; }
 .lun-fiche-buy { display: flex; gap: 14px; margin-top: 30px; align-items: center; flex-wrap: wrap; }
+/* Mobile : quantité + « Ajouter au panier » + cœur tiennent sur UNE ligne.
+   Le bouton principal devient flexible (min-width levé), le cœur reste compact. */
+@media (max-width: 560px) {
+  .lun-fiche-buy { flex-wrap: nowrap; gap: 10px; margin-top: 22px; }
+  .lun-fiche-buy > .btn-primary,
+  .lun-fiche-buy > .btn-lg:not(.lun-fav-btn) { flex: 1; min-width: 0 !important; padding-left: 14px; padding-right: 14px; }
+  .lun-fiche-buy .lun-fiche-qty { padding: 9px 12px; gap: 12px; flex-shrink: 0; }
+  .lun-fiche-buy .lun-fav-btn { flex-shrink: 0; width: 46px; padding: 0; }
+}
 .lun-fiche-qty { display: flex; align-items: center; gap: 18px; border: 1.5px solid var(--line);
   border-radius: var(--r-pill); padding: 11px 18px; }
 .lun-fiche-qty button { background: none; border: none; cursor: pointer; display: flex; }
