@@ -10,13 +10,14 @@ import { cloudinaryImg } from '@/utils/cloudinaryImg'
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
 
 /** Prix affiché sur la carte. Un produit « détaillé » (ballon) n'a pas de prix
- *  unique (prix par taille) → on montre la fourchette « min – max F ». */
+ *  unique (prix par taille) → convention e-commerce : « À partir de X F » (le
+ *  plus bas). Un seul prix si toutes les tailles sont au même tarif. */
 function priceLabel(p: Product): string {
   if (p.productType === 'BALLOON') {
     const prices = (p.balloonSizes ?? []).map((s) => Number(s.price) || 0).filter((n) => n > 0)
     if (prices.length === 0) return '—'
     const min = Math.min(...prices), max = Math.max(...prices)
-    return min === max ? fmt(min) : `${min.toLocaleString('fr-FR')} – ${fmt(max)}`
+    return min === max ? fmt(min) : `À partir de ${fmt(min)}`
   }
   return fmt(p.price)
 }

@@ -50,7 +50,7 @@ function priceLabel(p: Product): string {
     const prices = (p.balloonSizes ?? []).map((s) => Number(s.price) || 0).filter((n) => n > 0)
     if (prices.length === 0) return '—'
     const min = Math.min(...prices), max = Math.max(...prices)
-    return min === max ? fmtMoneyF(min) : `${min.toLocaleString('fr-FR')} – ${fmtMoneyF(max)}`
+    return min === max ? fmtMoneyF(min) : `À partir de ${fmtMoneyF(min)}`
   }
   return fmtMoneyF(p.price ?? 0)
 }

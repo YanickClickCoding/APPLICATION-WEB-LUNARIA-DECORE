@@ -96,6 +96,10 @@ export default function ProductPage() {
   const inStock = isBalloon ? anyBalloonStock : product.stock > 0
   // Prix affiché : celui de la taille choisie pour un ballon, sinon prix produit.
   const displayPrice = isBalloon ? (size?.price ?? balloonSizes[0]?.price ?? product.price) : product.price
+  // Prix ballon le plus bas (pour « À partir de » tant qu'aucune taille choisie).
+  const minBalloonPrice = isBalloon
+    ? Math.min(...balloonSizes.map((s) => Number(s.price) || 0).filter((n) => n > 0).concat(displayPrice))
+    : displayPrice
 
   // Borne la quantité d'une couleur entre 0 et le stock disponible de cette
   // couleur pour la taille choisie (anti-dépassement côté client).
@@ -224,7 +228,10 @@ export default function ProductPage() {
           )}
 
           <div className="display lun-fiche-price">
-            {fmt(displayPrice)} <span className="cur">CFA{isBalloon ? ' / douzaine' : ''}</span>
+            {/* Ballon sans taille choisie : « À partir de » (prix mini). Une fois
+                la taille choisie, le prix exact de cette taille. */}
+            {isBalloon && !size && <span style={{ fontSize: 16, fontWeight: 400, color: 'var(--muted)', marginRight: 8 }}>À partir de</span>}
+            {fmt(isBalloon && !size ? minBalloonPrice : displayPrice)} <span className="cur">CFA{isBalloon ? ' / douzaine' : ''}</span>
             {!isBalloon && product.comparePrice && (
               <>
                 <span className="old">{fmt(product.comparePrice)}</span>
