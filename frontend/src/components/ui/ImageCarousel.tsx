@@ -103,12 +103,12 @@ export default function ImageCarousel({
 
       {count > 1 && (
         <>
-          {/* Flèches */}
+          {/* Flèches : apparaissent (pleine opacité) au survol du carrousel. */}
           <button
             type="button"
             aria-label="Réalisation précédente"
             onClick={() => go(-1)}
-            style={arrowStyle('left')}
+            style={arrowStyle('left', paused)}
           >
             ‹
           </button>
@@ -116,12 +116,13 @@ export default function ImageCarousel({
             type="button"
             aria-label="Réalisation suivante"
             onClick={() => go(1)}
-            style={arrowStyle('right')}
+            style={arrowStyle('right', paused)}
           >
             ›
           </button>
 
-          {/* Puces indicatrices */}
+          {/* Puces indicatrices — ombre portée pour rester visibles même sur
+              une image claire. */}
           <div
             style={{
               position: 'absolute',
@@ -131,7 +132,7 @@ export default function ImageCarousel({
               display: 'flex',
               justifyContent: 'center',
               gap: 8,
-              zIndex: 2,
+              zIndex: 5,
             }}
           >
             {images.map((_, i) => (
@@ -141,14 +142,14 @@ export default function ImageCarousel({
                 aria-label={`Voir la réalisation ${i + 1}`}
                 onClick={() => { setIndex(i); pauseThenResume() }}
                 style={{
-                  width: i === index ? 22 : 8,
-                  height: 8,
+                  width: i === index ? 22 : 9,
+                  height: 9,
                   borderRadius: 999,
                   border: 'none',
                   cursor: 'pointer',
                   padding: 0,
-                  background:
-                    i === index ? 'var(--gold-bright)' : 'rgba(255,255,255,.6)',
+                  background: i === index ? 'var(--gold-bright)' : '#fff',
+                  boxShadow: '0 1px 3px rgba(0,0,0,.5)',
                   transition: 'width .3s var(--ease), background .3s var(--ease)',
                 }}
               />
@@ -160,8 +161,10 @@ export default function ImageCarousel({
   )
 }
 
-/** Style commun des flèches gauche/droite. */
-function arrowStyle(side: 'left' | 'right'): React.CSSProperties {
+/** Style commun des flèches gauche/droite. `visible` = survol du carrousel
+ *  (desktop) : les flèches passent en pleine opacité ; sinon elles restent
+ *  discrètes mais toujours cliquables (utile au tactile). */
+function arrowStyle(side: 'left' | 'right', visible: boolean): React.CSSProperties {
   return {
     position: 'absolute',
     top: '50%',
@@ -172,8 +175,9 @@ function arrowStyle(side: 'left' | 'right'): React.CSSProperties {
     borderRadius: '50%',
     border: 'none',
     cursor: 'pointer',
-    zIndex: 2,
-    background: 'rgba(0,0,0,.35)',
+    zIndex: 5,
+    pointerEvents: 'auto',
+    background: 'rgba(0,0,0,.45)',
     color: '#fff',
     fontSize: 24,
     lineHeight: 1,
@@ -182,5 +186,7 @@ function arrowStyle(side: 'left' | 'right'): React.CSSProperties {
     justifyContent: 'center',
     backdropFilter: 'blur(4px)',
     WebkitBackdropFilter: 'blur(4px)',
+    opacity: visible ? 1 : 0.55,
+    transition: 'opacity .2s ease',
   }
 }
