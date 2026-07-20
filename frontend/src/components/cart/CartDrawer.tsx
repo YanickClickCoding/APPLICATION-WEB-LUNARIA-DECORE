@@ -17,6 +17,15 @@ export default function CartDrawer() {
     return () => window.removeEventListener('keydown', onKey)
   }, [isOpen, closeCart])
 
+  // Panier ouvert : on FIGE le scroll de la page derrière (sinon le site — footer
+  // compris — défilait sous le tiroir). Restauré à la fermeture.
+  useEffect(() => {
+    if (!isOpen) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = prev }
+  }, [isOpen])
+
   if (!isOpen) return null
 
   return (
