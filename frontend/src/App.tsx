@@ -12,6 +12,7 @@ import ToastContainer from '@/components/ui/ToastContainer'
 import ChatListener from '@/components/chat/ChatListener'
 import RoleSwitcher from '@/components/layout/RoleSwitcher'
 import TwoFactorReminder from '@/components/layout/TwoFactorReminder'
+import ScrollToTop from '@/components/layout/ScrollToTop'
 
 // ─── Public pages ───────────────────────────────────────────────
 const HomePage       = lazy(() => import('@/pages/public/HomePage'))
@@ -75,6 +76,7 @@ export default function App() {
 
   return (
     <>
+    <ScrollToTop />
     <ToastContainer />
     <ChatListener />
     <RoleSwitcher />
