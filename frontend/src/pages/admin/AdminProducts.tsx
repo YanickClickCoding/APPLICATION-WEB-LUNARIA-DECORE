@@ -40,6 +40,21 @@ function fmtMoneyF(n: number) {
   return `${s} F`
 }
 
+/**
+ * Affichage du prix dans la liste. Un ballon n'a pas de prix unique (prix par
+ * taille) → on montre la fourchette « min – max F » (ou un seul prix si toutes
+ * les tailles sont au même tarif). Sinon, le prix simple du produit.
+ */
+function priceLabel(p: Product): string {
+  if (p.productType === 'BALLOON') {
+    const prices = (p.balloonSizes ?? []).map((s) => Number(s.price) || 0).filter((n) => n > 0)
+    if (prices.length === 0) return '—'
+    const min = Math.min(...prices), max = Math.max(...prices)
+    return min === max ? fmtMoneyF(min) : `${min.toLocaleString('fr-FR')} – ${fmtMoneyF(max)}`
+  }
+  return fmtMoneyF(p.price ?? 0)
+}
+
 export default function AdminProducts() {
   const [searchParams, setSearchParams] = useSearchParams()
   // Produit à mettre en évidence (arrivée depuis le modal d'alerte de stock).
@@ -55,6 +70,8 @@ export default function AdminProducts() {
   const [categories, setCategories] = useState<Category[]>([])
   // Filtre par id de catégorie ('' = Tous), pour correspondre à ce qu'attend le backend
   const [categoryFilter, setCategoryFilter] = useState<string>('')
+  // Filtre par type de produit (client) : '' = tous, 'STANDARD', 'BALLOON'.
+  const [typeFilter, setTypeFilter] = useState<'' | 'STANDARD' | 'BALLOON'>('')
   // Arrivée depuis la recherche globale admin (?q=...) : pré-remplit le filtre texte.
   const [search, setSearch] = useState(searchParams.get('q') ?? '')
   const [toDelete, setToDelete] = useState<Product | null>(null)
@@ -424,6 +441,11 @@ export default function AdminProducts() {
     }
   }
 
+  // Liste affichée = page chargée filtrée par type (client).
+  const visibleProducts = typeFilter
+    ? products.filter((p) => (p.productType ?? 'STANDARD') === typeFilter)
+    : products
+
   return (
     <div className="lun-admin-page">
       <div style={{ position: 'relative', maxWidth: 360, marginBottom: 18 }}>
@@ -445,6 +467,18 @@ export default function AdminProducts() {
             style={{ fontSize: 12.5, padding: '7px 14px', cursor: 'pointer', font: 'inherit', background: categoryFilter === c._id ? 'var(--night)' : undefined, color: categoryFilter === c._id ? '#fff' : undefined, border: '1px solid var(--line)', borderRadius: 'var(--r-pill)' }}
             onClick={() => changeCategory(c._id)}>
             {c.name}
+          </button>
+        ))}
+      </div>
+
+      {/* Filtre par type de produit. */}
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 20 }}>
+        {([['', 'Tous les types'], ['STANDARD', 'Standard'], ['BALLOON', 'Ballons']] as const).map(([v, label]) => (
+          <button key={v} type="button" aria-pressed={typeFilter === v}
+            className={`chip ${typeFilter === v ? 'chip-active' : ''}`}
+            style={{ fontSize: 12.5, padding: '7px 14px', cursor: 'pointer', font: 'inherit', background: typeFilter === v ? 'var(--coral)' : undefined, color: typeFilter === v ? '#fff' : undefined, border: '1px solid var(--line)', borderRadius: 'var(--r-pill)' }}
+            onClick={() => setTypeFilter(v)}>
+            {label}
           </button>
         ))}
       </div>
@@ -544,9 +578,11 @@ export default function AdminProducts() {
           <div style={{ padding: 24, color: 'var(--muted)' }}>Chargement…</div>
         )}
 
-        {!loading && products.length === 0 && <div style={{ padding: 24, color: 'var(--muted)' }}>Aucun produit</div>}
+        {!loading && visibleProducts.length === 0 && (
+          <div style={{ padding: 24, color: 'var(--muted)' }}>Aucun produit{typeFilter ? ' de ce type sur cette page' : ''}</div>
+        )}
 
-        {products.map((p, i) => {
+        {visibleProducts.map((p, i) => {
           const st = getStatus(p)
           const isHighlighted = p._id === highlightId
           return (
@@ -558,7 +594,7 @@ export default function AdminProducts() {
                 gridTemplateColumns: '2fr 1.2fr 1fr 90px 110px 140px',
                 alignItems: 'center',
                 padding: '14px 24px',
-                borderBottom: i < products.length - 1 ? '1px solid var(--line-2)' : 'none',
+                borderBottom: i < visibleProducts.length - 1 ? '1px solid var(--line-2)' : 'none',
                 fontSize: 14,
                 // Mise en évidence à l'arrivée depuis le modal d'alerte de stock.
                 background: isHighlighted ? 'var(--coral-soft)' : 'transparent',
@@ -580,7 +616,7 @@ export default function AdminProducts() {
               </div>
 
               <span style={{ color: 'var(--muted)' }}>{p.category?.name ?? '—'}</span>
-              <span style={{ fontWeight: 700 }}>{fmtMoneyF(p.price ?? 0)}</span>
+              <span style={{ fontWeight: 700 }}>{priceLabel(p)}</span>
               <span style={{ color: (p.stock ?? 0) <= 0 ? 'var(--coral)' : 'var(--ink)', fontWeight: 600 }}>{p.stock ?? 0}</span>
               <span className="tag" style={{ background: 'var(--ivory-2)', color: statusColor(st), fontWeight: 700, justifySelf: 'start' }}>
                 ● {st}
