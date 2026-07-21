@@ -31,6 +31,9 @@ export class Payment {
   @Prop({ type: Object }) metadata: object;
   @Prop() paidAt: Date;
   @Prop() failReason: string;
+  // Jeton unique encodé dans le QR code d'un paiement CASH : l'admin le scanne
+  // en boutique pour confirmer l'encaissement (sans exposer l'id du paiement).
+  @Prop({ index: true }) confirmToken: string;
 }
 
 export const PaymentSchema = SchemaFactory.createForClass(Payment);

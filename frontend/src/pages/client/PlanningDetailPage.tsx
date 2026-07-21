@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
@@ -6,6 +7,7 @@ import { paymentsService } from '@/services/payments.service'
 import { useToastStore } from '@/stores/useToastStore'
 import type { DecorationPlanning, PlanningStatus } from '@/types'
 import { AccountSidebar } from './AccountPage'
+import CashQRModal from '@/components/payment/CashQRModal'
 
 const STATUS_FLOW: { key: string; label: string; desc: string }[] = [
   { key: 'EN_ATTENTE', label: 'Demande envoyée', desc: 'Détails de votre événement reçus' },
@@ -28,6 +30,8 @@ export default function PlanningDetailPage() {
   const qc = useQueryClient()
   const toast = useToastStore()
   const navigate = useNavigate()
+  // QR de paiement espèces affiché après le choix « Payer en espèces ».
+  const [cashQR, setCashQR] = useState<{ token: string; amount: number } | null>(null)
 
   const { data: planning, isLoading } = useQuery<DecorationPlanning>({
     queryKey: ['planning', id],
@@ -67,10 +71,10 @@ export default function PlanningDetailPage() {
     if (!planning) return
     const type = payingDeposit ? 'ACOMPTE' : 'SOLDE'
     if (mode === 'CASH') {
-      // Espèces : trace CASH en attente ; l'admin confirmera l'encaissement.
+      // Espèces : trace CASH en attente + QR à faire scanner en boutique.
       try {
-        await paymentsService.initiateCash({ planningId: planning._id, amount: payAmount, type })
-        toast.success('Enregistré', `${payingDeposit ? 'Acompte' : 'Solde'} à régler en espèces.`)
+        const { data } = await paymentsService.initiateCash({ planningId: planning._id, amount: payAmount, type })
+        setCashQR({ token: data.confirmToken, amount: data.amount })
         qc.invalidateQueries({ queryKey: ['planning', id] })
       } catch {
         toast.error('Erreur', 'Enregistrement du paiement en espèces impossible.')
@@ -214,6 +218,13 @@ export default function PlanningDetailPage() {
           </>
         )}
       </div>
+
+      <CashQRModal
+        open={!!cashQR}
+        token={cashQR?.token ?? ''}
+        amount={cashQR?.amount ?? 0}
+        onClose={() => setCashQR(null)}
+      />
       <style>{`@keyframes lun-spin { to { transform: rotate(360deg); } }`}</style>
     </div>
   )

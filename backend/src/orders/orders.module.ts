@@ -4,6 +4,7 @@ import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
 import { Order, OrderSchema } from '../common/schemas/order.schema';
 import { Product, ProductSchema } from '../common/schemas/product.schema';
+import { Payment, PaymentSchema } from '../common/schemas/payment.schema';
 import {
   DecorationService,
   DecorationServiceSchema,
@@ -21,6 +22,8 @@ import { PromosModule } from '../promos/promos.module';
       // Nécessaires au recalcul serveur des prix (anti-fraude) :
       { name: Product.name, schema: ProductSchema },
       { name: DecorationService.name, schema: DecorationServiceSchema },
+      // Pour bloquer LIVRÉ tant que le paiement n'est pas confirmé.
+      { name: Payment.name, schema: PaymentSchema },
     ]),
     AuthModule,
     MessagingModule,

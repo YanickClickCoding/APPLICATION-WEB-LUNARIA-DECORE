@@ -98,6 +98,23 @@ export class PaymentsController {
     return this.paymentsService.getAdminStats();
   }
 
+  // ─── Confirmation CASH par SCAN du QR (admin en boutique) ────────────
+  // Le QR du client encode /admin/encaisser/<token>. La page admin lit d'abord
+  // les détails (GET) puis confirme (POST). Réservé aux admins.
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @Get('cash/confirm/:token')
+  cashByToken(@Param('token') token: string) {
+    return this.paymentsService.getCashByToken(token);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @Post('cash/confirm/:token')
+  confirmCashByToken(@Param('token') token: string) {
+    return this.paymentsService.confirmCashByToken(token);
+  }
+
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   @Patch(':id/confirm')

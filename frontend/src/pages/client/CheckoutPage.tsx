@@ -9,6 +9,7 @@ import { useAuthStore } from '@/stores/useAuthStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { ordersService } from '@/services/orders.service'
 import { paymentsService } from '@/services/payments.service'
+import CashQRModal from '@/components/payment/CashQRModal'
 import type { DeliveryZoneQuote } from '@/services/deliveryZones.service'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
@@ -44,6 +45,8 @@ export default function CheckoutPage() {
   const [loading, setLoading] = useState(false)
   // Mode de règlement : en ligne (KKiaPay) ou en espèces (encaissé par l'admin).
   const [payMode, setPayMode] = useState<'ONLINE' | 'CASH'>('ONLINE')
+  // QR de paiement espèces (après création de la commande cash).
+  const [cashQR, setCashQR] = useState<{ token: string; amount: number; orderId: string } | null>(null)
   const set = (k: string, v: string) => setAddr((a) => ({ ...a, [k]: v }))
 
   // Une zone n'est requise que si on se déplace chez le client.
@@ -104,11 +107,10 @@ export default function CheckoutPage() {
       // On repart du montant renvoyé par le backend (source de vérité).
       const amount = order.total ?? grand
       if (payMode === 'CASH') {
-        // Paiement en espèces : on enregistre une trace CASH en attente ; l'admin
-        // confirmera l'encaissement. La commande reste « à régler » entre-temps.
-        await paymentsService.initiateCash({ orderId: order._id, amount, type: 'COMMANDE' })
-        toast.success('Commande enregistrée', 'À régler en espèces à la livraison.')
-        navigate(`/compte/commandes/${order._id}`)
+        // Paiement en espèces : trace CASH en attente + QR à faire scanner en
+        // boutique. La commande reste « à régler » tant que non confirmée.
+        const { data } = await paymentsService.initiateCash({ orderId: order._id, amount, type: 'COMMANDE' })
+        setCashQR({ token: data.confirmToken, amount: data.amount, orderId: order._id })
       } else {
         navigate(`/paiement/new?orderId=${order._id}&amount=${amount}`)
       }
@@ -337,6 +339,13 @@ export default function CheckoutPage() {
         .lun-co-modes { grid-template-columns: 1fr !important; }
         .lun-co-recap { width: 100%; }
       }`}</style>
+
+      <CashQRModal
+        open={!!cashQR}
+        token={cashQR?.token ?? ''}
+        amount={cashQR?.amount ?? 0}
+        onClose={() => { const oid = cashQR?.orderId; setCashQR(null); if (oid) navigate(`/compte/commandes/${oid}`) }}
+      />
     </div>
   )
 }

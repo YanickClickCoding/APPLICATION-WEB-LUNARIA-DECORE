@@ -7,6 +7,7 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { ConfigService } from '@nestjs/config';
 import { Model, Types } from 'mongoose';
+import { randomBytes } from 'crypto';
 // Le SDK n'expose pas ses types via package.json → import CommonJS.
 import { kkiapay } from '@kkiapay-org/nodejs-sdk';
 import { Payment, PaymentDocument } from '../common/schemas/payment.schema';
@@ -313,10 +314,16 @@ export class PaymentsService {
       status: 'EN_ATTENTE',
     });
     if (existing) {
-      return { paymentId: String(existing._id), amount: existing.amount, method: 'CASH' };
+      // Garantit un token même sur une trace créée avant cette fonctionnalité.
+      if (!existing.confirmToken) {
+        existing.confirmToken = randomBytes(24).toString('hex');
+        await existing.save();
+      }
+      return { paymentId: String(existing._id), amount: existing.amount, method: 'CASH', confirmToken: existing.confirmToken };
     }
 
     const ref = `LUN-CASH-${Date.now()}`;
+    const confirmToken = randomBytes(24).toString('hex');
     const payment = await this.paymentModel.create({
       client: userId,
       order: dto.orderId,
@@ -327,6 +334,7 @@ export class PaymentsService {
       externalRef: ref,
       paymentNumber: ref,
       status: 'EN_ATTENTE',
+      confirmToken,
     });
 
     // Notifie les admins qu'un encaissement cash est à réaliser.
@@ -345,7 +353,49 @@ export class PaymentsService {
       })
       .catch(() => {});
 
-    return { paymentId: String(payment._id), amount, method: 'CASH' };
+    return { paymentId: String(payment._id), amount, method: 'CASH', confirmToken };
+  }
+
+  // ─── 1 ter. Confirmation CASH par SCAN du QR (admin en boutique) ──────
+  /**
+   * Détails d'un paiement cash à partir du jeton du QR (pour l'écran de
+   * confirmation admin). Ne renvoie que l'essentiel.
+   */
+  async getCashByToken(token: string) {
+    const payment = await this.paymentModel
+      .findOne({ confirmToken: token, method: 'CASH' })
+      .populate('client', 'firstName lastName phone')
+      .populate('order', 'orderNumber')
+      .populate('planning', 'planningNumber eventType');
+    if (!payment) throw new NotFoundException('QR de paiement invalide.');
+    return {
+      paymentId: String(payment._id),
+      amount: payment.amount,
+      type: payment.type,
+      status: payment.status,
+      client: payment.client,
+      order: payment.order,
+      planning: payment.planning,
+      alreadyConfirmed: payment.status === 'CONFIRME',
+    };
+  }
+
+  /** Confirme l'encaissement cash via le jeton du QR (admin en boutique). */
+  async confirmCashByToken(token: string) {
+    const payment = await this.paymentModel.findOne({
+      confirmToken: token,
+      method: 'CASH',
+    });
+    if (!payment) throw new NotFoundException('QR de paiement invalide.');
+    if (payment.status === 'CONFIRME') {
+      return { alreadyConfirmed: true, paymentId: String(payment._id) };
+    }
+    payment.status = 'CONFIRME';
+    payment.paidAt = new Date();
+    await payment.save();
+    await this.confirmLinkedOrder(payment);
+    await this.confirmLinkedPlanning(payment);
+    return { confirmed: true, paymentId: String(payment._id), amount: payment.amount };
   }
 
   // ─── 2. Vérification serveur (source de vérité anti-fraude) ───────

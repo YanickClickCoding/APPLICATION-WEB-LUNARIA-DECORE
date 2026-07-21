@@ -11,6 +11,7 @@ import {
   PlanningDocument,
 } from '../common/schemas/planning.schema';
 import { User, UserDocument } from '../common/schemas/user.schema';
+import { Payment, PaymentDocument } from '../common/schemas/payment.schema';
 import { NotificationsService } from '../notifications/notifications.service';
 import { MessagingGateway } from '../messaging/messaging.gateway';
 import { CreatePlanningDto } from './dto/create-planning.dto';
@@ -21,6 +22,7 @@ export class PlanningService {
     @InjectModel(DecorationPlanning.name)
     private planningModel: Model<PlanningDocument>,
     @InjectModel(User.name) private userModel: Model<UserDocument>,
+    @InjectModel(Payment.name) private paymentModel: Model<PaymentDocument>,
     private notifications: NotificationsService,
     private gateway: MessagingGateway,
   ) {}
@@ -218,6 +220,20 @@ export class PlanningService {
   async updateStatus(id: string, status: string, note?: string) {
     const planning = await this.planningModel.findById(id);
     if (!planning) throw new NotFoundException();
+
+    // Pas de TERMINÉ sans paiement confirmé (acompte cash encaissé OU en ligne).
+    if (status === 'TERMINE') {
+      const paid = await this.paymentModel.exists({
+        planning: planning._id,
+        status: 'CONFIRME',
+      });
+      if (!paid) {
+        throw new BadRequestException(
+          "Paiement non confirmé : encaissez le paiement (scan du QR en boutique pour les espèces) avant de marquer l'événement terminé.",
+        );
+      }
+    }
+
     planning.status = status;
     planning.statusHistory.push({ status, date: new Date(), note });
     const saved = await planning.save();

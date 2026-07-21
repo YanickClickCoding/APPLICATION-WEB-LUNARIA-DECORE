@@ -8,6 +8,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Order, OrderDocument } from '../common/schemas/order.schema';
 import { Product, ProductDocument } from '../common/schemas/product.schema';
+import { Payment, PaymentDocument } from '../common/schemas/payment.schema';
 import {
   DecorationService,
   DecorationServiceDocument,
@@ -26,6 +27,7 @@ export class OrdersService {
   constructor(
     @InjectModel(Order.name) private orderModel: Model<OrderDocument>,
     @InjectModel(Product.name) private productModel: Model<ProductDocument>,
+    @InjectModel(Payment.name) private paymentModel: Model<PaymentDocument>,
     @InjectModel(DecorationService.name)
     private serviceModel: Model<DecorationServiceDocument>,
     private gateway: MessagingGateway,
@@ -340,6 +342,19 @@ export class OrdersService {
     if (status === 'ANNULE' && !order.stockRestored) {
       await this.adjustBalloonStock(order.items as any[], 1);
       order.stockRestored = true;
+    }
+
+    // Pas de LIVRÉ sans paiement confirmé (cash encaissé OU en ligne validé).
+    if (status === 'LIVRE') {
+      const paid = await this.paymentModel.exists({
+        order: order._id,
+        status: 'CONFIRME',
+      });
+      if (!paid) {
+        throw new BadRequestException(
+          'Paiement non confirmé : encaissez le paiement (scan du QR en boutique pour les espèces) avant de marquer la commande livrée.',
+        );
+      }
     }
 
     order.status = status;
