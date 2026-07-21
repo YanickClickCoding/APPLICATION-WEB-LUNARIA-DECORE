@@ -9,6 +9,8 @@ import Pagination from '@/components/admin/Pagination'
 
 const fmt = (n?: number) => (n != null ? n.toLocaleString('fr-FR') + ' F' : '—')
 const fmtDate = (d?: string) => (d ? new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—')
+// Date + heure (pour la date de dépôt de la demande).
+const fmtDateTime = (d?: string) => (d ? new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—')
 
 const STATUS_LABEL: Record<string, string> = {
   EN_ATTENTE: 'À chiffrer', DEVIS_ENVOYE: 'Devis envoyé', DEVIS_ACCEPTE: 'Accepté', DEVIS_REFUSE: 'Refusé',
@@ -239,7 +241,10 @@ export default function AdminPlanning() {
             <span className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>{p.planningNumber}</span>
             <span style={{ fontWeight: 600 }}>{p.client?.firstName} {p.client?.lastName?.[0]}.</span>
             <span style={{ color: 'var(--muted)' }}>{p.eventType}</span>
-            <span style={{ fontSize: 13 }}>{fmtDate(p.eventDate)}</span>
+            <span style={{ fontSize: 13, lineHeight: 1.35 }}>
+              {fmtDate(p.eventDate)}
+              <span style={{ display: 'block', fontSize: 11, color: 'var(--muted)' }}>Demande : {fmtDateTime(p.createdAt)}</span>
+            </span>
             <span style={{ fontSize: 13, fontWeight: 600 }}>{(p.budgetMin || p.budgetMax) ? `${fmt(p.budgetMin)}–${fmt(p.budgetMax)}` : '—'}</span>
             <span className="tag" style={{ background: 'var(--ivory-2)', color: STATUS_COLOR[p.status] ?? 'var(--muted)', fontWeight: 700, justifySelf: 'start' }}>● {STATUS_LABEL[p.status] ?? p.status}</span>
             <Icon name="chevr" size={16} color="var(--muted)" />
