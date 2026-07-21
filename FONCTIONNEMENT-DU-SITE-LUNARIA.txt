@@ -1,0 +1,610 @@
+================================================================================
+                    LUNARIA DÉCORATION — FONCTIONNEMENT COMPLET DU SITE
+                         Du client à l'administrateur, tout sur tout
+================================================================================
+
+Document de référence — dernière mise à jour : 21/07/2026
+Site en production : https://www.lunariadeco.com
+
+--------------------------------------------------------------------------------
+SOMMAIRE
+--------------------------------------------------------------------------------
+0.  Vue d'ensemble & technologies
+1.  Les acteurs (qui fait quoi)
+2.  Parcours PUBLIC (visiteur non connecté)
+3.  Compte : inscription, connexion, sécurité (2FA)
+4.  Parcours CLIENT — boutique & commandes
+5.  Parcours CLIENT — planification d'événements
+6.  Paiement (en ligne & espèces)
+7.  Livraison & zones
+8.  Messagerie & notifications
+9.  Avis clients
+10. Espace ADMIN — vue d'ensemble
+11. Espace ADMIN — catalogue (produits, catégories, stock, fournisseurs, services)
+12. Espace ADMIN — ventes (commandes, planifications, paiements, zones, promos)
+13. Espace ADMIN — relation client (messages, clients, avis)
+14. Espace ADMIN — contenu (blog)
+15. Règles métier importantes (à retenir absolument)
+16. Cas particulier : les ballons (produit « Détaillé »)
+17. Sécurité
+18. Ce qui est codé mais désactivé (en sommeil)
+19. Hébergement & mise en production
+
+
+================================================================================
+0. VUE D'ENSEMBLE & TECHNOLOGIES
+================================================================================
+
+LUNARIA est une boutique en ligne de décoration (mariage, anniversaire, baby
+shower, Saint-Valentin, Noël, déco chambre, etc.) basée au Bénin. Elle vend :
+  - des PRODUITS (guirlandes, ballons, coffrets, diffuseurs, fleurs…),
+  - des SERVICES / PRESTATIONS de décoration clé-en-main (sur devis).
+
+Monnaie : Franc CFA (F / FCFA).
+
+Technologies :
+  - Frontend (ce que voient les gens)  : React + Vite, hébergé sur VERCEL
+  - Backend (le cerveau, la logique)   : NestJS, hébergé sur RAILWAY
+  - Base de données                    : MongoDB Atlas (dans le cloud)
+  - Images                             : Cloudinary (stockage/optimisation)
+  - Temps réel (chat, suivi live)      : Socket.IO
+  - Nom de domaine                     : lunariadeco.com ( Namecheap)
+      * www.lunariadeco.com  -> le site (Vercel)
+      * api.lunariadeco.com  -> le backend (Railway)
+
+Principe général : le NAVIGATEUR du client parle au BACKEND via internet. Le
+backend est la SEULE source de vérité (prix, stock, montants, droits d'accès).
+Rien d'important n'est décidé côté navigateur : c'est une règle de sécurité
+(le client pourrait sinon "tricher" en modifiant les données envoyées).
+
+
+================================================================================
+1. LES ACTEURS (QUI FAIT QUOI)
+================================================================================
+
+VISITEUR (non connecté)
+  Peut naviguer librement : accueil, catalogue, fiches produit, services,
+  galerie, blog, à propos, FAQ, contact. NE PEUT PAS acheter, ajouter aux
+  favoris, discuter ni planifier tant qu'il n'a pas de compte.
+
+CLIENT (connecté, rôle CLIENT)
+  Tout ce qu'un visiteur fait, PLUS : commander, payer, favoris, messagerie,
+  planifier un événement, suivre ses commandes/événements, laisser des avis.
+
+ADMINISTRATEUR (connecté, rôle ADMIN)
+  Accède au back-office /admin. Gère tout le site : produits, stock,
+  catégories, fournisseurs, services, commandes, planifications, paiements,
+  zones de livraison, promotions, messages, clients, avis, blog.
+  IMPORTANT : un admin qui essaie d'aller dans l'espace client est renvoyé
+  vers /admin (les deux espaces sont séparés). Il n'y a PAS de rôle "livreur"
+  distinct : la livraison est suivie depuis l'admin.
+
+
+================================================================================
+2. PARCOURS PUBLIC (VISITEUR NON CONNECTÉ)
+================================================================================
+
+PAGE D'ACCUEIL (/)
+  Vitrine : hero, mises en avant, sections animées, "Nos décorations" (carrousel
+  d'images), catégories, aperçu services, appel à l'action.
+
+CATALOGUE (/catalogue)
+  Liste des produits. Filtres par catégorie, recherche par mot-clé, pagination.
+  Chaque produit s'affiche en "carte" avec image, nom, prix, bouton favori
+  (cœur) et bouton d'ajout. Pour les ballons, le prix s'affiche "À partir de X F".
+
+FICHE PRODUIT (/produit/:slug)
+  Photos (carrousel), description, prix, disponibilité, NOTE MOYENNE issue des
+  avis clients (modérés). Boutons ajouter au panier / favoris.
+  Pour un ballon : choix de la taille, des couleurs, quantité par douzaine (voir
+  section 16).
+
+SERVICES (/services) et FICHE SERVICE (/service/:slug)
+  Présentation des prestations de décoration. La fiche montre photos, description,
+  tarif indicatif, NOTE MOYENNE des avis (SANS les commentaires détaillés).
+  Bouton "Réserver cette prestation" -> ouvre le formulaire de planification
+  DÉJÀ PRÉ-REMPLI avec le service choisi (il faut être connecté).
+
+GALERIE (/galerie)     : photos de réalisations passées.
+BLOG (/blog, /blog/:slug) : articles (conseils déco, inspirations).
+À PROPOS (/a-propos), CONTACT (/contact), FAQ (/faq) : pages informatives.
+
+Navigation libre partout. Dès qu'une action nécessite un compte (acheter,
+favori, chat, planifier), le site invite à se connecter/s'inscrire.
+
+
+================================================================================
+3. COMPTE : INSCRIPTION, CONNEXION, SÉCURITÉ (2FA)
+================================================================================
+
+INSCRIPTION (/inscription)
+  Le visiteur crée un compte : prénom, nom, email, téléphone (format Bénin),
+  mot de passe. L'email est normalisé (minuscules, sans espaces) pour éviter
+  les doublons et les problèmes de connexion.
+
+CONNEXION (/connexion)
+  Email + mot de passe. Un "token" (jeton de session) est délivré ; il EXPIRE
+  AU BOUT DE 24 H. Passé ce délai il faut se reconnecter.
+  Techniquement, deux jetons : un "access token" (courte durée, utilisé à chaque
+  requête) et un "refresh token" (renouvelle l'access token sans re-saisir le
+  mot de passe). Le renouvellement est COORDONNÉ : si plusieurs requêtes
+  expirent en même temps, un seul renouvellement est fait (évite les erreurs
+  "Unauthorized" aléatoires).
+
+DÉCONNEXION : bouton "Déconnexion".
+
+2FA — GOOGLE AUTHENTICATOR (double authentification)
+  La sécurité renforcée se fait via l'application Google Authenticator (codes
+  TOTP à 6 chiffres qui changent toutes les 30 s). C'est GRATUIT (pas de SMS
+  payant). Le client scanne un QR code une fois pour lier son compte, puis
+  saisit le code à 6 chiffres quand demandé.
+  Un badge de rappel invite les clients à activer la 2FA.
+
+MOT DE PASSE OUBLIÉ (/mot-de-passe-oublie)
+  La réinitialisation se fait VIA LA 2FA (Google Authenticator), pas par email
+  ni SMS. Conséquence importante : un compte SANS 2FA activée ne peut PAS être
+  récupéré tout seul (il faut contacter l'admin).
+
+COMPTE OBLIGATOIRE
+  On ne peut PAS acheter en tant qu'invité. Le compte est requis pour :
+  commander, payer, mettre en favori, discuter, planifier. La simple navigation
+  reste libre. C'est une décision voulue.
+
+
+================================================================================
+4. PARCOURS CLIENT — BOUTIQUE & COMMANDES
+================================================================================
+
+PANIER
+  Le client ajoute des produits au panier depuis la fiche produit ou le
+  catalogue. Le panier est PERSISTÉ PAR COMPTE (enregistré côté serveur) : on
+  le retrouve sur un autre appareil, après reconnexion, etc.
+  Le panier s'ouvre en tiroir latéral (drawer). Quand il est ouvert sur mobile,
+  le fond de page ne défile plus (verrouillage du scroll).
+  IMPORTANT : ajouter au panier NE décrémente PAS le stock (voir section 15).
+
+CONSULTATION / MODIFICATION (/panier)
+  Voir produits, quantités, sous-total ; modifier les quantités, supprimer des
+  articles.
+
+PASSAGE DE COMMANDE (/commande — checkout)
+  Étapes : adresse / ZONE de livraison (avec autocomplétion du quartier), choix
+  du mode de paiement (en ligne ou espèces), validation.
+  - Les FRAIS DE LIVRAISON sont CALCULÉS PAR LE SERVEUR selon la zone
+    (base de la zone + prix de l'essence, bornés à un plafond). Le client ne
+    peut pas les modifier (anti-fraude).
+  - Les PRIX des produits sont RECALCULÉS PAR LE SERVEUR (le client n'impose pas
+    ses prix).
+  À la validation, la commande est créée et le STOCK EST RÉSERVÉ (décrémenté).
+
+SUIVI DE COMMANDE (/compte/commandes, /compte/commandes/:id)
+  Le client voit toutes ses commandes avec leur statut et la date/heure.
+  Statuts d'une commande : EN_ATTENTE -> CONFIRMÉ -> PRÉPARÉ -> EN ROUTE ->
+  LIVRÉ (et ANNULÉ possible).
+  ÉTATS HONNÊTES : une commande NON PAYÉE n'apparaît pas comme validée. Un
+  bandeau "À payer" s'affiche avec la possibilité de REPRENDRE le paiement.
+  Le suivi de livraison se met à jour en temps réel + notifications.
+
+ANNULATION
+  Si une commande est annulée, le STOCK EST RESTAURÉ automatiquement (une seule
+  fois, protégé par un drapeau "stockRestored").
+
+FAVORIS (/compte/favoris)
+  Produits sauvegardés, persistés par compte (cœur sur les cartes produit).
+
+TABLEAU DE BORD CLIENT (/compte)
+  Récapitulatif : 4 dernières commandes, planifications, messages. Bouton
+  "Aller en boutique". Menu latéral fixe.
+
+
+================================================================================
+5. PARCOURS CLIENT — PLANIFICATION D'ÉVÉNEMENTS
+================================================================================
+
+C'est le circuit des PRESTATIONS DE DÉCORATION SUR DEVIS (pas un achat direct).
+
+DEMANDE (/compte/planification, formulaire)
+  Le client soumet une demande : type d'événement (mariage, anniversaire…),
+  date, lieu, nombre de personnes, budget estimé, inspirations/description.
+  Le formulaire peut être PRÉ-REMPLI depuis un bouton "Réserver cette
+  prestation" sur une fiche service (paramètres d'URL ?nouveau=1&service=…).
+
+SUIVI EN TEMPS RÉEL (/compte/planification/:id)
+  Statuts : EN_ATTENTE (à chiffrer) -> DEVIS ENVOYÉ -> ACCEPTÉ / REFUSÉ ->
+  CONFIRMÉ -> EN COURS -> TERMINÉ (et ANNULÉ possible).
+  Le suivi se met à jour EN DIRECT (socket "planning_status"), sans rafraîchir.
+
+DEVIS
+  L'admin envoie un devis (montant). Le client l'ACCEPTE ou le REFUSE dans
+  l'application.
+
+ACOMPTE 30 %
+  Après acceptation, pour RÉSERVER LA DATE, le client paie un ACOMPTE de 30 %
+  (en ligne OU espèces). Puis le SOLDE (les 70 % restants) plus tard.
+  Les montants (acompte, solde) sont DÉRIVÉS PAR LE SERVEUR à partir du devis
+  (le client n'impose aucun montant). Le paiement de l'acompte fait passer
+  l'événement en CONFIRMÉ automatiquement, en temps réel.
+
+DISCUSSION
+  Un bouton "Discussion" sur le suivi d'un événement ouvre la messagerie avec
+  un message pré-rempli selon le type d'événement, et un bandeau d'accueil
+  (style WhatsApp). Fil de discussion unique (pas une conversation par sujet).
+
+AVIS SUR ÉVÉNEMENT TERMINÉ
+  Depuis "Mes événements", le client peut donner un avis sur un événement au
+  statut TERMINÉ. Ce n'est PAS automatique : c'est le client qui choisit. L'avis
+  est modéré par l'admin avant d'apparaître (voir section 9).
+
+
+================================================================================
+6. PAIEMENT (EN LIGNE & ESPÈCES)
+================================================================================
+
+Deux moyens de paiement, pour les commandes ET pour les acomptes/soldes
+d'événements.
+
+PAIEMENT EN LIGNE — KKIAPAY
+  KKiaPay est un AGRÉGATEUR : il regroupe en un seul widget MTN Mobile Money,
+  Moov Money et carte bancaire. Le client paie dans une fenêtre KKiaPay.
+  Le BACKEND VÉRIFIE la transaction auprès de KKiaPay (anti-fraude) : on ne se
+  fie jamais à ce que dit le navigateur. Une fois vérifié, le paiement passe à
+  CONFIRMÉ et la commande/l'événement avance.
+  (Historique : avant KKiaPay, il y avait des intégrations séparées MTN/Moov ;
+  elles ont été remplacées par cet agrégateur unique.)
+
+PAIEMENT EN ESPÈCES
+  Le client choisit "Payer en espèces". Cela crée une trace de paiement
+  CASH au statut EN_ATTENTE (rien n'est encaissé à ce moment). La commande /
+  l'événement n'est PAS encore confirmé côté argent.
+  C'est l'ADMIN QUI CONFIRME L'ENCAISSEMENT en boutique : sur /admin/paiements,
+  il clique "Marquer encaissé". Le paiement passe alors à CONFIRMÉ, et la
+  commande/l'événement est confirmé.
+
+HISTORIQUE DES PAIEMENTS
+  Le client voit ses paiements avec statut : EN_ATTENTE / RÉUSSI (CONFIRMÉ) /
+  ÉCHOUÉ. Types de paiement : Total (commande), Acompte, Solde.
+
+BLOCAGE STRICT (règle clé)
+  AUCUNE commande ne peut passer LIVRÉ, et AUCUN événement ne peut passer
+  TERMINÉ, tant qu'il n'existe pas un paiement CONFIRMÉ associé (en ligne OU
+  espèces encaissé). But : ne jamais livrer/clôturer un impayé.
+
+
+================================================================================
+7. LIVRAISON & ZONES
+================================================================================
+
+ZONES DE LIVRAISON
+  Chaque quartier/zone a un TARIF DE BASE selon sa distance : 1000 F (proche),
+  1500 F (moyennement éloigné) ou 2000 F (éloigné). 1000 F est le minimum.
+  Le client tape son quartier au checkout avec AUTOCOMPLÉTION (le champ
+  reconnaît des variantes/quartiers voisins).
+
+RÔLE DU PRIX DE L'ESSENCE
+  L'admin saisit un SEUL réglage : le prix actuel d'1 litre d'essence. Quand il
+  monte fortement, une zone peut passer au palier supérieur ; quand il baisse
+  fortement, au palier inférieur. Le tarif final reste toujours 1000 / 1500 /
+  2000 F (jamais un montant intermédiaire). Les frais sont RECALCULÉS PAR LE
+  SERVEUR (anti-fraude).
+
+SUIVI DE LIVRAISON
+  Statuts : PRÉPARÉ -> EN ROUTE -> LIVRÉ. Notifications à chaque changement.
+
+
+================================================================================
+8. MESSAGERIE & NOTIFICATIONS
+================================================================================
+
+MESSAGERIE (chat client <-> LUNARIA)
+  Discussion en TEMPS RÉEL (Socket.IO). Le client écrit à l'équipe ; l'admin
+  répond depuis /admin/messages. Fil unique par client.
+  - Transport : privilégie le "polling" (fonctionne derrière le proxy Railway,
+    là où le WebSocket direct échouait en production).
+  - Indicateur "en train d'écrire…" (bidirectionnel).
+  - Accusés de lecture : coche "lu" mise à jour à réception (correctement des
+    deux côtés).
+  - Reprise : reconnexion et re-synchro à la reprise d'onglet (visibilité).
+
+NOTIFICATIONS (la cloche, en haut à droite)
+  Centre de notifications persistant + temps réel, pour CLIENT et ADMIN.
+  Événements notifiés : nouvelle commande, paiement, planification, avis,
+  nouveau client, nouveau message.
+  - Son / notification système / pastille de compteur.
+  - Notifications DÉDUPLIQUÉES (une clé "dedupeKey" évite les doublons).
+  Il n'y a PAS de SMS (remplacés par ces notifications in-app + WhatsApp).
+
+
+================================================================================
+9. AVIS CLIENTS
+================================================================================
+
+AVIS SUR PRODUIT
+  Un client peut noter/commenter un PRODUIT seulement après une COMMANDE LIVRÉE
+  (achat vérifié). La note moyenne s'affiche sur la fiche produit.
+
+AVIS SUR SERVICE / ÉVÉNEMENT
+  Depuis "Mes événements", un client donne son avis sur un événement TERMINÉ
+  (démarche volontaire, pas automatique). La note moyenne s'affiche sur la fiche
+  service (sans les commentaires détaillés côté public).
+
+MODÉRATION
+  TOUS les avis (produits et événements) passent par la MODÉRATION ADMIN
+  (statut EN_ATTENTE). L'admin approuve ou masque depuis /admin/avis. Seuls les
+  avis approuvés comptent dans la note moyenne et s'affichent.
+
+
+================================================================================
+10. ESPACE ADMIN — VUE D'ENSEMBLE
+================================================================================
+
+Accès : /admin (protégé, réservé au rôle ADMIN). Menu latéral organisé en
+sections : Tableau de bord, Catalogue, Ventes, Relation client, Contenu.
+
+TABLEAU DE BORD (/admin)
+  KPIs du jour : commandes, chiffre d'affaires, messages non traités,
+  planifications en attente, etc.
+
+RECHERCHE GLOBALE (barre en haut du back-office)
+  Un seul champ cherche à la fois : produits, clients, commandes, services,
+  articles de blog. (Avant, ce champ était décoratif ; il est maintenant
+  fonctionnel.)
+
+ALERTES DE STOCK
+  Un modal d'alerte (produits en RUPTURE + BIENTÔT ÉPUISÉ) s'affiche à la
+  connexion admin (une fois par session) et à l'arrivée "libre" sur
+  /admin/produits. Cliquer un produit dans l'alerte surligne sa ligne dans la
+  liste. Le modal NE surgit PAS par-dessus un dialogue produit ouvert (quand on
+  arrive pour éditer un produit précis).
+
+
+================================================================================
+11. ESPACE ADMIN — CATALOGUE
+================================================================================
+
+PRODUITS (/admin/produits)
+  Créer / modifier / archiver / supprimer des produits (photos, prix, stock,
+  catégorie). Filtres par type (puces). Liste avec image, catégorie, prix,
+  stock, statut, et colonne ACTIONS (modifier = crayon, supprimer = poubelle
+  rouge).
+  CRÉATION EN 2 ÉTAPES : cliquer "Ajouter un produit" ouvre d'abord un choix du
+  TYPE de produit :
+    - STANDARD : produit classique (un prix, un stock).
+    - DÉTAILLÉ : produit ballons (voir section 16).
+  Selon le type choisi, le formulaire adapté s'affiche.
+
+CATÉGORIES (/admin/categories)
+  Gérer les catégories (nom, slug, image, ordre, statut actif/masqué).
+  LIMITE : 20 catégories maximum (bouton "Nouvelle catégorie" grisé au-delà,
+  et refus côté serveur).
+
+STOCK (/admin/stock)
+  Inventaire des produits (stock, seuil d'alerte) + HISTORIQUE DES MOUVEMENTS.
+  Le bouton "Mouvement de stock" (ou "Ajuster" sur une ligne) ouvre une fenêtre
+  avec 3 TYPES DE MOUVEMENT (menu déroulant) :
+    - ENTRÉE (IN)      : réassort -> AJOUTE au stock (+). Ex : 8 + 10 = 18.
+    - SORTIE (OUT)     : perte/casse -> RETIRE du stock (−). Ex : 18 − 3 = 15.
+    - AJUSTEMENT (=)   : inventaire -> REMPLACE le stock par la valeur exacte
+                         saisie (ce n'est pas un ajout). Ex : on entre 12 -> le
+                         stock DEVIENT 12.
+  Un bouton "?" (Comment ça marche) explique ces 3 types avec exemples.
+  Les BALLONS n'apparaissent PAS ici : leur stock se règle par couleur et taille
+  dans "Modifier le produit" (bouton "Gérer par couleur" renvoie à l'édition).
+  Chaque mouvement est tracé (type, quantité, stock après, date/heure).
+
+FOURNISSEURS (/admin/fournisseurs)
+  Gérer les fournisseurs (nom, contact, téléphone, email). Colonne Actions.
+
+SERVICES (/admin/services)
+  Créer/gérer les prestations de décoration (nom, description, photos, tarif,
+  options).
+
+
+================================================================================
+12. ESPACE ADMIN — VENTES
+================================================================================
+
+COMMANDES (/admin/commandes, /admin/commandes/:id)
+  Voir toutes les commandes, filtrer par statut, voir DATE + HEURE, mettre à
+  jour le statut. Rappel : impossible de passer LIVRÉ sans paiement CONFIRMÉ.
+
+PLANIFICATIONS (/admin/planification)
+  Voir les demandes d'événements avec DATE + HEURE DU DÉPÔT de la demande.
+  Filtres par statut (Toutes, À chiffrer, En attente client, Acceptées,
+  Refusées, Confirmées, En cours, Terminées, Annulées).
+  RECHERCHE CÔTÉ SERVEUR : la recherche porte sur TOUTE la base (pas seulement
+  la page affichée). Actions : envoyer un devis, confirmer, refuser. Rappel :
+  impossible de passer TERMINÉ sans paiement CONFIRMÉ.
+
+PAIEMENTS (/admin/paiements)
+  Tableau des transactions. En haut : total ENCAISSÉ et nombre EN ATTENTE.
+  Colonnes : date, commande, client, MOYEN (badge Espèces / En ligne), TYPE
+  (Total/Acompte/Solde), montant, statut, ACTION.
+  Actions selon le cas :
+    - Paiement en ligne EN_ATTENTE  -> "Confirmer"
+    - Paiement ESPÈCES EN_ATTENTE   -> "Marquer encaissé"
+    - Paiement CONFIRMÉ             -> "Rembourser"
+  Filtres : Tous modes / En ligne / Espèces.
+
+ZONES DE LIVRAISON (/admin/zones-livraison)
+  En haut : réglage du PRIX D'1 L D'ESSENCE (recalcule toutes les zones d'un
+  coup) + bouton "?" d'explication. Tableau des zones : nom (+ variantes),
+  tarif de base, litres, TARIF CALCULÉ (le prix réellement facturé, borné aux
+  paliers), statut, colonne Actions (modifier / supprimer).
+  Possibilité d'importer une grille de zones par défaut (Cotonou / Calavi).
+
+PROMOTIONS (/admin/promotions)
+  Créer des codes promo / offres spéciales.
+
+
+================================================================================
+13. ESPACE ADMIN — RELATION CLIENT
+================================================================================
+
+MESSAGES (/admin/messages)
+  Répondre aux clients depuis un seul endroit (chat temps réel, voir section 8).
+
+CLIENTS (/admin/clients)
+  Liste des clients : contact, date d'inscription, statut (Actif / Désactivé),
+  bouton pour désactiver/réactiver un compte. Historique consultable.
+
+AVIS (/admin/avis)
+  Modérer les avis (produits et événements) : approuver ou masquer. Voir
+  section 9.
+
+
+================================================================================
+14. ESPACE ADMIN — CONTENU
+================================================================================
+
+BLOG (/admin/blog)
+  CRUD complet des articles de blog (créer, modifier, supprimer). Remplace
+  l'ancienne page "Bientôt disponible".
+
+
+================================================================================
+15. RÈGLES MÉTIER IMPORTANTES (À RETENIR ABSOLUMENT)
+================================================================================
+
+STOCK
+  - Le stock est RÉSERVÉ (décrémenté) au moment de la COMMANDE, pas à l'ajout
+    au panier, pas à la livraison.
+  - Si la commande est ANNULÉE, le stock est RESTAURÉ (une seule fois).
+  - Ballons : stock géré par couleur ET par taille (voir section 16).
+
+PAIEMENT
+  - Montants toujours calculés/vérifiés par le SERVEUR (jamais imposés par le
+    client).
+  - Espèces = trace CASH en attente ; l'admin confirme l'encaissement.
+  - Pas de LIVRÉ (commande) ni de TERMINÉ (événement) sans paiement CONFIRMÉ.
+
+ÉVÉNEMENTS
+  - Devis envoyé par l'admin -> accepté par le client -> acompte 30 % ->
+    CONFIRMÉ -> solde -> TERMINÉ.
+  - Montants d'acompte/solde dérivés du devis, côté serveur.
+
+COMPTE
+  - Obligatoire pour acheter/payer/favori/chat/planifier.
+  - Token de session : 24 h.
+  - Reset mot de passe uniquement via 2FA.
+
+INTERFACE (règles projet)
+  - JAMAIS de boîtes de dialogue natives du navigateur (confirm/alert) : on
+    utilise toujours une fenêtre de confirmation stylée LUNARIA.
+  - JAMAIS d'emojis/stickers décoratifs : projet professionnel. On utilise des
+    icônes SVG ou des symboles sobres (● ✓ ★ ×).
+  - Tableaux admin : colonnes équilibrées, colonne d'actions toujours titrée
+    "Actions", boutons modifier/supprimer espacés (poubelle en rouge).
+
+
+================================================================================
+16. CAS PARTICULIER : LES BALLONS (PRODUIT « DÉTAILLÉ »)
+================================================================================
+
+Un ballon est un produit de TYPE "DÉTAILLÉ" (anciennement appelé "Ballons" dans
+l'admin). Il se vend À LA DOUZAINE, avec CHOIX DES COULEURS.
+
+CÔTÉ CLIENT (fiche produit ballon)
+  - Choix de la TAILLE. La description peut varier selon la taille.
+  - Choix des COULEURS, avec le STOCK VISIBLE PAR COULEUR : le client sait
+    quelle couleur est disponible.
+  - Une carte "Composez votre douzaine" (repliable) permet de répartir les
+    couleurs. Un bouton "+12" ajoute une douzaine d'un coup (au lieu de cliquer
+    12 fois). Le client peut aussi incrémenter à l'unité.
+  - Le prix s'affiche "À partir de X F" (on n'affiche pas de fourchette de prix,
+    jugée peu professionnelle). Le prix minimum est déterminé dès la création du
+    produit dans le formulaire "Détaillé".
+
+CÔTÉ ADMIN (création/édition d'un ballon)
+  - Le stock est saisi PAR COULEUR × PAR TAILLE (en douzaines). C'est la SOURCE
+    DE VÉRITÉ. Le stock global du produit est DÉRIVÉ (somme des stocks par
+    couleur/taille) et recalculé côté serveur à chaque création/modification.
+  - Un sélecteur de couleur "façon Windows" permet de choisir/ajouter des
+    couleurs (couleurs de base + personnalisées, carré de teinte, luminosité,
+    HSL/RGB, OK/Annuler). Suppression d'une couleur par clic droit.
+  - La grille de stock par couleur défile horizontalement s'il y a beaucoup de
+    couleurs.
+
+À la COMMANDE, le stock de la/les couleur(s) choisie(s) est décrémenté côté
+serveur ; à l'ANNULATION, il est restauré.
+
+
+================================================================================
+17. SÉCURITÉ
+================================================================================
+
+Un audit de sécurité a été mené, avec ces protections en place :
+  - Le backend est la SEULE autorité : prix de commande recalculés, montants de
+    paiement dérivés de la commande/du devis (jamais du client).
+  - Pas d'escalade de privilèges : un client ne peut pas se donner le rôle admin
+    (route /users/me protégée).
+  - Anti-IDOR sur le chat : on ne peut pas lire les messages d'un autre.
+  - Anti-injection NoSQL, protection contre le "path traversal" à l'upload.
+  - En-têtes de sécurité (helmet).
+  - Emails normalisés (évite les doublons/échecs de connexion).
+  - 2FA disponible (Google Authenticator).
+  - Jeton de session limité à 24 h ; renouvellement coordonné.
+
+SECRETS (ne jamais mettre dans le code / GitHub) :
+  - Clés KKiaPay (surtout la clé secrète), secrets JWT, identifiants de base de
+    données, etc. -> uniquement dans les variables d'environnement (.env,
+    Railway, Vercel). Certains fichiers de notes sensibles sont protégés par
+    .gitignore.
+
+
+================================================================================
+18. CE QUI EST CODÉ MAIS DÉSACTIVÉ (EN SOMMEIL)
+================================================================================
+
+QR CODE D'ENCAISSEMENT ESPÈCES (désactivé, à réactiver plus tard)
+  Un système avait été développé : à une commande/un acompte payé en espèces,
+  un QR code est généré ; l'admin le scanne en boutique (page /admin/encaisser/
+  :token) pour confirmer l'encaissement, sans risque d'erreur.
+  Il est actuellement DÉSACTIVÉ (mis en commentaire) : on utilise le simple
+  bouton "Marquer encaissé". Les composants et les endpoints backend sont
+  CONSERVÉS INTACTS et pourront être réactivés en décommentant. Le BLOCAGE
+  (pas de LIVRÉ/TERMINÉ sans paiement confirmé) reste ACTIF.
+
+EMAILS TRANSACTIONNELS (désactivés)
+  Emails de bienvenue, reçu de paiement, panier abandonné : codés (via Brevo)
+  mais DÉSACTIVÉS par un interrupteur (MAIL_ENABLED). À réactiver sur demande.
+  Aujourd'hui, les confirmations passent par les notifications in-app.
+
+AUTRES CHOIX (non retenus à ce jour)
+  - SMS (remplacés par notifications in-app + WhatsApp).
+  - Mode sombre, pop-up d'offre de bienvenue : pas mis en place.
+  - Rôle "livreur" séparé : la livraison est gérée côté admin.
+
+
+================================================================================
+19. HÉBERGEMENT & MISE EN PRODUCTION
+================================================================================
+
+DÉPLOIEMENT
+  - Le code est sur GitHub. Un "git push" déclenche automatiquement (via
+    webhooks) :
+      * VERCEL  -> rebuild du FRONTEND (le site).
+      * RAILWAY -> rebuild du BACKEND (l'API).
+  - En cas de panne GitHub, le front peut être déployé en direct via Vercel CLI
+    depuis la racine du projet.
+  - Toujours vérifier localement que le build passe (npm run build) avant de
+    pousser, sinon Vercel échoue et garde l'ancienne version.
+
+VARIABLES D'ENVIRONNEMENT (exemples)
+  - VITE_API_URL (front) : adresse de l'API.
+  - FRONTEND_URL, CORS, secrets JWT, clés KKiaPay, MongoDB, Cloudinary
+    (backend). MAIL_ENABLED pour (dé)activer les emails.
+
+BASE DE DONNÉES
+  - MongoDB Atlas. NE PAS re-seed en production (cela effacerait/écraserait les
+    vraies données et pourrait créer des références orphelines).
+
+À FAIRE AU PASSAGE EN LIVE (rappels)
+  - Activer KKiaPay en mode "Live" (KYC marchand, frais éventuels à charge du
+    marchand, clés Live).
+  - Vérifier secrets JWT, variables d'env, ne pas re-seed.
+  - Réactiver les emails si souhaité (MAIL_ENABLED).
+
+
+================================================================================
+                                 FIN DU DOCUMENT
+================================================================================

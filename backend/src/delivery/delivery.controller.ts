@@ -43,8 +43,11 @@ export class DeliveryController {
 
   // ─── Client ───────────────────────────────────────────────────
   @Post('confirm/:orderId')
-  confirmReception(@Param('orderId') orderId: string) {
-    return this.deliveryService.confirmReception(orderId);
+  confirmReception(
+    @Param('orderId') orderId: string,
+    @CurrentUser() user: UserDocument,
+  ) {
+    return this.deliveryService.confirmReception(orderId, String(user._id));
   }
 
   // ─── Admin ────────────────────────────────────────────────────

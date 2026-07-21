@@ -404,9 +404,19 @@ export class PaymentsService {
    * KKiaPay pour confirmer le statut ET le montant : on ne se fie jamais au
    * front. Le montant vérifié doit correspondre au montant attendu en base.
    */
-  async verifyKkiapay(paymentId: string, transactionId: string) {
+  async verifyKkiapay(
+    paymentId: string,
+    transactionId: string,
+    userId?: string,
+  ) {
     const payment = await this.paymentModel.findById(paymentId);
     if (!payment) throw new NotFoundException('Paiement introuvable');
+
+    // Défense en profondeur : le client ne peut vérifier que SON paiement (la
+    // vérif KKiaPay + contrôle du montant restent la sécurité principale, mais
+    // on évite qu'un client manipule le paiement d'un autre).
+    if (userId && String(payment.client) !== userId)
+      throw new ForbiddenException('Accès refusé');
 
     // Idempotence : si déjà confirmé, on renvoie l'état courant sans re-vérifier.
     if (payment.status === 'CONFIRME') return payment;

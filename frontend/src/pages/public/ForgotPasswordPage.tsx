@@ -42,7 +42,9 @@ export default function ForgotPasswordPage() {
 
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (newPassword.length < 6) { setError('Mot de passe trop court (6 caractères min.)'); return }
+    if (newPassword.length < 8 || !/(?=.*[A-Za-z])(?=.*\d)/.test(newPassword)) {
+      setError('Mot de passe : 8 caractères min., avec au moins une lettre et un chiffre.'); return
+    }
     setLoading(true); setError('')
     try {
       await authService.resetPassword(resetToken, newPassword)
@@ -109,7 +111,7 @@ export default function ForgotPasswordPage() {
               <div>
                 <label style={lbl}>Nouveau mot de passe</label>
                 <div style={{ position: 'relative' }}>
-                  <input type={showPwd ? 'text' : 'password'} autoComplete="new-password" required minLength={6} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="field" placeholder="••••••••" style={{ paddingRight: 44 }} />
+                  <input type={showPwd ? 'text' : 'password'} autoComplete="new-password" required minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="field" placeholder="••••••••" style={{ paddingRight: 44 }} />
                   <button type="button" onClick={() => setShowPwd(!showPwd)} aria-label={showPwd ? 'Masquer' : 'Afficher'} style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}>
                     <Icon name="eye" size={17} color="var(--muted-2)" />
                   </button>

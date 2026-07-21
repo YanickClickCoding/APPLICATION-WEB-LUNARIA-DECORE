@@ -134,15 +134,22 @@ export class NotificationsService {
     return { ok: true };
   }
 
-  async markRead(id: string) {
-    return this.notifModel.findByIdAndUpdate(
-      id,
+  /**
+   * Marque une notif lue — SCOPÉE au propriétaire : on filtre aussi sur `user`
+   * pour qu'un client ne puisse pas toucher la notif d'un autre en devinant l'id
+   * (les ObjectId Mongo sont partiellement prédictibles). Renvoie null si la
+   * notif n'existe pas OU n'appartient pas à l'utilisateur.
+   */
+  async markRead(id: string, userId: string) {
+    return this.notifModel.findOneAndUpdate(
+      { _id: id, user: userId },
       { isRead: true, readAt: new Date() },
       { new: true },
     );
   }
 
-  remove(id: string) {
-    return this.notifModel.findByIdAndDelete(id);
+  /** Supprime une notif — SCOPÉE au propriétaire (même raison que markRead). */
+  remove(id: string, userId: string) {
+    return this.notifModel.findOneAndDelete({ _id: id, user: userId });
   }
 }

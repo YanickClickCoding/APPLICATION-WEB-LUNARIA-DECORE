@@ -19,6 +19,14 @@ import { MailService } from '../mail/mail.service';
 
 const TOTP_ISSUER = 'LUNARIA';
 
+/**
+ * Hash bcrypt factice, calculé une fois. Sert à effectuer une comparaison
+ * bcrypt même quand aucun compte ne correspond, pour que le temps de réponse
+ * du login ne révèle pas si un email/téléphone existe (anti-énumération par
+ * timing).
+ */
+const DUMMY_HASH = bcrypt.hashSync('anti-timing-enumeration-placeholder', 10);
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -75,11 +83,19 @@ export class AuthService {
     const email = this.normalizeEmail(dto.email);
     const filter = email ? { email } : { phone: dto.phone };
     const user = await this.userModel.findOne(filter);
-    if (!user) throw new UnauthorizedException('Identifiants incorrects');
-    if (!user.isActive) throw new UnauthorizedException('Compte désactivé');
 
-    const valid = await bcrypt.compare(dto.password, user.password);
-    if (!valid) throw new UnauthorizedException('Identifiants incorrects');
+    // On compare TOUJOURS un mot de passe (contre un hash factice si le compte
+    // n'existe pas) : temps de réponse constant → pas d'énumération par timing.
+    const valid = await bcrypt.compare(dto.password, user?.password ?? DUMMY_HASH);
+
+    // Message identique « compte inexistant » et « mauvais mot de passe » : un
+    // attaquant sans le bon mot de passe ne peut pas distinguer les deux cas.
+    if (!user || !valid)
+      throw new UnauthorizedException('Identifiants incorrects');
+
+    // « Compte désactivé » n'est révélé qu'APRÈS validation du mot de passe
+    // (donc uniquement au véritable propriétaire du compte).
+    if (!user.isActive) throw new UnauthorizedException('Compte désactivé');
 
     if (user.twoFactorEnabled) {
       if (!dto.twoFactorCode) {

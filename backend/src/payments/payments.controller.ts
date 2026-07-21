@@ -46,11 +46,13 @@ export class PaymentsController {
   @UseGuards(JwtAuthGuard)
   @Post('kkiapay/verify')
   verifyKkiapay(
+    @CurrentUser() user: UserDocument,
     @Body() body: { paymentId: string; transactionId: string },
   ) {
     return this.paymentsService.verifyKkiapay(
       body.paymentId,
       body.transactionId,
+      String(user._id),
     );
   }
 

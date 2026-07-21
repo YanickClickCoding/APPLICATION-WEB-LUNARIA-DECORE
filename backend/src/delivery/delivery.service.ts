@@ -89,7 +89,24 @@ export class DeliveryService {
     return delivery.save();
   }
 
-  async confirmReception(orderId: string) {
+  /**
+   * Le client confirme la réception de SA commande. On vérifie que la commande
+   * liée lui appartient (via le champ `client` de l'Order populé) : sans ce
+   * contrôle, n'importe quel client connecté pouvait marquer LIVRÉE la livraison
+   * d'un autre en devinant l'orderId (IDOR). Lecture en `.lean()` pour l'unique
+   * fin de contrôle, puis mise à jour ciblée.
+   */
+  async confirmReception(orderId: string, userId: string) {
+    const existing = await this.deliveryModel
+      .findOne({ order: orderId })
+      .populate('order', 'client')
+      .lean();
+    if (!existing) throw new NotFoundException('Livraison introuvable');
+    const ownerId = String(
+      (existing.order as unknown as { client?: unknown })?.client ?? '',
+    );
+    if (ownerId !== userId) throw new ForbiddenException();
+
     return this.deliveryModel.findOneAndUpdate(
       { order: orderId },
       {

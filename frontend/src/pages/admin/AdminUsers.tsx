@@ -31,7 +31,8 @@ function AddClientForm({ onClose }: { onClose: () => void }) {
     },
   })
 
-  const valid = form.firstName && form.lastName && form.phone && form.password.length >= 6
+  const valid = form.firstName && form.lastName && form.phone
+    && form.password.length >= 8 && /(?=.*[A-Za-z])(?=.*\d)/.test(form.password)
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Ajouter un client"

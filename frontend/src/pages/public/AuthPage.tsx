@@ -82,7 +82,9 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
   // s'active plus tard depuis l'espace compte — on ne l'impose plus ici.
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (form.password.length < 6) { setError('Mot de passe trop court (6 caractères min.)'); return }
+    if (form.password.length < 8 || !/(?=.*[A-Za-z])(?=.*\d)/.test(form.password)) {
+      setError('Mot de passe : 8 caractères min., avec au moins une lettre et un chiffre.'); return
+    }
     setLoading(true); setError('')
     try {
       const { data } = await authService.register({
@@ -208,7 +210,7 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
                     <div>
                       <label style={lbl}>Mot de passe</label>
                       <div style={{ position: 'relative' }}>
-                        <input type={showPwd ? 'text' : 'password'} autoComplete="new-password" required minLength={6} value={form.password} onChange={(e) => set('password', e.target.value)} className="field" placeholder="••••••••" style={{ paddingRight: 44 }} />
+                        <input type={showPwd ? 'text' : 'password'} autoComplete="new-password" required minLength={8} value={form.password} onChange={(e) => set('password', e.target.value)} className="field" placeholder="••••••••" style={{ paddingRight: 44 }} />
                         <button type="button" onClick={() => setShowPwd(!showPwd)} aria-label={showPwd ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}>
                           <Icon name="eye" size={17} color="var(--muted-2)" />
                         </button>

@@ -41,12 +41,12 @@ export class NotificationsController {
   }
 
   @Patch(':id/read')
-  markRead(@Param('id') id: string) {
-    return this.notificationsService.markRead(id);
+  markRead(@CurrentUser() user: UserDocument, @Param('id') id: string) {
+    return this.notificationsService.markRead(id, String(user._id));
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.notificationsService.remove(id);
+  remove(@CurrentUser() user: UserDocument, @Param('id') id: string) {
+    return this.notificationsService.remove(id, String(user._id));
   }
 }
