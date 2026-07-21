@@ -29,6 +29,7 @@ export default function AdminStock() {
   const [error, setError] = useState<string | null>(null)
 
   const [modalOpen, setModalOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
   const [form, setForm] = useState({ product: '', type: 'IN' as 'IN' | 'OUT' | 'ADJUST', quantity: '1', reason: '' })
   const [search, setSearch] = useState('')
 
@@ -94,9 +95,24 @@ export default function AdminStock() {
           <h1 className="display" style={{ fontSize: 36, margin: 0 }}>Gestion du stock</h1>
           <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>{products.length} produit{products.length > 1 ? 's' : ''} · {lowStock.length} en alerte</div>
         </div>
-        <button className="btn btn-primary" onClick={() => openMovement()} style={{ whiteSpace: 'nowrap' }}>
-          <Icon name="plus" size={17} color="#fff" /> Mouvement de stock
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <button
+            type="button"
+            onClick={() => setHelpOpen(true)}
+            aria-label="Comment ça marche ?"
+            title="Comment ça marche ?"
+            style={{
+              width: 34, height: 34, borderRadius: '50%',
+              border: '1px solid var(--line-2)', background: 'var(--paper)', color: 'var(--coral)',
+              fontSize: 16, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+            }}
+          >
+            ?
+          </button>
+          <button className="btn btn-primary" onClick={() => openMovement()} style={{ whiteSpace: 'nowrap' }}>
+            <Icon name="plus" size={17} color="#fff" /> Mouvement de stock
+          </button>
+        </div>
       </div>
 
       <div style={{ position: 'relative', maxWidth: 360, marginBottom: 18 }}>
@@ -213,6 +229,65 @@ export default function AdminStock() {
             <div style={{ padding: '16px 24px', borderTop: '1px solid var(--line-2)', display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
               <button className="btn btn-ghost" onClick={() => setModalOpen(false)}>Annuler</button>
               <button className="btn btn-primary" onClick={onSave} disabled={loading || !form.product || !form.quantity}>{loading ? 'En cours…' : 'Enregistrer'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Aide : les 3 types de mouvement de stock */}
+      {helpOpen && (
+        <div role="dialog" aria-modal="true" aria-label="Aide mouvements de stock" onClick={() => setHelpOpen(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(43,20,36,.55)', zIndex: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 560, maxHeight: '92vh', background: 'var(--paper)', borderRadius: 'var(--r-lg)', border: '1px solid var(--line-2)', boxShadow: 'var(--sh-lg)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+            <div style={{ padding: '18px 24px', borderBottom: '1px solid var(--line-2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
+              <h2 className="display" style={{ fontSize: 24, margin: 0 }}>Comment ça marche&nbsp;?</h2>
+              <button onClick={() => setHelpOpen(false)} className="btn btn-ghost btn-sm">Fermer</button>
+            </div>
+
+            <div style={{ padding: 24, overflowY: 'auto', fontSize: 14, lineHeight: 1.6, color: 'var(--ink)' }}>
+              <p style={{ margin: '0 0 16px' }}>
+                Le bouton <strong>«&nbsp;Mouvement de stock&nbsp;»</strong> sert à corriger la quantité d'un produit. Un seul bouton, mais <strong>trois types de mouvement</strong> à choisir dans le menu déroulant selon la situation&nbsp;:
+              </p>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, margin: '0 0 20px' }}>
+                <div style={{ background: 'rgba(62,196,122,.08)', border: '1px solid rgba(62,196,122,.25)', borderRadius: 'var(--r-md)', padding: '14px 16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                    <span className="tag" style={{ background: 'var(--ivory-2)', color: '#3ec47a', fontWeight: 700 }}>Entrée</span>
+                    <strong>Réassort&nbsp;— on reçoit de la marchandise</strong>
+                  </div>
+                  <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>
+                    <strong>Ajoute</strong> la quantité au stock actuel. Ex.&nbsp;: le stock est à 8, vous entrez 10 en Entrée → le stock passe à <strong>18</strong>. (<span style={{ color: '#3ec47a', fontWeight: 700 }}>+</span> dans l'historique.)
+                  </div>
+                </div>
+
+                <div style={{ background: 'rgba(255,45,142,.06)', border: '1px solid rgba(255,45,142,.22)', borderRadius: 'var(--r-md)', padding: '14px 16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                    <span className="tag" style={{ background: 'var(--ivory-2)', color: 'var(--coral)', fontWeight: 700 }}>Sortie</span>
+                    <strong>Perte, casse, retrait manuel</strong>
+                  </div>
+                  <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>
+                    <strong>Retire</strong> la quantité du stock actuel. Ex.&nbsp;: le stock est à 18, 3 articles cassés en Sortie → le stock passe à <strong>15</strong>. (<span style={{ color: 'var(--coral)', fontWeight: 700 }}>−</span> dans l'historique.)
+                  </div>
+                </div>
+
+                <div style={{ background: 'var(--gold-soft, #fbf1dc)', border: '1px solid rgba(196,150,40,.3)', borderRadius: 'var(--r-md)', padding: '14px 16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                    <span className="tag" style={{ background: 'var(--paper)', color: 'var(--gold)', fontWeight: 700 }}>Ajustement</span>
+                    <strong>Inventaire&nbsp;— on connaît la quantité réelle exacte</strong>
+                  </div>
+                  <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>
+                    <strong>Remplace</strong> le stock par la valeur que vous saisissez (ce n'est pas un ajout). Ex.&nbsp;: après comptage réel il reste 12 → vous entrez 12 en Ajustement, le stock <strong>devient 12</strong> peu importe sa valeur avant. (<span style={{ color: 'var(--gold)', fontWeight: 700 }}>=</span> dans l'historique.)
+                  </div>
+                </div>
+              </div>
+
+              <p style={{ fontSize: 13.5, color: 'var(--muted)', margin: 0, display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                <Icon name="spark" size={16} color="var(--gold)" style={{ flexShrink: 0, marginTop: 2 }} />
+                <span>Chaque mouvement est tracé dans <strong>«&nbsp;Historique des mouvements&nbsp;»</strong> en bas de page, avec le type, la quantité et le stock obtenu après. Les <strong>ballons</strong> ne passent pas par ici&nbsp;: leur stock se règle par couleur et par taille dans «&nbsp;Modifier le produit&nbsp;» (bouton «&nbsp;Gérer par couleur&nbsp;»).</span>
+              </p>
+            </div>
+
+            <div style={{ padding: '16px 24px', borderTop: '1px solid var(--line-2)', display: 'flex', justifyContent: 'flex-end', flexShrink: 0 }}>
+              <button className="btn btn-primary" onClick={() => setHelpOpen(false)}>J'ai compris</button>
             </div>
           </div>
         </div>
