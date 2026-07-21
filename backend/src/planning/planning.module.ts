@@ -6,6 +6,7 @@ import {
   DecorationPlanning,
   PlanningSchema,
 } from '../common/schemas/planning.schema';
+import { User, UserSchema } from '../common/schemas/user.schema';
 import { AuthModule } from '../auth/auth.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { MessagingModule } from '../messaging/messaging.module';
@@ -14,6 +15,7 @@ import { MessagingModule } from '../messaging/messaging.module';
   imports: [
     MongooseModule.forFeature([
       { name: DecorationPlanning.name, schema: PlanningSchema },
+      { name: User.name, schema: UserSchema },
     ]),
     AuthModule,
     NotificationsModule,

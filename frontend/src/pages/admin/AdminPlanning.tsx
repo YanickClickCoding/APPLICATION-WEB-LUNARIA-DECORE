@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
 import api from '@/services/api'
 import { useToastStore } from '@/stores/useToastStore'
 import type { DecorationPlanning, PlanningStatus } from '@/types'
 import { clickable } from '@/hooks/useClickable'
+import { useDebounce } from '@/hooks/useDebounce'
 import Pagination from '@/components/admin/Pagination'
 
 const fmt = (n?: number) => (n != null ? n.toLocaleString('fr-FR') + ' F' : '—')
@@ -193,23 +194,23 @@ export default function AdminPlanning() {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
 
+  // Recherche envoyée au SERVEUR (sur toute la base, pas seulement la page
+  // affichée) : 300 ms après la dernière frappe.
+  const debouncedSearch = useDebounce(search, 300)
+  // Un nouveau terme de recherche renvoie à la page 1.
+  useEffect(() => { setPage(1) }, [debouncedSearch])
+
   const { data, isLoading } = useQuery({
-    queryKey: ['admin-plannings', statusFilter, page],
-    queryFn: () => api.get('/planning/admin/all', { params: { page, limit: PAGE_SIZE, status: statusFilter || undefined } }).then((r) => r.data),
+    queryKey: ['admin-plannings', statusFilter, debouncedSearch, page],
+    queryFn: () => api.get('/planning/admin/all', { params: { page, limit: PAGE_SIZE, status: statusFilter || undefined, search: debouncedSearch || undefined } }).then((r) => r.data),
   })
 
   if (selectedId) return <PlanningDetail id={selectedId} onBack={() => setSelectedId(null)} />
 
-  const allRows: DecorationPlanning[] = data?.data ?? []
+  const rows: DecorationPlanning[] = data?.data ?? []
   const total: number = data?.total ?? 0
   const totalPages: number = data?.totalPages ?? 1
   const applyFilter = (v: string) => { setStatusFilter(v); setPage(1) }
-  // Recherche live sur la page courante : n° de planning, client, type d'événement.
-  const q = search.trim().toLowerCase()
-  const rows = !q ? allRows : allRows.filter((p) => {
-    const who = `${p.client?.firstName ?? ''} ${p.client?.lastName ?? ''}`.toLowerCase()
-    return (p.planningNumber ?? '').toLowerCase().includes(q) || who.includes(q) || (p.eventType ?? '').toLowerCase().includes(q)
-  })
 
   return (
     <div className="lun-admin-page">

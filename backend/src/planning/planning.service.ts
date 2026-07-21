@@ -10,6 +10,7 @@ import {
   DecorationPlanning,
   PlanningDocument,
 } from '../common/schemas/planning.schema';
+import { User, UserDocument } from '../common/schemas/user.schema';
 import { NotificationsService } from '../notifications/notifications.service';
 import { MessagingGateway } from '../messaging/messaging.gateway';
 import { CreatePlanningDto } from './dto/create-planning.dto';
@@ -19,6 +20,7 @@ export class PlanningService {
   constructor(
     @InjectModel(DecorationPlanning.name)
     private planningModel: Model<PlanningDocument>,
+    @InjectModel(User.name) private userModel: Model<UserDocument>,
     private notifications: NotificationsService,
     private gateway: MessagingGateway,
   ) {}
@@ -71,8 +73,28 @@ export class PlanningService {
     return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
   }
 
-  async findAll(page = 1, limit = 20, status?: string) {
-    const query = status ? { status } : {};
+  async findAll(page = 1, limit = 20, status?: string, search?: string) {
+    const query: Record<string, unknown> = status ? { status } : {};
+
+    // Recherche serveur (sur TOUTE la base, pas seulement la page affichée) :
+    // n° de planning, type d'événement, ou nom/prénom du client.
+    const q = (search ?? '').trim();
+    if (q) {
+      const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      // Le client est une référence → on trouve d'abord les clients dont le nom
+      // matche, puis on cherche les plannings de ces clients OU dont le n°/type
+      // matche directement.
+      const clients = await this.userModel
+        .find({ $or: [{ firstName: rx }, { lastName: rx }] })
+        .select('_id');
+      const clientIds = clients.map((c) => c._id);
+      query.$or = [
+        { planningNumber: rx },
+        { eventType: rx },
+        ...(clientIds.length ? [{ client: { $in: clientIds } }] : []),
+      ];
+    }
+
     const skip = (page - 1) * limit;
     const total = await this.planningModel.countDocuments(query);
     const data = await this.planningModel
