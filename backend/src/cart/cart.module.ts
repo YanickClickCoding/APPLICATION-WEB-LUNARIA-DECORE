@@ -10,6 +10,7 @@ import {
 } from '../common/schemas/decoration-service.schema';
 import { AuthModule } from '../auth/auth.module';
 import { UsersModule } from '../users/users.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { UsersModule } from '../users/users.module';
     ]),
     AuthModule,
     UsersModule,
+    NotificationsModule,
   ],
   controllers: [CartController],
   providers: [CartService],

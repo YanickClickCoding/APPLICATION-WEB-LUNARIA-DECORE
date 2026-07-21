@@ -13,6 +13,7 @@ const TYPE_META: Record<string, { icon: string; color: string }> = {
   NOUVELLE_PLANIFICATION: { icon: 'cal', color: '#7b61ff' },
   NOUVEL_AVIS: { icon: 'star', color: '#f5a623' },
   NOUVEAU_CLIENT: { icon: 'user', color: '#2b9fd6' },
+  PANIER_ABANDONNE: { icon: 'cart', color: '#d98a00' },
   PAIEMENT_CONFIRME: { icon: 'card', color: '#2c9c5e' },
   COMMANDE_CONFIRMEE: { icon: 'cart', color: '#2c9c5e' },
   COMMANDE_LIVREE: { icon: 'truck', color: '#2c9c5e' },
@@ -33,6 +34,7 @@ const ADMIN_DEST: Record<string, string> = {
   NOUVEL_AVIS: '/admin/avis',
   NOUVEAU_CLIENT: '/admin/clients',
   NOUVEAU_MESSAGE: '/admin/messages',
+  PANIER_ABANDONNE: '/admin/clients',
 }
 // Destinations CLIENT par type d'événement.
 const CLIENT_DEST: Record<string, string> = {

@@ -268,6 +268,33 @@ export class PaymentsService {
       throw new BadRequestException('Montant invalide');
     }
 
+    // Anti-doublon : chaque ouverture du widget appelait initiate → une nouvelle
+    // trace EN_ATTENTE à CHAQUE clic (des dizaines de doublons pour une même
+    // commande jamais payée). On réutilise la trace EN_ATTENTE existante (même
+    // client + même commande/planification + KKIAPAY) au lieu d'en recréer une,
+    // comme le fait déjà le paiement cash. Le montant est resynchronisé au cas
+    // où il aurait changé entre deux tentatives.
+    const existing = await this.paymentModel.findOne({
+      client: userId,
+      order: dto.orderId ?? null,
+      planning: dto.planningId ?? null,
+      method: 'KKIAPAY',
+      status: 'EN_ATTENTE',
+    });
+    if (existing) {
+      if (Number(existing.amount) !== amount) {
+        existing.amount = amount;
+        await existing.save();
+      }
+      return {
+        paymentId: String(existing._id),
+        reference: existing.externalRef,
+        amount,
+        publicKey: this.config.get<string>('KKIAPAY_PUBLIC_KEY'),
+        sandbox: this.config.get('KKIAPAY_SANDBOX', 'true') !== 'false',
+      };
+    }
+
     const externalRef = `LUN-KKIA-${Date.now()}`;
     const payment = await this.paymentModel.create({
       client: userId,

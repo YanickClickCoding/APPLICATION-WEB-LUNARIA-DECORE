@@ -11,6 +11,7 @@ import {
 import { CartItemDto } from './dto/cart-item.dto';
 import { UsersService } from '../users/users.service';
 import { MailService } from '../mail/mail.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 /** Ligne de panier normalisée (références + quantité), avant persistance. */
 interface NormalizedItem {
@@ -33,6 +34,7 @@ export class CartService {
     private serviceModel: Model<DecorationServiceDocument>,
     private users: UsersService,
     private mail: MailService,
+    private notifications: NotificationsService,
   ) {}
 
   /** Renvoie le panier de l'utilisateur, peuplé et nettoyé des lignes orphelines. */
@@ -115,18 +117,20 @@ export class CartService {
     return this.getCart(userId);
   }
 
-  // ─── Relance « panier abandonné » ───────────────────────────────────
+  // ─── Panier abandonné : alerte l'admin (+ email client si activé) ────────
   /**
-   * Toutes les 15 min : relance (une seule fois) les paniers non vides,
-   * rattachés à un compte avec email, inactifs depuis ≥ 1h et ≤ 25h
-   * (au-delà on considère que c'est trop tard), et pas encore relancés.
+   * Toutes les 30 min : repère (une seule fois) les paniers non vides,
+   * rattachés à un compte, inactifs depuis ≥ 1h et ≤ 25h (au-delà, trop tard),
+   * et pas encore traités.
+   *
+   * Comportement voulu (budget email limité) : on NOTIFIE L'ADMIN via la cloche
+   * — l'admin relancera le client lui-même (email/WhatsApp manuel). L'email
+   * automatique au client n'est envoyé QUE si l'envoi d'emails est activé
+   * (MAIL_ENABLED) ; sinon on se contente de l'alerte admin. La notification
+   * admin ne dépend donc PAS de MAIL_ENABLED : elle fonctionne dès maintenant.
    */
   @Cron(CronExpression.EVERY_30_MINUTES)
   async sendAbandonedCartReminders(): Promise<void> {
-    // Fonctionnalité en place mais désactivée tant que l'envoi d'emails n'est
-    // pas activé (MAIL_ENABLED=true). On sort immédiatement sans toucher la base.
-    if (!this.mail.isEnabled()) return;
-
     const now = Date.now();
     const oneHourAgo = new Date(now - 1 * 60 * 60 * 1000);
     const cutoff = new Date(now - 25 * 60 * 60 * 1000);
@@ -143,14 +147,14 @@ export class CartService {
       .limit(100); // garde-fou : on traite par lots
 
     if (!carts.length) return;
-    this.logger.log(`Panier abandonné : ${carts.length} à relancer.`);
+    this.logger.log(`Panier abandonné : ${carts.length} à signaler.`);
 
     for (const cart of carts) {
       try {
         const user = await this.users
           .findById(String(cart.user))
           .catch(() => null);
-        if (!user?.email) continue;
+        if (!user) continue;
 
         const items = (cart.items as any[])
           .map((it) => {
@@ -169,19 +173,48 @@ export class CartService {
         }[];
         if (!items.length) continue;
 
-        await this.mail.sendAbandonedCart(user.email, {
-          firstName: user.firstName,
-          items,
-        });
+        const nbArticles = items.reduce((n, it) => n + (it.quantity || 1), 0);
+        const contact = user.phone || user.email || '';
 
-        // Marque comme relancé : ne sera plus jamais repris (sauf modif du panier).
+        // 1) Alerte ADMIN (toujours) : l'admin relance le client manuellement.
+        await this.notifications
+          .createForAdmins({
+            type: 'PANIER_ABANDONNE',
+            title: 'Panier abandonné',
+            body: `${user.firstName} ${user.lastName ?? ''} · ${nbArticles} article${nbArticles > 1 ? 's' : ''}${contact ? ` · ${contact}` : ''}`,
+            link: '/admin/clients',
+            data: {
+              userId: String(user._id),
+              cartId: String(cart._id),
+              items,
+            },
+            // Un seul rappel par panier abandonné (pas de spam si le panier
+            // reste inchangé d'un passage de cron à l'autre).
+            dedupeKey: `abandoned-cart:${String(cart._id)}`,
+          })
+          .catch((err) =>
+            this.logger.error(
+              `Alerte admin panier ${String(cart._id)} échouée : ${(err as Error).message}`,
+            ),
+          );
+
+        // 2) Email client : UNIQUEMENT si l'envoi d'emails est activé (budget).
+        //    Le code d'email est laissé intact, simplement conditionné.
+        if (this.mail.isEnabled() && user.email) {
+          await this.mail
+            .sendAbandonedCart(user.email, { firstName: user.firstName, items })
+            .catch(() => {});
+        }
+
+        // Marque comme traité : ne sera plus repris (sauf modification du panier,
+        // qui remet abandonedNotifiedAt à null → nouvelle alerte possible).
         await this.cartModel.updateOne(
           { _id: cart._id },
           { $set: { abandonedNotifiedAt: new Date() } },
         );
       } catch (err) {
         this.logger.error(
-          `Relance panier ${String(cart._id)} échouée : ${(err as Error).message}`,
+          `Traitement panier abandonné ${String(cart._id)} échoué : ${(err as Error).message}`,
         );
       }
     }
