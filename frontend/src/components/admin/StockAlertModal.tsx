@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
 import api from '@/services/api'
@@ -32,6 +32,7 @@ export default function StockAlertModal() {
   const { user } = useAuthStore()
   const isAdmin = user?.role === 'ADMIN'
   const { pathname } = useLocation()
+  const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
 
@@ -46,16 +47,22 @@ export default function StockAlertModal() {
   const lowStock = data?.lowStock ?? []
   const hasAlerts = outOfStock.length > 0 || lowStock.length > 0
 
+  // L'admin est arrivé sur /admin/produits pour une action ciblée (éditer un
+  // produit précis via ?edit=, ou surligner une ligne via ?highlight=) : on ne
+  // fait PAS surgir l'alerte par-dessus son dialogue d'édition (ex. « Gérer par
+  // couleur » depuis la page Stock ouvre le produit en édition).
+  const targetedAction = searchParams.has('edit') || searchParams.has('highlight')
+
   // Déclenche l'ouverture s'il y a des alertes :
   // - à la connexion / premier chargement admin : une fois par session ;
-  // - à chaque arrivée sur /admin/produits : systématiquement.
+  // - à chaque arrivée « libre » sur /admin/produits (sans action ciblée).
   useEffect(() => {
-    if (!isAdmin || !hasAlerts) return
+    if (!isAdmin || !hasAlerts || targetedAction) return
     const onProducts = pathname.startsWith('/admin/produits')
     const alreadySeen = sessionStorage.getItem(SEEN_KEY) === '1'
     if (onProducts || !alreadySeen) setOpen(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAdmin, hasAlerts, pathname])
+  }, [isAdmin, hasAlerts, pathname, targetedAction])
 
   const close = () => {
     sessionStorage.setItem(SEEN_KEY, '1')

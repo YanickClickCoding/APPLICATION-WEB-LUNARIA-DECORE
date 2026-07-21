@@ -230,7 +230,7 @@ export default function AdminPlanning() {
         ))}
       </div>
       <div className="lun-table" style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-lg)', overflow: 'hidden' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '140px 1.2fr 1fr 110px 130px 140px 40px', padding: '14px 24px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--line-2)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '135px 1fr 150px 150px 190px 130px 32px', padding: '14px 24px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--line-2)' }}>
           <span>Réf.</span><span>Client</span><span>Événement</span><span>Date</span><span>Budget</span><span>Statut</span><span></span>
         </div>
         {isLoading ? (
@@ -238,15 +238,15 @@ export default function AdminPlanning() {
         ) : rows.length === 0 ? (
           <div style={{ padding: '48px 24px', textAlign: 'center', color: 'var(--muted)' }}>Aucune demande {search ? 'pour cette recherche' : statusFilter ? 'pour ce filtre' : ''}.</div>
         ) : rows.map((p, i) => (
-          <div key={p._id} {...clickable(() => setSelectedId(p._id), `Planning ${p.planningNumber}`)} style={{ display: 'grid', gridTemplateColumns: '140px 1.2fr 1fr 110px 130px 140px 40px', alignItems: 'center', padding: '15px 24px', borderBottom: i < rows.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14, cursor: 'pointer' }}>
+          <div key={p._id} {...clickable(() => setSelectedId(p._id), `Planning ${p.planningNumber}`)} style={{ display: 'grid', gridTemplateColumns: '135px 1fr 150px 150px 190px 130px 32px', alignItems: 'center', padding: '15px 24px', borderBottom: i < rows.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14, cursor: 'pointer' }}>
             <span className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>{p.planningNumber}</span>
-            <span style={{ fontWeight: 600 }}>{p.client?.firstName} {p.client?.lastName?.[0]}.</span>
-            <span style={{ color: 'var(--muted)' }}>{p.eventType}</span>
+            <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.client?.firstName} {p.client?.lastName?.[0]}.</span>
+            <span style={{ color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.eventType}</span>
             <span style={{ fontSize: 13, lineHeight: 1.35 }}>
               {fmtDate(p.eventDate)}
-              <span style={{ display: 'block', fontSize: 11, color: 'var(--muted)' }}>Demande : {fmtDateTime(p.createdAt)}</span>
+              <span style={{ display: 'block', fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap' }}>Demande : {fmtDateTime(p.createdAt)}</span>
             </span>
-            <span style={{ fontSize: 13, fontWeight: 600 }}>{(p.budgetMin || p.budgetMax) ? `${fmt(p.budgetMin)}–${fmt(p.budgetMax)}` : '—'}</span>
+            <span style={{ fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap' }}>{(p.budgetMin || p.budgetMax) ? `${fmt(p.budgetMin)} – ${fmt(p.budgetMax)}` : '—'}</span>
             <span className="tag" style={{ background: 'var(--ivory-2)', color: STATUS_COLOR[p.status] ?? 'var(--muted)', fontWeight: 700, justifySelf: 'start' }}>● {STATUS_LABEL[p.status] ?? p.status}</span>
             <Icon name="chevr" size={16} color="var(--muted)" />
           </div>

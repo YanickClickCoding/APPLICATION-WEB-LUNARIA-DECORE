@@ -264,13 +264,13 @@ export default function AdminDeliveryZones() {
 
       {/* Tableau des zones */}
       <div className="lun-table" style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-lg)', overflow: 'hidden' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 90px 90px', padding: '14px 24px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--line-2)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '2fr 130px 90px 130px 110px 90px', padding: '14px 24px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--line-2)' }}>
           <span>Zone</span>
           <span>Tarif de base</span>
           <span>Litres</span>
           <span>Tarif calculé</span>
           <span>Statut</span>
-          <span></span>
+          <span style={{ justifySelf: 'end' }}>Actions</span>
         </div>
 
         {loading && zones.length === 0 && <div style={{ padding: 24, color: 'var(--muted)' }}>Chargement…</div>}
@@ -298,7 +298,7 @@ export default function AdminDeliveryZones() {
             // Surligne la ligne quand une recherche est active (correspondance).
             const match = q.length > 0
             return (
-          <div key={z._id} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 90px 90px', alignItems: 'center', padding: '14px 24px', borderBottom: i < paged.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14, background: match ? 'var(--coral-soft)' : 'transparent' }}>
+          <div key={z._id} style={{ display: 'grid', gridTemplateColumns: '2fr 130px 90px 130px 110px 90px', alignItems: 'center', padding: '14px 24px', borderBottom: i < paged.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14, background: match ? 'var(--coral-soft)' : 'transparent' }}>
             <div>
               <div className="serif" style={{ fontSize: 16, fontWeight: 600 }}>{z.name}</div>
               {z.aliases?.length > 0 && (
@@ -311,7 +311,7 @@ export default function AdminDeliveryZones() {
             <span className="tag" style={{ background: 'var(--ivory-2)', color: z.isActive ? '#3ec47a' : 'var(--muted)', fontWeight: 700, justifySelf: 'start' }}>
               ● {z.isActive ? 'Active' : 'Masquée'}
             </span>
-            <div style={{ display: 'flex', gap: 12, color: 'var(--muted)' }}>
+            <div style={{ display: 'flex', gap: 12, color: 'var(--muted)', justifySelf: 'end' }}>
               <button type="button" onClick={() => openEdit(z)} aria-label={`Modifier ${z.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="edit" size={17} /></button>
               <button type="button" onClick={() => setAsk({ kind: 'delete', zone: z })} aria-label={`Supprimer ${z.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="trash" size={17} /></button>
             </div>
