@@ -138,7 +138,7 @@ export default function AdminCategories() {
           <span>Slug</span>
           <span>Ordre</span>
           <span>Statut</span>
-          <span></span>
+          <span style={{ justifySelf: 'end' }}>Actions</span>
         </div>
 
         {loading && categories.length === 0 && <div style={{ padding: 24, color: 'var(--muted)' }}>Chargement…</div>}
@@ -157,9 +157,9 @@ export default function AdminCategories() {
             <span className="tag" style={{ background: 'var(--ivory-2)', color: c.isActive ? '#3ec47a' : 'var(--muted)', fontWeight: 700, justifySelf: 'start' }}>
               ● {c.isActive ? 'Active' : 'Masquée'}
             </span>
-            <div style={{ display: 'flex', gap: 12, color: 'var(--muted)' }}>
+            <div style={{ display: 'flex', gap: 20, color: 'var(--muted)', justifySelf: 'end' }}>
               <button type="button" onClick={() => openEdit(c)} aria-label={`Modifier la catégorie ${c.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="edit" size={17} /></button>
-              <button type="button" onClick={() => setToDelete(c)} aria-label={`Supprimer la catégorie ${c.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="trash" size={17} /></button>
+              <button type="button" onClick={() => setToDelete(c)} aria-label={`Supprimer la catégorie ${c.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', color: 'var(--coral-deep)' }}><Icon name="trash" size={17} /></button>
             </div>
           </div>
         ))}

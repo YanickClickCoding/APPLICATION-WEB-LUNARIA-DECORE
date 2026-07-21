@@ -311,9 +311,9 @@ export default function AdminDeliveryZones() {
             <span className="tag" style={{ background: 'var(--ivory-2)', color: z.isActive ? '#3ec47a' : 'var(--muted)', fontWeight: 700, justifySelf: 'start' }}>
               ● {z.isActive ? 'Active' : 'Masquée'}
             </span>
-            <div style={{ display: 'flex', gap: 12, color: 'var(--muted)', justifySelf: 'end' }}>
+            <div style={{ display: 'flex', gap: 20, color: 'var(--muted)', justifySelf: 'end' }}>
               <button type="button" onClick={() => openEdit(z)} aria-label={`Modifier ${z.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="edit" size={17} /></button>
-              <button type="button" onClick={() => setAsk({ kind: 'delete', zone: z })} aria-label={`Supprimer ${z.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="trash" size={17} /></button>
+              <button type="button" onClick={() => setAsk({ kind: 'delete', zone: z })} aria-label={`Supprimer ${z.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', color: 'var(--coral-deep)' }}><Icon name="trash" size={17} /></button>
             </div>
           </div>
             )

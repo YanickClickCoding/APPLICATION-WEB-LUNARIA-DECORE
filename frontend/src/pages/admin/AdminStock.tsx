@@ -127,7 +127,7 @@ export default function AdminStock() {
       {/* Inventaire produits */}
       <div className="lun-table" style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-lg)', overflow: 'hidden', marginBottom: 28 }}>
         <div style={{ display: 'grid', gridTemplateColumns: '2.4fr 1fr 1fr 130px', padding: '14px 24px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--line-2)' }}>
-          <span>Produit</span><span>Stock</span><span>Seuil</span><span></span>
+          <span>Produit</span><span>Stock</span><span>Seuil</span><span>Actions</span>
         </div>
         {prodPaging.pageItems.map((p, i) => {
           const low = (p.stock ?? 0) <= ((p as any).lowStockThreshold ?? 5)

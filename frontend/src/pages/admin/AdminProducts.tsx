@@ -587,7 +587,7 @@ export default function AdminProducts() {
           <span>Prix</span>
           <span>Stock</span>
           <span>Statut</span>
-          <span></span>
+          <span style={{ justifySelf: 'end' }}>Actions</span>
         </div>
 
         {loading && products.length === 0 && (
@@ -638,11 +638,11 @@ export default function AdminProducts() {
                 ● {st}
               </span>
 
-              <div style={{ display: 'flex', gap: 12, color: 'var(--muted)' }}>
+              <div style={{ display: 'flex', gap: 20, color: 'var(--muted)', justifySelf: 'end' }}>
                 <button type="button" onClick={() => openEdit(p)} aria-label={`Modifier le produit ${p.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}>
                   <Icon name="edit" size={17} />
                 </button>
-                <button type="button" onClick={() => setToDelete(p)} aria-label={`Supprimer le produit ${p.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}>
+                <button type="button" onClick={() => setToDelete(p)} aria-label={`Supprimer le produit ${p.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', color: 'var(--coral-deep)' }}>
                   <Icon name="trash" size={17} />
                 </button>
               </div>

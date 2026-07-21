@@ -106,7 +106,7 @@ export default function AdminSuppliers() {
 
       <div className="lun-table" style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-lg)', overflow: 'hidden' }}>
         <div style={{ display: 'grid', gridTemplateColumns: '2fr 1.5fr 1.4fr 1.8fr 100px', padding: '14px 24px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--line-2)' }}>
-          <span>Nom</span><span>Contact</span><span>Téléphone</span><span>Email</span><span></span>
+          <span>Nom</span><span>Contact</span><span>Téléphone</span><span>Email</span><span style={{ justifySelf: 'end' }}>Actions</span>
         </div>
 
         {loading && suppliers.length === 0 && <div style={{ padding: 24, color: 'var(--muted)' }}>Chargement…</div>}
@@ -118,9 +118,9 @@ export default function AdminSuppliers() {
             <span style={{ color: 'var(--muted)' }}>{s.contactName || '—'}</span>
             <span style={{ color: 'var(--muted)' }}>{s.phone || '—'}</span>
             <span style={{ color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.email || '—'}</span>
-            <div style={{ display: 'flex', gap: 12, color: 'var(--muted)' }}>
+            <div style={{ display: 'flex', gap: 20, color: 'var(--muted)', justifySelf: 'end' }}>
               <button type="button" onClick={() => openEdit(s)} aria-label={`Modifier le fournisseur ${s.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="edit" size={17} /></button>
-              <button type="button" onClick={() => setToDelete(s)} aria-label={`Supprimer le fournisseur ${s.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="trash" size={17} /></button>
+              <button type="button" onClick={() => setToDelete(s)} aria-label={`Supprimer le fournisseur ${s.name}`} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', color: 'var(--coral-deep)' }}><Icon name="trash" size={17} /></button>
             </div>
           </div>
         ))}
