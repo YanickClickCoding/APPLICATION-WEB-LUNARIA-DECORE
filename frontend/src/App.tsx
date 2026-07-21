@@ -54,7 +54,8 @@ const AdminPlanning   = lazy(() => import('@/pages/admin/AdminPlanning'))
 const AdminDelivery   = lazy(() => import('@/pages/admin/AdminDelivery'))
 const AdminDeliveryZones = lazy(() => import('@/pages/admin/AdminDeliveryZones'))
 const AdminPayments   = lazy(() => import('@/pages/admin/AdminPayments'))
-const AdminCashConfirm = lazy(() => import('@/pages/admin/AdminCashConfirm'))
+// QR d'encaissement espèces — DÉSACTIVÉ (à réactiver plus tard).
+// const AdminCashConfirm = lazy(() => import('@/pages/admin/AdminCashConfirm'))
 const AdminMessages   = lazy(() => import('@/pages/admin/AdminMessages'))
 const AdminUsers      = lazy(() => import('@/pages/admin/AdminUsers'))
 const AdminReviews    = lazy(() => import('@/pages/admin/AdminReviews'))
@@ -143,7 +144,8 @@ export default function App() {
             <Route path="/admin/livraisons"     element={<AdminDelivery />} />
             <Route path="/admin/zones-livraison" element={<AdminDeliveryZones />} />
             <Route path="/admin/paiements"      element={<AdminPayments />} />
-            <Route path="/admin/encaisser/:token" element={<AdminCashConfirm />} />
+            {/* QR d'encaissement espèces — DÉSACTIVÉ (à réactiver plus tard) :
+            <Route path="/admin/encaisser/:token" element={<AdminCashConfirm />} /> */}
             <Route path="/admin/messages"       element={<AdminMessages />} />
             <Route path="/admin/clients"        element={<AdminUsers />} />
             <Route path="/admin/avis"           element={<AdminReviews />} />
