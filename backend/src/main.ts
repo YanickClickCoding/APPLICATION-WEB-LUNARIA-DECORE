@@ -56,6 +56,15 @@ async function bootstrap() {
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean);
+
+  // En DÉVELOPPEMENT uniquement : on autorise aussi les adresses IP privées du
+  // réseau local (192.168.x.x, 10.x.x.x, 172.16-31.x.x) pour pouvoir tester le
+  // site depuis un TÉLÉPHONE via le Wi-Fi (ex. http://192.168.1.192:5173). En
+  // production ces IP ne sont jamais autorisées.
+  const isProd = process.env.NODE_ENV === 'production';
+  const LAN_ORIGIN =
+    /^http:\/\/(?:localhost|127\.0\.0\.1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}):\d+$/;
+
   app.enableCors({
     // Fonction plutôt qu'une liste figée : Vercel génère une URL différente à chaque
     // déploiement (previews *.vercel.app). On autorise les origines listées ET toute
@@ -64,7 +73,9 @@ async function bootstrap() {
       // Requêtes sans origine (curl, health checks, apps mobiles) : autorisées.
       if (!origin) return callback(null, true);
       const ok =
-        allowedOrigins.includes(origin) || /\.vercel\.app$/.test(origin) || /^http:\/\/localhost:\d+$/.test(origin);
+        allowedOrigins.includes(origin) ||
+        /\.vercel\.app$/.test(origin) ||
+        (!isProd && LAN_ORIGIN.test(origin));
       callback(ok ? null : new Error(`Origine non autorisée par CORS: ${origin}`), ok);
     },
     credentials: true,
