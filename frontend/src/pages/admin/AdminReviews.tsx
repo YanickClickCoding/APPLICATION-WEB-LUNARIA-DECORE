@@ -59,6 +59,14 @@ export default function AdminReviews() {
   const approved = reviews.filter((r) => r.status === 'APPROUVE')
   const featuredCount = reviews.filter((r) => r.featured).length
   const featuredFull = featuredCount >= MAX_FEATURED
+  // Clients ayant DÉJÀ un avis à la une : un seul avis mis en avant par client.
+  const clientId = (r: Review) => {
+    const c = r.client as { _id?: string } | string | undefined
+    return typeof c === 'string' ? c : c?._id
+  }
+  const featuredClientIds = new Set(
+    reviews.filter((r) => r.featured).map(clientId).filter(Boolean) as string[],
+  )
   const orderedAll = [...pending, ...reviews.filter((r) => r.status !== 'EN_ATTENTE')]
 
   // Recherche live : nom du client, titre ou contenu du commentaire.
@@ -155,12 +163,13 @@ export default function AdminReviews() {
                       </>
                     )}
                     {review.status === 'APPROUVE' && (() => {
-                      // Quota atteint ET cet avis n'est pas déjà à la une → bouton
-                      // grisé (il faut d'abord en retirer un).
-                      const blocked = !review.featured && featuredFull
+                      // Bloqué si : quota atteint, OU ce client a déjà un avis à la
+                      // une (un seul par client) — sauf si CET avis est déjà celui à la une.
+                      const clientHasFeatured = !review.featured && !!clientId(review) && featuredClientIds.has(clientId(review)!)
+                      const blocked = !review.featured && (featuredFull || clientHasFeatured)
                       return (
                         <button onClick={() => feature.mutate({ id: review._id, featured: !review.featured })} disabled={feature.isPending || blocked}
-                          title={review.featured ? 'Retirer de l’accueil' : blocked ? `Maximum ${MAX_FEATURED} avis à la une — retirez-en un d’abord` : 'Mettre en avant sur l’accueil'}
+                          title={review.featured ? 'Retirer de l’accueil' : clientHasFeatured ? 'Ce client a déjà un avis à la une' : blocked ? `Maximum ${MAX_FEATURED} avis à la une — retirez-en un d’abord` : 'Mettre en avant sur l’accueil'}
                           aria-label={review.featured ? 'Retirer cet avis de l’accueil' : 'Mettre cet avis en avant sur l’accueil'}
                           style={{ width: 44, height: 44, borderRadius: '50%', cursor: blocked ? 'not-allowed' : 'pointer', opacity: blocked ? 0.4 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center',
                             border: review.featured ? '1px solid var(--gold)' : '1px solid var(--line-2)',

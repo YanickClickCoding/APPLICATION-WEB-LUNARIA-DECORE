@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
 import { useAuthStore } from '@/stores/useAuthStore'
@@ -10,6 +10,43 @@ import api from '@/services/api'
 export default function ProfilePage() {
   const { user, setUser } = useAuthStore()
   const toast = useToastStore()
+
+  // ── Photo de profil (avatar) ────────────────────────────────────────
+  const fileRef = useRef<HTMLInputElement>(null)
+  const uploadAvatar = useMutation({
+    mutationFn: async (file: File) => {
+      const fd = new FormData()
+      fd.append('file', file)
+      // 1) envoie l'image → URL Cloudinary
+      const up = await api.post<{ url: string }>('/upload/avatar', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      // 2) enregistre l'URL sur le profil
+      const res = await api.patch('/users/me', { avatar: up.data.url })
+      return res.data
+    },
+    onSuccess: (data) => { setUser(data as never); toast.success('Photo de profil mise à jour') },
+    onError: () => toast.error('Erreur', 'Impossible de mettre à jour la photo (formats : JPG, PNG, WebP).'),
+  })
+
+  const removeAvatar = useMutation({
+    mutationFn: () => api.patch('/users/me', { avatar: '' }),
+    onSuccess: (r) => { setUser(r.data as never); toast.success('Photo retirée') },
+    onError: () => toast.error('Erreur', 'Action impossible.'),
+  })
+
+  const onPickAvatar = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = '' // permet de re-choisir le même fichier
+    if (!file) return
+    if (!/^image\/(jpe?g|png|webp)$/i.test(file.type)) {
+      toast.error('Format non supporté', 'Choisissez une image JPG, PNG ou WebP.'); return
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      toast.error('Image trop lourde', 'Maximum 4 Mo.'); return
+    }
+    uploadAvatar.mutate(file)
+  }
   const [form, setForm] = useState({
     firstName: user?.firstName ?? '', lastName: user?.lastName ?? '', email: user?.email ?? '',
     quartier: user?.address?.quartier ?? '', ville: user?.address?.ville ?? '', commune: user?.address?.commune ?? '', indications: user?.address?.indications ?? '',
@@ -66,6 +103,36 @@ export default function ProfilePage() {
       <AccountSidebar />
       <div style={{ flex: 1, minWidth: 0 }}>
         <h1 className="display" style={{ fontSize: 40, margin: '0 0 24px' }}>Mon profil</h1>
+
+        {/* ── Photo de profil ── */}
+        <div className="card" style={{ padding: 24, marginBottom: 20 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
+            <Icon name="user" size={16} color="var(--coral)" />
+            <h2 className="serif" style={{ fontSize: 20, fontWeight: 600 }}>Photo de profil</h2>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
+            <div style={{ width: 84, height: 84, borderRadius: '50%', overflow: 'hidden', flexShrink: 0, background: 'var(--coral-soft)', color: 'var(--coral)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 30, border: '1px solid var(--line-2)' }}>
+              {user?.avatar
+                ? <img src={user.avatar} alt="Votre photo de profil" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                : (user?.firstName?.[0]?.toUpperCase() ?? 'C')}
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={onPickAvatar} style={{ display: 'none' }} />
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <button type="button" onClick={() => fileRef.current?.click()} disabled={uploadAvatar.isPending} className="btn btn-dark btn-sm">
+                  {uploadAvatar.isPending ? 'Envoi…' : user?.avatar ? 'Changer la photo' : 'Ajouter une photo'}
+                </button>
+                {user?.avatar && (
+                  <button type="button" onClick={() => removeAvatar.mutate()} disabled={removeAvatar.isPending} className="btn btn-ghost btn-sm">Retirer</button>
+                )}
+              </div>
+              <p style={{ fontSize: 12.5, color: 'var(--muted-2)', marginTop: 8 }}>
+                JPG, PNG ou WebP · 4 Mo max. Elle apparaîtra sur vos avis publiés.
+              </p>
+            </div>
+          </div>
+        </div>
+
         <form onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
           <div className="lun-profile-cards">
             <div className="card" style={{ padding: 24 }}>

@@ -258,6 +258,17 @@ export class ReviewsService {
             `Vous ne pouvez mettre en avant que ${ReviewsService.MAX_FEATURED} avis. Retirez-en un d'abord.`,
           );
         }
+        // Un seul avis à la une PAR CLIENT : évite d'avoir 3 témoignages du même
+        // utilisateur sur l'accueil (peu crédible).
+        const sameClientFeatured = await this.reviewModel.exists({
+          featured: true,
+          client: review.client,
+        });
+        if (sameClientFeatured) {
+          throw new BadRequestException(
+            'Ce client a déjà un avis à la une. Un seul avis mis en avant par client.',
+          );
+        }
       }
     }
     review.featured = featured;
