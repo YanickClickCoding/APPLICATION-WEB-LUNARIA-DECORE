@@ -71,33 +71,34 @@ export default function OrdersPage() {
             <button onClick={() => navigate('/catalogue')} className="btn btn-primary">Découvrir la boutique</button>
           </div>
         ) : (
-          // Modèle « tableau » identique à l'admin : lignes en grille à colonnes
-          // fixes → le conteneur .lun-table défile latéralement sur mobile au lieu
-          // de déborder/tronquer (voir règle .lun-table dans pages.css).
-          <div className="lun-table" style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh-sm)' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '64px 1fr 130px 120px 150px 40px', alignItems: 'center', gap: 14, padding: '13px 22px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--line-2)' }}>
+          // Liste responsive : grille à colonnes (desktop) qui bascule en cartes
+          // empilées sur mobile (voir .lun-orders dans pages.css) — plus de
+          // débordement horizontal ni de total tronqué.
+          <div className="lun-orders" style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh-sm)' }}>
+            <div className="lun-orders-head">
               <span></span><span>Commande</span><span>Statut</span><span style={{ textAlign: 'right' }}>Total</span><span></span><span></span>
             </div>
             {orders.map((o, i) => {
               const canReview = reviewableSet.has(o._id)
+              const sd = statusDisplay(o)
               return (
                 <div key={o._id} role="button" tabIndex={0} onClick={() => navigate(`/compte/commandes/${o._id}`)}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`/compte/commandes/${o._id}`) } }}
-                  aria-label={`Commande ${o.orderNumber}, ${statusDisplay(o).label}, ${fmt(o.total)}`}
-                  style={{ display: 'grid', gridTemplateColumns: '64px 1fr 130px 120px 150px 40px', alignItems: 'center', gap: 14, padding: '14px 22px', cursor: 'pointer', borderBottom: i < orders.length - 1 ? '1px solid var(--line-2)' : 'none' }}>
-                  <div style={{ width: 56, height: 56, borderRadius: 'var(--r-sm)', overflow: 'hidden', flexShrink: 0, background: 'var(--ivory-2)' }}>
+                  aria-label={`Commande ${o.orderNumber}, ${sd.label}, ${fmt(o.total)}`}
+                  className="lun-orders-row"
+                  style={{ borderBottom: i < orders.length - 1 ? '1px solid var(--line-2)' : 'none' }}>
+                  <div className="lun-orders-thumb">
                     {o.items?.[0]?.image && <img src={o.items[0].image} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
                   </div>
-                  <div style={{ minWidth: 0 }}>
+                  <div className="lun-orders-info" style={{ minWidth: 0 }}>
                     <div className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>{o.orderNumber}</div>
                     <div className="serif" style={{ fontSize: 18, fontWeight: 600 }}>{o.items?.[0]?.name}{o.items?.length > 1 ? ` +${o.items.length - 1}` : ''}</div>
                     <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{new Date(o.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
                   </div>
-                  <span className="tag" style={{ background: 'var(--ivory-2)', color: statusDisplay(o).color, fontWeight: 700, justifySelf: 'start' }}>● {statusDisplay(o).label}</span>
-                  <div className="display" style={{ fontSize: 20, textAlign: 'right' }}>{fmt(o.total)}</div>
-                  {/* Colonne dédiée « avis » : toujours réservée (hauteur de ligne
-                      constante), le bouton n'apparaît que si la commande est notable. */}
-                  <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <span className="tag lun-orders-status" style={{ background: 'var(--ivory-2)', color: sd.color, fontWeight: 700, justifySelf: 'start' }}>● {sd.label}</span>
+                  <div className="display lun-orders-total">{fmt(o.total)}</div>
+                  {/* Colonne « avis » : le bouton n'apparaît que si la commande est notable. */}
+                  <div className="lun-orders-review">
                     {canReview && (
                       <button type="button" onClick={(e) => { e.stopPropagation(); setReviewOrder(o) }} className="lun-review-link"
                         aria-label={`Donner mon avis sur la commande ${o.orderNumber}`}>
