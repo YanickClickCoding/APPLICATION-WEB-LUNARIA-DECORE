@@ -44,12 +44,16 @@ function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const qc = useQueryClient()
   const toast = useToastStore()
   const [cancelAsk, setCancelAsk] = useState(false)
+  const [cashAsk, setCashAsk] = useState(false)
   const [receiptOpen, setReceiptOpen] = useState(false)
 
   const { data: order, isLoading } = useQuery<Order>({
     queryKey: ['admin-order', id],
     queryFn: () => api.get<Order>(`/orders/${id}`).then((r) => r.data),
   })
+
+  const errMsg = (e: unknown, fallback: string) =>
+    (e as { response?: { data?: { message?: string } } })?.response?.data?.message || fallback
 
   const updateStatus = useMutation({
     mutationFn: (status: string) => api.patch(`/orders/${id}/status`, { status }),
@@ -58,7 +62,19 @@ function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
       qc.invalidateQueries({ queryKey: ['admin-orders'] })
       toast.success('Statut mis à jour')
     },
-    onError: () => toast.error('Erreur', 'Mise à jour impossible'),
+    onError: (e) => toast.error('Mise à jour impossible', errMsg(e, 'Réessayez.')),
+  })
+
+  // Encaissement espèces direct sur la commande (retrait boutique / livraison
+  // payée en main propre) : crée + confirme le paiement, débloque « Livré ».
+  const recordCash = useMutation({
+    mutationFn: () => api.post(`/payments/orders/${id}/cash`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin-order', id] })
+      qc.invalidateQueries({ queryKey: ['admin-orders'] })
+      toast.success('Paiement espèces encaissé')
+    },
+    onError: (e) => toast.error('Encaissement impossible', errMsg(e, 'Réessayez.')),
   })
 
   if (isLoading || !order) return <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--muted)' }}>Chargement…</div>
@@ -91,6 +107,11 @@ function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
           )}
           {order.status !== 'ANNULE' && order.status !== 'LIVRE' && (
             <button onClick={() => setCancelAsk(true)} className="btn btn-ghost btn-sm lun-btn-danger">Annuler</button>
+          )}
+          {order.payment?.status !== 'CONFIRME' && order.status !== 'ANNULE' && order.status !== 'LIVRE' && (
+            <button onClick={() => setCashAsk(true)} disabled={recordCash.isPending} className="btn btn-ghost btn-sm">
+              <Icon name="card" size={15} color="var(--ink)" /> Encaisser espèces
+            </button>
           )}
           {nextStatus && (
             <button onClick={() => updateStatus.mutate(nextStatus)} disabled={updateStatus.isPending} className="btn btn-dark btn-sm">
@@ -164,7 +185,7 @@ function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
             </div>
             {order.payment && (
               <div style={{ background: 'var(--ivory)', borderRadius: 'var(--r-sm)', padding: '12px 14px', fontSize: 13, display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--muted)' }}>{order.payment.method === 'MTN_MOMO' ? 'MTN MoMo' : order.payment.method === 'MOOV_MONEY' ? 'Moov Money' : 'KKiaPay'}</span>
+                <span style={{ color: 'var(--muted)' }}>{order.payment.method === 'MTN_MOMO' ? 'MTN MoMo' : order.payment.method === 'MOOV_MONEY' ? 'Moov Money' : order.payment.method === 'CASH' ? 'Espèces' : 'KKiaPay'}</span>
                 <span style={{ fontWeight: 700, color: order.payment.status === 'CONFIRME' ? '#3ec47a' : 'var(--gold)' }}>
                   {order.payment.status === 'CONFIRME' ? 'Payé' : 'En attente'} · {fmt(order.payment.amount)}
                 </span>
@@ -175,6 +196,17 @@ function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
       </div>
 
       {receiptOpen && <Receipt order={order} onClose={() => setReceiptOpen(false)} />}
+
+      <ConfirmDialog
+        open={cashAsk}
+        title="Encaisser en espèces ?"
+        message={`Confirmez avoir reçu ${fmt(order.total)} en espèces pour la commande ${order.orderNumber}. Le paiement sera marqué comme réglé.`}
+        confirmLabel="Oui, encaissé"
+        cancelLabel="Retour"
+        icon="card"
+        onConfirm={() => { recordCash.mutate(); setCashAsk(false) }}
+        onCancel={() => setCashAsk(false)}
+      />
 
       <ConfirmDialog
         open={cancelAsk}

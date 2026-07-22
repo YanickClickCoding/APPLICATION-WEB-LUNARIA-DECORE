@@ -598,6 +598,64 @@ export class PaymentsService {
     return payment;
   }
 
+  // ─── Encaissement CASH direct par l'admin (depuis la fiche commande) ──
+  /**
+   * L'admin encaisse des espèces pour une commande, directement depuis la fiche
+   * commande (retrait boutique / livraison payée en main propre), SANS que le
+   * client ait généré un QR au checkout. On crée (ou réutilise) une trace `CASH`
+   * pour la commande et on la passe immédiatement à `CONFIRME` (l'admin a
+   * l'argent en main), ce qui débloque le passage à « Livré ».
+   *
+   * Sécurité : montant TOUJOURS dérivé de `order.total` côté serveur (jamais du
+   * client). Idempotent : si un paiement CONFIRMÉ existe déjà, on le renvoie tel
+   * quel. Endpoint réservé aux admins (guard sur le contrôleur).
+   */
+  async recordCashForOrder(orderId: string) {
+    const order = await this.orders.findById(orderId);
+    if (order.status === 'ANNULE')
+      throw new BadRequestException('Cette commande a été annulée.');
+
+    // Déjà payée → on renvoie le paiement confirmé existant (idempotent).
+    const confirmed = await this.paymentModel.findOne({
+      order: order._id,
+      status: 'CONFIRME',
+    });
+    if (confirmed) return confirmed;
+
+    const amount = Number(order.total) || 0;
+    if (amount <= 0) throw new BadRequestException('Montant de commande invalide.');
+
+    // Réutilise une trace CASH en attente (créée au checkout) si elle existe,
+    // sinon on en crée une. On confirme dans les deux cas.
+    let payment = await this.paymentModel.findOne({
+      order: order._id,
+      method: 'CASH',
+      status: 'EN_ATTENTE',
+    });
+    if (!payment) {
+      const ref = `LUN-CASH-${Date.now()}`;
+      payment = await this.paymentModel.create({
+        client: order.client['_id'] ?? order.client,
+        order: order._id,
+        amount,
+        method: 'CASH',
+        type: 'PAIEMENT',
+        externalRef: ref,
+        paymentNumber: ref,
+        status: 'EN_ATTENTE',
+      });
+    } else if (Number(payment.amount) !== amount) {
+      // Resynchronise le montant si le total a changé depuis le checkout.
+      payment.amount = amount;
+    }
+
+    payment.status = 'CONFIRME';
+    payment.paidAt = new Date();
+    await payment.save();
+    await this.confirmLinkedOrder(payment);
+    return payment;
+  }
+
   async refund(id: string) {
     const payment = await this.paymentModel.findById(id);
     if (!payment) throw new NotFoundException('Paiement introuvable');

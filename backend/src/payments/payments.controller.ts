@@ -124,6 +124,16 @@ export class PaymentsController {
     return this.paymentsService.confirmManual(id);
   }
 
+  // ─── Encaissement CASH direct sur une commande (fiche commande admin) ─
+  // Crée/confirme un paiement espèces pour la commande et le lie, ce qui
+  // débloque le passage à « Livré ». Montant dérivé serveur (order.total).
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @Post('orders/:orderId/cash')
+  recordCashForOrder(@Param('orderId') orderId: string) {
+    return this.paymentsService.recordCashForOrder(orderId);
+  }
+
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   @Patch(':id/refund')
