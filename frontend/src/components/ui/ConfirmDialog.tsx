@@ -58,11 +58,13 @@ export default function ConfirmDialog({
           background: 'var(--paper)', borderRadius: 18, boxShadow: 'var(--sh-lg)',
           width: '100%', maxWidth: 420, padding: '28px 26px 22px',
           animation: 'lunPop .18s ease-out',
+          textAlign: 'center',
         }}
       >
         <div style={{
           width: 52, height: 52, borderRadius: '50%', background: accentSoft,
           display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 16,
+          marginLeft: 'auto', marginRight: 'auto',
         }}>
           <Icon name={icon} size={24} color={accent} />
         </div>
@@ -74,7 +76,7 @@ export default function ConfirmDialog({
           </p>
         )}
 
-        <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+        <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
           <button
             type="button"
             onClick={onCancel}

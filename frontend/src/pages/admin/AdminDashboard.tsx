@@ -53,18 +53,18 @@ export default function AdminDashboard() {
 
   return (
     <div className="lun-admin-page">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-        <div>
-          <h1 className="display" style={{ fontSize: 36, margin: 0 }}>Tableau de bord</h1>
+      <div className="lun-dash-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, flexWrap: 'wrap', marginBottom: 24 }}>
+        <div style={{ minWidth: 0 }}>
+          <h1 className="display lun-dash-title" style={{ fontSize: 36, margin: 0, whiteSpace: 'nowrap' }}>Tableau de bord</h1>
           <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>Vue d'ensemble en temps réel</div>
         </div>
-        <button onClick={() => navigate('/admin/produits')} className="btn btn-primary">
+        <button onClick={() => navigate('/admin/produits')} className="btn btn-primary" style={{ whiteSpace: 'nowrap' }}>
           <Icon name="plus" size={17} color="#fff" /> Nouveau produit
         </button>
       </div>
 
-      {/* KPIs */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 18, marginBottom: 24 }}>
+      {/* KPIs : 2 par ligne sur mobile (voir .lun-dash-kpis dans pages.css) */}
+      <div className="lun-dash-kpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 18, marginBottom: 24 }}>
         {kpis.map(([l, v, d, c]) => (
           <div key={l} style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-md)', padding: '20px 22px' }}>
             <div style={{ fontSize: 13, color: 'var(--muted)' }}>{l}</div>

@@ -312,6 +312,23 @@
 .lun-testi-name { font-size: 14px; font-weight: 700; }
 .lun-testi-ev { font-size: 12px; color: var(--muted); }
 
+/* ─── Tableau de bord admin : titre sur une ligne + KPIs 2/ligne mobile ─── */
+@media (max-width: 640px) {
+  /* Le titre ne se coupe plus (« Tableau de bord » d'un bloc) ; le bouton
+     « Nouveau produit » passe dessous grâce au flex-wrap déjà en place. */
+  .lun-dash-title { font-size: 30px; }
+  /* KPIs : 2 par ligne (au lieu d'une seule colonne) pour densifier. */
+  .lun-dash-kpis {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 12px !important;
+  }
+  .lun-dash-kpis > div { padding: 16px !important; }
+  .lun-dash-kpis .display { font-size: 30px !important; }
+}
+@media (max-width: 380px) {
+  .lun-dash-title { font-size: 26px; }
+}
+
 /* ─── Mes commandes (client) : tableau desktop → cartes empilées mobile ─── */
 .lun-orders { overflow: hidden; }
 .lun-orders-head,
@@ -342,25 +359,42 @@
 @media (max-width: 640px) {
   .lun-orders-head { display: none; }
   .lun-orders-row {
-    grid-template-columns: 64px 1fr;
+    grid-template-columns: 64px 1fr auto;
     grid-template-areas:
-      "thumb info"
-      "status total"
-      "review review";
+      "thumb  info    chevron"
+      "status total   chevron"
+      "review review  chevron";
     gap: 12px 14px;
     padding: 16px;
   }
   .lun-orders-thumb { grid-area: thumb; }
   .lun-orders-info  { grid-area: info; align-self: center; }
-  .lun-orders-status { grid-area: status; justify-self: start; align-self: center; }
+  .lun-orders-status {
+    grid-area: status; justify-self: start; align-self: center;
+    /* Le badge reste sur UNE seule ligne (« À payer » ne se coupe plus). */
+    white-space: nowrap;
+  }
   .lun-orders-total {
     grid-area: total; justify-self: end; align-self: center;
-    font-size: 22px;
+    font-size: 22px; white-space: nowrap;
   }
   .lun-orders-review { grid-area: review; justify-content: flex-start; }
   .lun-orders-review:empty { display: none; }
-  /* Le chevron « › » (dernier enfant SVG) est superflu : la carte est cliquable. */
-  .lun-orders-row > svg:last-child { display: none; }
+  /* Chevron « › » : indique que la carte est cliquable. Centré verticalement,
+     sur toute la hauteur de la carte. */
+  .lun-orders-row > svg:last-child {
+    grid-area: chevron; align-self: center; justify-self: end;
+  }
+}
+
+/* ─── Admin Paiements : les 2 cartes KPI côte à côte sur mobile ─── */
+@media (max-width: 640px) {
+  .lun-pay-kpis {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 12px !important;
+  }
+  .lun-pay-kpis > div { padding: 14px 16px !important; }
+  .lun-pay-kpis .display { font-size: 24px !important; }
 }
 
 /* ─── Zones de livraison : 2 pistes défilantes en sens opposés (marquee) ─── */

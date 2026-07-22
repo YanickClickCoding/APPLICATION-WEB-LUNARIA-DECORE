@@ -230,7 +230,7 @@ export default function AdminOrders() {
       </div>
 
       <div className="lun-table" style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-lg)', overflow: 'hidden' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '140px 130px 1fr 1fr 110px 120px', padding: '14px 24px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--line-2)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '140px 130px 160px minmax(200px, 1fr) 120px 130px', padding: '14px 24px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--line-2)' }}>
           <span>Réf.</span><span>Date</span><span>Client</span><span>Articles</span><span>Total</span><span>Statut</span>
         </div>
         {isLoading ? (
@@ -238,7 +238,7 @@ export default function AdminOrders() {
         ) : orders.length === 0 ? (
           <div style={{ padding: '48px 24px', textAlign: 'center', color: 'var(--muted)' }}>Aucune commande {search ? 'pour cette recherche' : statusFilter ? 'pour ce filtre' : ''}.</div>
         ) : orders.map((o, i) => (
-          <div key={o._id} {...clickable(() => navigate(`/admin/commandes/${o._id}`), `Commande ${o.orderNumber}`)} style={{ display: 'grid', gridTemplateColumns: '140px 130px 1fr 1fr 110px 120px', alignItems: 'center', padding: '14px 24px', borderBottom: i < orders.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14, cursor: 'pointer' }}>
+          <div key={o._id} {...clickable(() => navigate(`/admin/commandes/${o._id}`), `Commande ${o.orderNumber}`)} style={{ display: 'grid', gridTemplateColumns: '140px 130px 160px minmax(200px, 1fr) 120px 130px', alignItems: 'center', padding: '14px 24px', borderBottom: i < orders.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14, cursor: 'pointer' }}>
             <span className="mono" style={{ fontSize: 12.5, color: 'var(--muted)' }}>{o.orderNumber}</span>
             <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>{fmtDate(o.createdAt)}</span>
             <span style={{ fontWeight: 600 }}>{o.client?.firstName} {o.client?.lastName?.[0]}.</span>

@@ -112,7 +112,7 @@ export default function AdminPayments() {
         <input className="field" style={{ paddingLeft: 40 }} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher (n° commande, client)…" />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16, marginBottom: 22 }}>
+      <div className="lun-pay-kpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16, marginBottom: 22 }}>
         {kpis.map(([l, v, c]) => (
           <div key={l} style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-md)', padding: '18px 22px' }}>
             <div style={{ fontSize: 13, color: 'var(--muted)' }}>{l}</div>
@@ -122,7 +122,7 @@ export default function AdminPayments() {
       </div>
 
       <div className="lun-table" style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-lg)', overflow: 'hidden' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '85px 140px 1fr 110px 90px 130px 120px 150px', padding: '14px 24px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--line-2)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '90px 150px 160px 110px 90px 130px 120px 150px', padding: '14px 24px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--line-2)' }}>
           <span>Date</span><span>Commande</span><span>Client</span><span>Moyen</span><span>Type</span><span>Montant</span><span>Statut</span><span>Action</span>
         </div>
         {isLoading ? (
@@ -130,7 +130,7 @@ export default function AdminPayments() {
         ) : rows.length === 0 ? (
           <div style={{ padding: '48px 24px', textAlign: 'center', color: 'var(--muted)' }}>Aucun paiement {search ? 'pour cette recherche' : statusFilter ? 'pour ce filtre' : ''}.</div>
         ) : rows.map((p, i) => (
-          <div key={p._id} style={{ display: 'grid', gridTemplateColumns: '85px 140px 1fr 110px 90px 130px 120px 150px', alignItems: 'center', padding: '14px 24px', borderBottom: i < rows.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 13.5 }}>
+          <div key={p._id} style={{ display: 'grid', gridTemplateColumns: '90px 150px 160px 110px 90px 130px 120px 150px', alignItems: 'center', padding: '14px 24px', borderBottom: i < rows.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 13.5 }}>
             <span style={{ color: 'var(--muted)' }}>{fmtDate(p.createdAt)}</span>
             <span className="mono" style={{ fontSize: 12.5, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.order?.orderNumber ?? '—'}</span>
             <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.client ? `${p.client.firstName} ${p.client.lastName?.[0] ?? ''}.` : '—'}</span>
