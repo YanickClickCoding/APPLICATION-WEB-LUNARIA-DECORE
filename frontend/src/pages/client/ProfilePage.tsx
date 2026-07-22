@@ -53,6 +53,17 @@ export default function ProfilePage() {
   })
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }))
 
+  // Le bouton « Enregistrer » n'est actif que si au moins un champ a changé par
+  // rapport aux valeurs actuelles du profil (comparaison champ à champ).
+  const isDirty =
+    form.firstName !== (user?.firstName ?? '') ||
+    form.lastName !== (user?.lastName ?? '') ||
+    form.email !== (user?.email ?? '') ||
+    form.quartier !== (user?.address?.quartier ?? '') ||
+    form.ville !== (user?.address?.ville ?? '') ||
+    form.commune !== (user?.address?.commune ?? '') ||
+    form.indications !== (user?.address?.indications ?? '')
+
   const save = useMutation({
     mutationFn: () => api.patch('/users/me', {
       firstName: form.firstName, lastName: form.lastName, email: form.email || undefined,
@@ -154,7 +165,7 @@ export default function ProfilePage() {
               <div><label style={lbl}>Repère / instructions</label><input className="field" value={form.indications} onChange={(e) => set('indications', e.target.value)} placeholder="Près du carrefour…" /></div>
             </div>
           </div>
-          <button type="submit" disabled={save.isPending} className="btn btn-primary btn-lg" style={{ marginTop: 20 }}>
+          <button type="submit" disabled={save.isPending || !isDirty} className="btn btn-primary btn-lg" style={{ marginTop: 20, opacity: !isDirty && !save.isPending ? 0.5 : 1 }}>
             {save.isPending ? 'Enregistrement…' : 'Enregistrer les modifications'}
           </button>
         </form>
