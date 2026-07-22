@@ -68,13 +68,27 @@ const NotFoundPage    = lazy(() => import('@/pages/public/NotFoundPage'))
 
 export default function App() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const refreshUser = useAuthStore((s) => s.refreshUser)
   const hydrateCart = useCartStore((s) => s.hydrateFromServer)
 
-  // Au démarrage, si un compte est déjà connecté (token persisté),
-  // on recharge son panier depuis le backend (source de vérité).
+  // Au démarrage, si un compte est déjà connecté (token persisté), on recharge
+  // depuis le backend (source de vérité) : le panier ET le profil (avatar, nom…),
+  // car ils peuvent avoir changé sur un autre appareil depuis la dernière visite.
   useEffect(() => {
-    if (isAuthenticated) hydrateCart()
-  }, [isAuthenticated, hydrateCart])
+    if (isAuthenticated) {
+      hydrateCart()
+      refreshUser()
+    }
+  }, [isAuthenticated, hydrateCart, refreshUser])
+
+  // Re-synchronise le profil quand l'utilisateur revient sur l'onglet (ex. après
+  // avoir changé sa photo sur un autre appareil), sans avoir à recharger la page.
+  useEffect(() => {
+    if (!isAuthenticated) return
+    const onVisible = () => { if (document.visibilityState === 'visible') refreshUser() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [isAuthenticated, refreshUser])
 
   return (
     <>

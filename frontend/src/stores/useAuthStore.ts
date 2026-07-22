@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware'
 import type { User } from '@/types'
 import { useCartStore } from './useCartStore'
 import { cartService } from '@/services/cart.service'
+import { authService } from '@/services/auth.service'
 
 interface AuthState {
   user: User | null
@@ -11,6 +12,8 @@ interface AuthState {
   isAuthenticated: boolean
   setAuth: (user: User, accessToken: string, refreshToken: string) => void
   setUser: (user: User) => void
+  /** Re-synchronise le profil depuis le serveur (avatar, nom… modifiés ailleurs). */
+  refreshUser: () => Promise<void>
   logout: () => void
 }
 
@@ -37,6 +40,19 @@ export const useAuthStore = create<AuthState>()(
       },
 
       setUser: (user) => set({ user }),
+
+      // Recharge le profil à jour depuis le serveur. Utile car `user` est persisté
+      // (localStorage) et reste figé au profil de la connexion : un changement fait
+      // sur un AUTRE appareil (ex. photo de profil ajoutée sur mobile) n'apparaît
+      // pas sinon sur ce navigateur tant qu'on ne se reconnecte pas.
+      refreshUser: async () => {
+        try {
+          const { data } = await authService.me()
+          if (data) set({ user: data })
+        } catch {
+          /* hors ligne / token expiré : on garde le profil en cache, sans casser */
+        }
+      },
 
       logout: () => {
         localStorage.removeItem('accessToken')
