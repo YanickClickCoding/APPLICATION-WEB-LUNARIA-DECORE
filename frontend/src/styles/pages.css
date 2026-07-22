@@ -1096,8 +1096,15 @@ body.lun-menu-open .lun-roleswitch { display: none !important; }
 
 /* ═══════════════════ FOOTER ═══════════════════ */
 .lun-footer { background: var(--surface-dark); color: #fff; padding: 64px var(--gutter) 36px; }
-.lun-footer-top { display: flex; justify-content: space-between; gap: 60px; flex-wrap: wrap; }
-.lun-footer-about { max-width: 300px; }
+/* Colonnes régulières alignées (grille) : « à propos » plus large, puis colonnes
+   de largeur égale — rangement propre et uniforme façon Nicepage. */
+.lun-footer-top {
+  display: grid;
+  grid-template-columns: 1.6fr repeat(3, 1fr);
+  gap: 40px;
+  align-items: start;
+}
+.lun-footer-about { max-width: 320px; }
 .lun-footer-desc { margin-top: 18px; font-size: 14px; color: rgba(255,255,255,.6); line-height: 1.7; }
 .lun-footer-socials { display: flex; gap: 16px; margin-top: 4px; }
 .lun-footer-soc { width: 38px; height: 38px; border-radius: 50%; background: rgba(255,255,255,.1);
@@ -1108,14 +1115,29 @@ body.lun-menu-open .lun-roleswitch { display: none !important; }
   transition: color .15s, transform .15s; }
 .lun-footer-soc-o:hover { color: var(--gold-bright); transform: translateY(-2px); }
 .lun-footer-contact { display: flex; flex-direction: column; gap: 6px; }
-.lun-footer-h { color: var(--gold-bright); margin-bottom: 16px; }
-.lun-footer-link { display: block; font-size: 14px; color: rgba(255,255,255,.7); margin-bottom: 11px; text-decoration: none; transition: color .15s; }
+/* Titres de colonne : même taille partout, majuscules (style Nicepage). */
+.lun-footer-h {
+  color: var(--gold-bright);
+  margin-bottom: 16px;
+  font-size: 13px; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase;
+}
+/* Liens : une SEULE taille de police partout (14px), interligne régulier. */
+.lun-footer-link { display: block; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,.7); margin-bottom: 12px; text-decoration: none; transition: color .15s; }
 .lun-footer-link:hover { color: #fff; }
 /* Liens rapides : colonne de liens de navigation. */
 .lun-footer-links { display: flex; flex-direction: column; }
 .lun-footer-rule { height: 1px; background: var(--line-dark); margin: 40px 0 22px; }
 .lun-footer-bottom { display: flex; justify-content: space-between; font-size: 12.5px; color: rgba(255,255,255,.45); flex-wrap: wrap; gap: 12px; }
-@media (max-width: 900px) { .lun-footer { padding: 48px 20px 28px; } }
+/* Responsive : la grille passe à 2 colonnes sur tablette, 1 sur mobile. */
+@media (max-width: 900px) {
+  .lun-footer { padding: 48px 20px 28px; }
+  .lun-footer-top { grid-template-columns: 1fr 1fr; gap: 32px; }
+  .lun-footer-about { grid-column: 1 / -1; max-width: none; }
+}
+@media (max-width: 520px) {
+  .lun-footer-top { grid-template-columns: 1fr; }
+}
 
 /* ═══════════════════ TABLEAUX ═══════════════════ */
 /* Par défaut (desktop) : coins arrondis proprement clippés. Sur mobile, le

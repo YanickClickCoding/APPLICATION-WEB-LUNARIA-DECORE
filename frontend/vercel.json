@@ -1,5 +1,9 @@
 {
+  "cleanUrls": true,
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/((?!catalogue$|services$|galerie$|blog$|a-propos$|faq$|contact$).*)",
+      "destination": "/index.html"
+    }
   ]
 }
