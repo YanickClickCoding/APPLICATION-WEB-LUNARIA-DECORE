@@ -10,11 +10,14 @@ import ImageCarousel from '@/components/ui/ImageCarousel'
 import PlanCTA from '@/components/ui/PlanCTA'
 import ProductCard from '@/components/product/ProductCard'
 import { productsService } from '@/services/products.service'
+import { reviewsService, type PublicReview } from '@/services/reviews.service'
+import { blogService } from '@/services/blog.service'
+import { deliveryZonesService } from '@/services/deliveryZones.service'
 import api from '@/services/api'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useFavorites } from '@/hooks/useFavorites'
 import { CATEGORIES, GALLERY } from '@/utils/images'
-import type { Product, Category, DecorationService } from '@/types'
+import type { Product, Category, DecorationService, BlogPost } from '@/types'
 import Seo from '@/components/seo/Seo'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -46,14 +49,15 @@ const STEPS: [string, string, string][] = [
   ['spark', 'On installe, vous profitez', 'Livraison et mise en scène complète par nos soins le jour J. Vous n’avez rien à porter.'],
 ]
 
-const TESTIMONIALS: [string, string, string, string][] = [
-  ['« Notre chambre de lune de miel était à couper le souffle. Installation impeccable. »', 'Aïcha & Romaric', 'Mariage · Calavi', '/temoignages/temoin-1.webp'],
-  ['« Devis en 24h, paiement Moov ultra simple, équipe adorable. Je recommande. »', 'Florine A.', 'Anniversaire · Cotonou', '/temoignages/temoin-2.webp'],
-  ['« La Saint-Valentin de mes rêves. Tout était parfait jusqu\'aux bougies. »', 'Kévin D.', 'Saint-Valentin · Akpakpa', '/temoignages/temoin-3.webp'],
-]
-
 // Repli : images de stock si aucun produit n'a encore de photo en base.
 const BAND_GALLERY_FALLBACK = GALLERY.slice(0, 6).map((g) => g.src)
+
+/** Prénom + initiale du nom, pour signer un avis sans exposer le nom complet. */
+const reviewerName = (r: PublicReview) => {
+  const f = r.client?.firstName?.trim() || 'Client'
+  const l = r.client?.lastName?.trim()
+  return l ? `${f} ${l[0].toUpperCase()}.` : f
+}
 
 export default function HomePage() {
   const navigate = useNavigate()
@@ -96,9 +100,34 @@ export default function HomePage() {
     return BAND_GALLERY_FALLBACK
   }, [bandServices, galleryProducts])
 
-  // Témoignages statiques de l'accueil (les avis clients réels s'affichent, eux,
-  // sur la fiche produit concernée — pas ici).
-  const testimonials = TESTIMONIALS.slice(0, 3).map(([q, who, ev, avatar]) => ({ q, who, ev, avatar, rating: 5 }))
+  // VRAIS avis clients approuvés (modérés par l'admin). On n'invente rien : si
+  // aucun avis n'est encore approuvé, la section ne s'affiche tout simplement pas.
+  const { data: reviewsData } = useQuery<PublicReview[]>({
+    queryKey: ['reviews', 'public', 'home'],
+    queryFn: () => reviewsService.publicApproved(6).then((r) => r.data),
+  })
+  const reviews = (Array.isArray(reviewsData) ? reviewsData : []).slice(0, 3)
+
+  // Derniers articles de blog publiés (aperçu accueil).
+  const { data: blogData } = useQuery({
+    queryKey: ['blog', 'home'],
+    queryFn: () => blogService.getAll({ page: 1, limit: 3 }).then((r) => r.data),
+  })
+  const posts: BlogPost[] = Array.isArray(blogData?.data) ? blogData.data : []
+
+  // Zones de livraison (aperçu « où livrons-nous »). Le visiteur voit qu'il est
+  // couvert AVANT même de créer un compte. On récupère TOUTES les zones actives
+  // (limite haute) et le tarif est calculé serveur selon le prix de l'essence.
+  const { data: zonesData } = useQuery({
+    queryKey: ['delivery-zones', 'home'],
+    // staleTime court : reflète rapidement un changement du prix de l'essence.
+    staleTime: 60_000,
+    queryFn: () => deliveryZonesService.search('', 300).then((r) => r.data).catch(() => []),
+  })
+  const zones = Array.isArray(zonesData) ? zonesData : []
+  // Réparties sur 2 pistes qui défilent en sens opposés (marquee).
+  const zonesRow1 = zones.filter((_, i) => i % 2 === 0)
+  const zonesRow2 = zones.filter((_, i) => i % 2 === 1)
 
   // Catégories réelles (familles) pour la section « Par occasion »
   const { data: categories } = useQuery<Category[]>({
@@ -170,6 +199,14 @@ export default function HomePage() {
 
   const feats: Product[] = (Array.isArray(featured) ? featured : []).slice(0, 4)
 
+  // Prestations de décoration à mettre en avant (vitrine services) : on privilégie
+  // celles marquées « en vedette », sinon on prend les premières disponibles.
+  const allServices: DecorationService[] = Array.isArray(bandServices) ? bandServices : []
+  const featuredServices = (allServices.filter((s) => s.isFeatured).length
+    ? allServices.filter((s) => s.isFeatured)
+    : allServices
+  ).slice(0, 3)
+
   return (
     <div className="lun-home">
       <Seo path="/" />
@@ -192,7 +229,7 @@ export default function HomePage() {
               <PlanCTA className="btn btn-lg btn-glass">Demander un devis</PlanCTA>
             </div>
             <div className="hero-anim lun-hero-stats">
-              {[['1 200+', 'événements décorés'], ['4.9/5', 'satisfaction client'], ['48h', 'devis & installation']].map(([a, b]) => (
+              {[['48h', 'devis personnalisé'], ['Pose', 'incluse à Cotonou'], ['4 moyens', 'MoMo · Moov · carte · espèces']].map(([a, b]) => (
                 <div key={b}>
                   <div className="display lun-stat-num">{a}</div>
                   <div className="lun-stat-lbl">{b}</div>
@@ -207,7 +244,7 @@ export default function HomePage() {
       <div className="lun-trust-wrap reveal-sec">
         <div className="bg-paper lun-trust">
           <div className="lun-trust-row">
-            {[['truck', 'Livraison & pose incluses'], ['cal', 'Devis sous 48h'], ['shield', 'Paiement Mobile Money sécurisé'], ['heart', '1 200+ clients comblés']].map(([ic, t]) => (
+            {[['truck', 'Livraison & pose incluses'], ['cal', 'Devis sous 48h'], ['shield', 'Paiement Mobile Money sécurisé'], ['heart', 'Décoration 100% sur mesure']].map(([ic, t]) => (
               <div key={t} className="lun-trust-item">
                 <Icon name={ic} size={22} color="var(--gold)" /> <span>{t}</span>
               </div>
@@ -245,6 +282,40 @@ export default function HomePage() {
             <div className="grid grid-4" style={{ gap: 22 }}>
               {feats.map((p) => (
                 <ProductCard key={p._id} product={p} />
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══ NOS PRESTATIONS (SERVICES) ═══ */}
+      {featuredServices.length > 0 && (
+        <div className="bg-ivory section reveal-sec">
+          <div className="container">
+            <div className="sec-head">
+              <div>
+                <div className="eyebrow">Décoration sur mesure</div>
+                <h2 className="display sec-title">Nos prestations</h2>
+              </div>
+              <Link to="/services" className="link-inline">Toutes les prestations <Icon name="arrowsm" size={16} color="var(--coral)" /></Link>
+            </div>
+            <div className="grid grid-3" style={{ gap: 22 }}>
+              {featuredServices.map((s) => (
+                <Link key={s._id} to={`/service/${s.slug}`} className="card lun-svc-card" style={{ overflow: 'hidden', padding: 0, display: 'flex', flexDirection: 'column' }}>
+                  <div style={{ aspectRatio: '16 / 10', background: 'var(--ivory-2)', overflow: 'hidden' }}>
+                    {s.images?.[0]
+                      ? <img src={s.images[0]} alt={s.name} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      : <div className="ph gold" style={{ width: '100%', height: '100%' }} />}
+                  </div>
+                  <div style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
+                    <div className="serif" style={{ fontSize: 18, fontWeight: 700, color: 'var(--ink)' }}>{s.name}</div>
+                    {s.shortDescription && <p style={{ fontSize: 13.5, color: 'var(--muted)', margin: 0, lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{s.shortDescription}</p>}
+                    <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6 }}>
+                      {s.basePrice > 0 && <span style={{ fontWeight: 700, color: 'var(--coral)' }}>À partir de {Number(s.basePrice).toLocaleString('fr-FR')} F</span>}
+                      <span className="link-inline" style={{ fontSize: 13.5 }}>Découvrir <Icon name="arrowsm" size={15} color="var(--coral)" /></span>
+                    </div>
+                  </div>
+                </Link>
               ))}
             </div>
           </div>
@@ -291,32 +362,109 @@ export default function HomePage() {
         </div>
       </div>
 
-      {/* ═══ TÉMOIGNAGES ═══ */}
-      <div className="bg-ivory section reveal-sec">
-        <div className="container">
-          <div className="sec-head-center">
-            <div className="eyebrow">Elles & ils nous ont fait confiance</div>
-            <h2 className="display sec-title">Des souvenirs, pas seulement des décors</h2>
-          </div>
-          <div className="grid grid-3 lun-testi-grid">
-            {testimonials.map((t, i) => (
-              <div key={`${t.who}-${i}`} className="card lun-testi">
-                <Stars value={t.rating} size={15} />
-                <p className="serif lun-testi-q">{t.q}</p>
-                <div className="lun-testi-who">
-                  {t.avatar
-                    ? <img src={t.avatar} alt={t.who} className="lun-testi-av" />
-                    : <span className="lun-testi-av" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'var(--coral-soft)', color: 'var(--coral-deep)', fontWeight: 700 }}>{t.who?.[0] ?? 'C'}</span>}
-                  <div>
-                    <div className="lun-testi-name">{t.who}</div>
-                    <div className="lun-testi-ev">{t.ev}</div>
-                  </div>
-                </div>
-              </div>
-            ))}
+      {/* ═══ ZONES DE LIVRAISON ═══ */}
+      {zones.length > 0 && (
+        <div className="bg-ivory-2 section-sm reveal-sec">
+          <div className="container">
+            <div className="sec-head-center">
+              <div className="eyebrow">Livraison & installation</div>
+              <h2 className="display sec-title">Où nous vous livrons</h2>
+              <p className="lead" style={{ maxWidth: 640, margin: '10px auto 0' }}>
+                Livraison et pose partout à Cotonou et alentours, à partir de 1000&nbsp;F selon votre quartier.
+              </p>
+            </div>
+            {/* Deux pistes qui défilent en sens opposés (marquee infini). Le
+                contenu est dupliqué (×2) pour une boucle sans couture ; on met en
+                pause au survol pour laisser lire. Vitesse modérée. */}
+            <div className="lun-zone-marquee" aria-label="Zones de livraison desservies">
+              {[{ items: zonesRow1, dir: 'left' as const }, { items: zonesRow2, dir: 'right' as const }].map(
+                ({ items, dir }, ri) =>
+                  items.length > 0 && (
+                    <div key={ri} className="lun-zone-track-wrap">
+                      <div className={`lun-zone-track ${dir === 'right' ? 'is-reverse' : ''}`}>
+                        {[...items, ...items].map((z, i) => (
+                          <span key={`${z._id}-${i}`} className="tag lun-zone-chip" aria-hidden={i >= items.length}>
+                            <Icon name="truck" size={14} color="var(--gold)" /> {z.name}
+                            <span style={{ color: 'var(--muted)', fontWeight: 500 }}> · {Number(z.fee).toLocaleString('fr-FR')} F</span>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ),
+              )}
+            </div>
+            <div style={{ textAlign: 'center', marginTop: 18 }}>
+              <span style={{ fontSize: 13, color: 'var(--muted)' }}>
+                Votre quartier n'est pas listé&nbsp;? Le tarif exact s'affiche au moment de la commande.
+              </span>
+            </div>
           </div>
         </div>
-      </div>
+      )}
+
+      {/* ═══ TÉMOIGNAGES (VRAIS AVIS) ═══ */}
+      {reviews.length > 0 && (
+        <div className="bg-ivory section reveal-sec">
+          <div className="container">
+            <div className="sec-head-center">
+              <div className="eyebrow">Elles & ils nous ont fait confiance</div>
+              <h2 className="display sec-title">Des souvenirs, pas seulement des décors</h2>
+            </div>
+            <div className="grid grid-3 lun-testi-grid">
+              {reviews.map((r) => {
+                const who = reviewerName(r)
+                return (
+                  <div key={r._id} className="card lun-testi">
+                    <Stars value={r.rating} size={15} />
+                    {r.title && <div className="serif" style={{ fontWeight: 700, marginTop: 10, color: 'var(--ink)' }}>{r.title}</div>}
+                    <p className="serif lun-testi-q">« {r.comment} »</p>
+                    <div className="lun-testi-who">
+                      {r.client?.avatar
+                        ? <img src={r.client.avatar} alt={who} className="lun-testi-av" />
+                        : <span className="lun-testi-av" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'var(--coral-soft)', color: 'var(--coral-deep)', fontWeight: 700 }}>{who[0]}</span>}
+                      <div>
+                        <div className="lun-testi-name">{who}</div>
+                        <div className="lun-testi-ev">Avis vérifié</div>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══ APERÇU BLOG ═══ */}
+      {posts.length > 0 && (
+        <div className="bg-ivory section reveal-sec">
+          <div className="container">
+            <div className="sec-head">
+              <div>
+                <div className="eyebrow">Le journal</div>
+                <h2 className="display sec-title">Inspirations & conseils déco</h2>
+              </div>
+              <Link to="/blog" className="link-inline">Tous les articles <Icon name="arrowsm" size={16} color="var(--coral)" /></Link>
+            </div>
+            <div className="grid grid-3" style={{ gap: 22 }}>
+              {posts.map((p) => (
+                <Link key={p._id} to={`/blog/${p.slug}`} className="card lun-blog-card" style={{ overflow: 'hidden', padding: 0, display: 'flex', flexDirection: 'column' }}>
+                  <div style={{ aspectRatio: '16 / 10', background: 'var(--ivory-2)', overflow: 'hidden' }}>
+                    {p.coverImage
+                      ? <img src={p.coverImage} alt={p.title} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      : <div className="ph warm" style={{ width: '100%', height: '100%' }} />}
+                  </div>
+                  <div style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
+                    <div className="serif" style={{ fontSize: 17, fontWeight: 700, color: 'var(--ink)', lineHeight: 1.3 }}>{p.title}</div>
+                    {p.excerpt && <p style={{ fontSize: 13.5, color: 'var(--muted)', margin: 0, lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{p.excerpt}</p>}
+                    <span className="link-inline" style={{ marginTop: 'auto', fontSize: 13.5 }}>Lire l'article <Icon name="arrowsm" size={15} color="var(--coral)" /></span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ═══ CTA bandeau ═══ */}
       <div className="bg-coral lun-cta reveal-sec">
