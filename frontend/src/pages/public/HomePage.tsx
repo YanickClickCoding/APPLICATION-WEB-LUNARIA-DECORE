@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
@@ -136,7 +136,46 @@ export default function HomePage() {
   })
   // Array.isArray protège contre une réponse d'API non-tableau (erreur, HTML,
   // objet) : sinon .slice/.map planterait toute la page (site sans backend).
-  const occasions = (Array.isArray(categories) ? categories : []).slice(0, 6)
+  const allCategories = useMemo(
+    () => (Array.isArray(categories) ? categories : []),
+    [categories],
+  )
+
+  // « Par occasion » : on montre 6 catégories qui changent DOUCEMENT toutes les
+  // 15 s, tirées AU HASARD parmi toutes — pour que l'ensemble des catégories
+  // finisse par être vu, sans ordre figé. On évite de rejouer exactement la même
+  // sélection deux fois de suite. Fondu géré via une clé qui force le remount.
+  const [occasions, setOccasions] = useState<Category[]>([])
+  const [occKey, setOccKey] = useState(0)
+  useEffect(() => {
+    if (allCategories.length === 0) { setOccasions([]); return }
+    const pick = () => {
+      // Mélange (Fisher-Yates) puis prend 6.
+      const arr = [...allCategories]
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[arr[i], arr[j]] = [arr[j], arr[i]]
+      }
+      return arr.slice(0, 6)
+    }
+    setOccasions(pick())
+    setOccKey((k) => k + 1)
+    // Si 6 catégories ou moins : rien ne « tourne », tout est déjà visible.
+    if (allCategories.length <= 6) return
+    const id = setInterval(() => {
+      setOccasions((prev) => {
+        // Nouvelle sélection différente de l'actuelle (au moins une tuile change).
+        let next = pick()
+        const same = (a: Category[], b: Category[]) =>
+          a.length === b.length && a.every((c, i) => c._id === b[i]?._id)
+        let guard = 0
+        while (same(next, prev) && guard++ < 5) next = pick()
+        return next
+      })
+      setOccKey((k) => k + 1)
+    }, 15000)
+    return () => clearInterval(id)
+  }, [allCategories])
 
   // Animations d'entrée + reveal au scroll
   useEffect(() => {
@@ -263,7 +302,7 @@ export default function HomePage() {
             </div>
             <Link to="/catalogue" className="link-inline">Tout voir <Icon name="arrowsm" size={16} color="var(--coral)" /></Link>
           </div>
-          <div className="grid grid-3 lun-cat-grid">
+          <div key={occKey} className="grid grid-3 lun-cat-grid lun-cat-fade">
             {occasions.map((c) => (
               <Link key={c._id} to={`/catalogue?category=${c._id}`} className="tile lun-cat-tile">
                 <img src={c.image || catImage(c.slug)} alt={c.name} loading="lazy" />
