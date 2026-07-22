@@ -639,7 +639,7 @@ export class PaymentsService {
         order: order._id,
         amount,
         method: 'CASH',
-        type: 'PAIEMENT',
+        type: 'COMMANDE',
         externalRef: ref,
         paymentNumber: ref,
         status: 'EN_ATTENTE',
