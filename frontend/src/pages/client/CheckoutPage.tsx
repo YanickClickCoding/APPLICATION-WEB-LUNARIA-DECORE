@@ -193,38 +193,25 @@ export default function CheckoutPage() {
             <>
               <h2 className="serif" style={{ fontSize: 28, fontWeight: 600, margin: '0 0 18px' }}>Moyen de paiement</h2>
 
-              <div className="card" style={{ padding: 0, overflow: 'hidden', border: '1px solid var(--line)' }}>
-                {/* Bandeau sécurité */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '16px 22px', background: 'linear-gradient(90deg, rgba(62,196,122,.12), rgba(62,196,122,.03))', borderBottom: '1px solid var(--line)' }}>
-                  <div style={{ width: 40, height: 40, borderRadius: '50%', background: '#e9f9f0', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                    <Icon name="shield" size={20} color="#22a35a" />
-                  </div>
-                  <div>
-                    <div style={{ fontSize: 15.5, fontWeight: 800, color: '#1a7a43' }}>Paiement 100 % sécurisé</div>
-                    <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>Transaction chiffrée · traitée par KKiaPay</div>
-                  </div>
+              {/* Carte moyens de paiement — design épuré */}
+              <div className="card" style={{ padding: 26, border: '1px solid var(--line-2)', textAlign: 'center' }}>
+                {/* Badge sécurité, sobre et centré */}
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 14px', borderRadius: 'var(--r-pill)', background: '#e9f9f0', marginBottom: 20 }}>
+                  <Icon name="shield" size={15} color="#1a7a43" />
+                  <span style={{ fontSize: 13, fontWeight: 700, color: '#1a7a43' }}>Paiement 100 % sécurisé · KKiaPay</span>
                 </div>
 
-                {/* Logos des moyens de paiement */}
-                <div style={{ padding: '18px 22px' }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 12 }}>
-                    Payez avec le moyen de votre choix
-                  </div>
+                {/* Logos des moyens de paiement, centrés */}
+                <div style={{ display: 'flex', justifyContent: 'center' }}>
                   <PaymentLogos />
                 </div>
-
-                {/* Montant à payer, mis en avant */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 22px', background: 'var(--coral-soft)', borderTop: '1px solid var(--line)' }}>
-                  <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>Montant de la commande</span>
-                  <span className="display" style={{ fontSize: 26, color: 'var(--coral-deep)' }}>{fmt(grand)}</span>
+                <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 14 }}>
+                  Choisissez votre moyen de paiement à l'étape suivante.
                 </div>
 
-                {/* Avertissement frais de transaction à la charge du client */}
-                <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '13px 22px', background: '#fff7ed', borderTop: '1px solid #fed7aa' }}>
-                  <Icon name="ring" size={16} color="#c2410c" style={{ marginTop: 1, flexShrink: 0 }} />
-                  <p style={{ fontSize: 12.5, color: '#9a3412', lineHeight: 1.5, margin: 0 }}>
-                    <strong>+1,9 % de frais</strong> ajoutés par l'opérateur ; le total exact s'affiche avant de valider.
-                  </p>
+                {/* Note frais — discrète, sans fond criard */}
+                <div style={{ fontSize: 12, color: 'var(--muted-2)', marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--line-2)' }}>
+                  Des frais opérateur d'environ <strong>1,9 %</strong> peuvent s'ajouter ; le total exact s'affiche avant validation.
                 </div>
               </div>
 

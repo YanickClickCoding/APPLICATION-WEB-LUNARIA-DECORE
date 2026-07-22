@@ -1,11 +1,10 @@
 /**
  * Moyens de paiement acceptés (via l'agrégateur KKiaPay), présentés en pastilles
- * rondes colorées aux couleurs de chaque marque — logos recréés en SVG/CSS (pas
+ * rondes colorées aux couleurs de chaque marque — logos recréés en texte/CSS (pas
  * d'images externes) : toujours nets, sans dépendance réseau.
  *
- * On montre TOUS les moyens réellement disponibles (MTN MoMo, Moov Money,
- * Visa, Mastercard) pour que le client ne croie pas qu'on n'accepte que
- * MoMo/Moov et renonce à payer.
+ * On montre l'éventail des wallets proposés par KKiaPay : MTN MoMo, Moov Money,
+ * Celtiis Cash, Orange Money, Mixx, Airtel Money, Wave.
  */
 
 interface Props {
@@ -35,33 +34,55 @@ function Coin({ label, bg, children }: { label: string; bg: string; children: Re
 
 export default function PaymentLogos({ size = 'md', framed = false }: Props) {
   const coin = size === 'sm' ? 34 : 44
+  const txt = (fontSize: number, color: string, weight = 800, extra: React.CSSProperties = {}) => ({
+    fontFamily: 'var(--sans)', fontWeight: weight, fontSize, color,
+    lineHeight: 1, textAlign: 'center' as const, ...extra,
+  })
 
   const coins = (
     <div
       style={{
         // @ts-expect-error custom property
         '--coin': `${coin}px`,
-        display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: size === 'sm' ? 8 : 10,
+        display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: size === 'sm' ? 8 : 10,
       }}
     >
-      {/* MTN — jaune, texte noir */}
+      {/* MTN MoMo — jaune */}
       <Coin label="MTN Mobile Money" bg="#ffcc00">
-        <span style={{ fontFamily: 'var(--sans)', fontWeight: 900, fontSize: coin * 0.3, color: '#1a1a1a', letterSpacing: '-.5px' }}>MTN</span>
+        <span style={txt(coin * 0.26, '#1a1a1a', 900, { letterSpacing: '-.3px' })}>MoMo</span>
       </Coin>
-      {/* Moov Money — orange */}
-      <Coin label="Moov Money" bg="#f26522">
-        <span style={{ fontFamily: 'var(--sans)', fontWeight: 800, fontSize: coin * 0.22, color: '#fff', textAlign: 'center', lineHeight: 1 }}>Moov</span>
+
+      {/* Moov Money — bleu Moov */}
+      <Coin label="Moov Money" bg="#0a4ea2">
+        <span style={txt(coin * 0.22, '#fff', 800)}>Moov</span>
       </Coin>
-      {/* Visa — bleu marine */}
-      <Coin label="Carte Visa" bg="#1a1f71">
-        <span style={{ fontFamily: 'var(--sans)', fontStyle: 'italic', fontWeight: 800, fontSize: coin * 0.26, color: '#fff', letterSpacing: '.3px' }}>VISA</span>
+
+      {/* Celtiis Cash — bleu ciel */}
+      <Coin label="Celtiis Cash" bg="#00a0e3">
+        <span style={txt(coin * 0.2, '#fff', 800)}>Celtiis</span>
       </Coin>
-      {/* Mastercard — deux disques */}
-      <Coin label="Carte Mastercard" bg="#0a0a12">
-        <span style={{ position: 'relative', display: 'inline-flex', width: coin * 0.6, height: coin * 0.38 }}>
-          <span style={{ position: 'absolute', left: 0, width: coin * 0.38, height: coin * 0.38, borderRadius: '50%', background: '#eb001b' }} />
-          <span style={{ position: 'absolute', right: 0, width: coin * 0.38, height: coin * 0.38, borderRadius: '50%', background: '#f79e1b', mixBlendMode: 'screen' }} />
+
+      {/* Orange Money — noir + accent orange */}
+      <Coin label="Orange Money" bg="#111">
+        <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1 }}>
+          <span style={{ width: coin * 0.3, height: coin * 0.14, background: '#ff7900', borderRadius: 2, marginBottom: 2 }} />
+          <span style={txt(coin * 0.17, '#fff', 800)}>Money</span>
         </span>
+      </Coin>
+
+      {/* Mixx (by Yas) — vert */}
+      <Coin label="Mixx by Yas" bg="#00875a">
+        <span style={txt(coin * 0.24, '#fff', 900, { fontStyle: 'italic' })}>Mixx</span>
+      </Coin>
+
+      {/* Airtel Money — rouge */}
+      <Coin label="Airtel Money" bg="#e40000">
+        <span style={txt(coin * 0.22, '#fff', 800)}>airtel</span>
+      </Coin>
+
+      {/* Wave — bleu Wave */}
+      <Coin label="Wave" bg="#1dc4ff">
+        <span style={txt(coin * 0.24, '#0a2540', 900)}>Wave</span>
       </Coin>
     </div>
   )
