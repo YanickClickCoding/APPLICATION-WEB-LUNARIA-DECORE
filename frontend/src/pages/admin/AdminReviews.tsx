@@ -44,13 +44,21 @@ export default function AdminReviews() {
     mutationFn: ({ id, featured }: { id: string; featured: boolean }) =>
       api.patch(`/reviews/${id}/featured`, { featured }),
     onSuccess: (_d, v) => { qc.invalidateQueries({ queryKey: ['admin-reviews'] }); toast.success(v.featured ? 'Avis mis en avant sur l’accueil' : 'Avis retiré de l’accueil') },
-    onError: () => toast.error('Action impossible'),
+    onError: (e: { response?: { data?: { message?: string | string[] } } }) => {
+      const m = e?.response?.data?.message
+      toast.error('Action impossible', Array.isArray(m) ? m[0] : (m ?? undefined))
+    },
   })
+
+  // Maximum d'avis « à la une » (doit correspondre au plafond backend = 3).
+  const MAX_FEATURED = 3
 
   const [search, setSearch] = useState('')
   const reviews = data ?? []
   const pending = reviews.filter((r) => r.status === 'EN_ATTENTE')
   const approved = reviews.filter((r) => r.status === 'APPROUVE')
+  const featuredCount = reviews.filter((r) => r.featured).length
+  const featuredFull = featuredCount >= MAX_FEATURED
   const orderedAll = [...pending, ...reviews.filter((r) => r.status !== 'EN_ATTENTE')]
 
   // Recherche live : nom du client, titre ou contenu du commentaire.
@@ -77,8 +85,15 @@ export default function AdminReviews() {
             </span>
           )}
           <span className="tag" style={{ background: 'var(--ivory-2)', color: 'var(--muted)' }}>{approved.length} approuvés</span>
+          <span className="tag" style={{ background: 'var(--gold-soft)', color: '#8a5a10', fontWeight: 700 }}>
+            <Icon name="star" size={12} sw={0} color="transparent" fill="var(--gold)" /> {featuredCount}/{MAX_FEATURED} à la une
+          </span>
         </div>
       </div>
+
+      <p style={{ fontSize: 13, color: 'var(--muted)', margin: '0 0 18px', maxWidth: 720 }}>
+        L'étoile <Icon name="star" size={12} sw={1.4} color="var(--muted)" /> sur un avis approuvé le met en avant dans la section « témoignages » de l'accueil. Vous pouvez en sélectionner {MAX_FEATURED} au maximum.
+      </p>
 
       <div style={{ position: 'relative', maxWidth: 360, marginBottom: 18 }}>
         <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', display: 'flex' }}><Icon name="search" size={16} color="var(--muted-2)" /></span>
@@ -139,16 +154,21 @@ export default function AdminReviews() {
                         </button>
                       </>
                     )}
-                    {review.status === 'APPROUVE' && (
-                      <button onClick={() => feature.mutate({ id: review._id, featured: !review.featured })} disabled={feature.isPending}
-                        title={review.featured ? 'Retirer de l’accueil' : 'Mettre en avant sur l’accueil'}
-                        aria-label={review.featured ? 'Retirer cet avis de l’accueil' : 'Mettre cet avis en avant sur l’accueil'}
-                        style={{ width: 44, height: 44, borderRadius: '50%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          border: review.featured ? '1px solid var(--gold)' : '1px solid var(--line-2)',
-                          background: review.featured ? 'var(--gold-soft)' : 'var(--paper)' }}>
-                        <Icon name="star" size={17} sw={review.featured ? 0 : 1.6} color={review.featured ? 'transparent' : 'var(--muted)'} fill={review.featured ? 'var(--gold)' : 'none'} />
-                      </button>
-                    )}
+                    {review.status === 'APPROUVE' && (() => {
+                      // Quota atteint ET cet avis n'est pas déjà à la une → bouton
+                      // grisé (il faut d'abord en retirer un).
+                      const blocked = !review.featured && featuredFull
+                      return (
+                        <button onClick={() => feature.mutate({ id: review._id, featured: !review.featured })} disabled={feature.isPending || blocked}
+                          title={review.featured ? 'Retirer de l’accueil' : blocked ? `Maximum ${MAX_FEATURED} avis à la une — retirez-en un d’abord` : 'Mettre en avant sur l’accueil'}
+                          aria-label={review.featured ? 'Retirer cet avis de l’accueil' : 'Mettre cet avis en avant sur l’accueil'}
+                          style={{ width: 44, height: 44, borderRadius: '50%', cursor: blocked ? 'not-allowed' : 'pointer', opacity: blocked ? 0.4 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            border: review.featured ? '1px solid var(--gold)' : '1px solid var(--line-2)',
+                            background: review.featured ? 'var(--gold-soft)' : 'var(--paper)' }}>
+                          <Icon name="star" size={17} sw={review.featured ? 0 : 1.6} color={review.featured ? 'transparent' : 'var(--muted)'} fill={review.featured ? 'var(--gold)' : 'none'} />
+                        </button>
+                      )
+                    })()}
                   </div>
                 </div>
               </div>

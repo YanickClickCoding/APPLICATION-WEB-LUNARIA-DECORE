@@ -232,18 +232,33 @@ export class ReviewsService {
     return [...featured, ...fillers];
   }
 
+  /** Nombre maximum d'avis mis en avant sur l'accueil (3 cartes de témoignages). */
+  static readonly MAX_FEATURED = 3;
+
   /**
    * Admin : (dé)sélectionne un avis pour la vitrine d'accueil. On n'autorise la
    * mise en avant que d'un avis APPROUVÉ (un avis en attente/refusé ne doit pas
-   * apparaître publiquement).
+   * apparaître publiquement) et on PLAFONNE à MAX_FEATURED (3) : au-delà, il faut
+   * d'abord en retirer un.
    */
   async setFeatured(id: string, featured: boolean) {
     const review = await this.reviewModel.findById(id);
     if (!review) throw new NotFoundException('Avis introuvable.');
-    if (featured && review.status !== 'APPROUVE') {
-      throw new BadRequestException(
-        "Seul un avis approuvé peut être mis en avant sur l'accueil.",
-      );
+    if (featured) {
+      if (review.status !== 'APPROUVE') {
+        throw new BadRequestException(
+          "Seul un avis approuvé peut être mis en avant sur l'accueil.",
+        );
+      }
+      // Ne compte que si l'avis n'est pas DÉJÀ à la une (re-clic idempotent).
+      if (!review.featured) {
+        const current = await this.reviewModel.countDocuments({ featured: true });
+        if (current >= ReviewsService.MAX_FEATURED) {
+          throw new BadRequestException(
+            `Vous ne pouvez mettre en avant que ${ReviewsService.MAX_FEATURED} avis. Retirez-en un d'abord.`,
+          );
+        }
+      }
     }
     review.featured = featured;
     await review.save();

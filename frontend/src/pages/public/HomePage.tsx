@@ -104,7 +104,7 @@ export default function HomePage() {
   // aucun avis n'est encore approuvé, la section ne s'affiche tout simplement pas.
   const { data: reviewsData } = useQuery<PublicReview[]>({
     queryKey: ['reviews', 'public', 'home'],
-    queryFn: () => reviewsService.publicApproved(6).then((r) => r.data),
+    queryFn: () => reviewsService.publicApproved(3).then((r) => r.data),
   })
   const reviews = (Array.isArray(reviewsData) ? reviewsData : []).slice(0, 3)
 
