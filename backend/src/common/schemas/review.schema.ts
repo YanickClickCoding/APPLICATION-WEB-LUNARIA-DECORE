@@ -22,6 +22,10 @@ export class Review {
   @Prop({ enum: ['EN_ATTENTE', 'APPROUVE', 'REFUSE'], default: 'EN_ATTENTE' })
   status: string;
   @Prop() approvedAt: Date;
+  // Avis « mis en avant » : sélectionné par l'admin pour apparaître en priorité
+  // dans la vitrine (section témoignages de l'accueil). N'a de sens que sur un
+  // avis APPROUVÉ.
+  @Prop({ default: false, index: true }) featured: boolean;
 }
 
 export const ReviewSchema = SchemaFactory.createForClass(Review);

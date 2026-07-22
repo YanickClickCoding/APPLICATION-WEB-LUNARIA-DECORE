@@ -89,6 +89,14 @@ export class ReviewsController {
     return this.reviewsService.approve(id);
   }
 
+  /** Met en avant / retire un avis de la vitrine d'accueil (admin). */
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @Patch(':id/featured')
+  setFeatured(@Param('id') id: string, @Body('featured') featured: boolean) {
+    return this.reviewsService.setFeatured(id, !!featured);
+  }
+
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   @Delete(':id')

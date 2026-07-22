@@ -267,6 +267,8 @@ export interface Review {
   comment: string
   images?: string[]
   status: 'EN_ATTENTE' | 'APPROUVE' | 'REFUSE'
+  /** Avis mis en avant par l'admin sur la vitrine d'accueil. */
+  featured?: boolean
   createdAt: string
 }
 

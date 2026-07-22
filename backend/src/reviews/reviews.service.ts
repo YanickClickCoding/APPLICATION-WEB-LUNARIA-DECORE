@@ -204,14 +204,50 @@ export class ReviewsService {
       .exec();
   }
 
-  /** Public : avis approuvés récents (pour l'accueil / témoignages). */
-  findApprovedPublic(limit = 6) {
-    return this.reviewModel
-      .find({ status: 'APPROUVE' })
+  /**
+   * Public : avis approuvés pour l'accueil / témoignages. L'admin CHOISIT les
+   * avis mis en avant (`featured`) : ils passent en PREMIER. S'il n'y en a pas
+   * assez (ou aucun sélectionné), on complète avec les avis approuvés les plus
+   * récents — la section n'est ainsi jamais vide.
+   */
+  async findApprovedPublic(limit = 6) {
+    const featured = await this.reviewModel
+      .find({ status: 'APPROUVE', featured: true })
       .populate('client', 'firstName lastName avatar')
       .sort({ approvedAt: -1, createdAt: -1 })
       .limit(limit)
       .exec();
+
+    if (featured.length >= limit) return featured;
+
+    // Complète avec des avis récents non déjà retenus.
+    const excludeIds = featured.map((r) => r._id);
+    const fillers = await this.reviewModel
+      .find({ status: 'APPROUVE', _id: { $nin: excludeIds } })
+      .populate('client', 'firstName lastName avatar')
+      .sort({ approvedAt: -1, createdAt: -1 })
+      .limit(limit - featured.length)
+      .exec();
+
+    return [...featured, ...fillers];
+  }
+
+  /**
+   * Admin : (dé)sélectionne un avis pour la vitrine d'accueil. On n'autorise la
+   * mise en avant que d'un avis APPROUVÉ (un avis en attente/refusé ne doit pas
+   * apparaître publiquement).
+   */
+  async setFeatured(id: string, featured: boolean) {
+    const review = await this.reviewModel.findById(id);
+    if (!review) throw new NotFoundException('Avis introuvable.');
+    if (featured && review.status !== 'APPROUVE') {
+      throw new BadRequestException(
+        "Seul un avis approuvé peut être mis en avant sur l'accueil.",
+      );
+    }
+    review.featured = featured;
+    await review.save();
+    return review;
   }
 
   /** Les avis d'un client (pour savoir ce qu'il a déjà noté). */

@@ -39,6 +39,14 @@ export default function AdminReviews() {
     onSuccess: (_d, v) => { qc.invalidateQueries({ queryKey: ['admin-reviews'] }); toast.success(v.action === 'approve' ? 'Avis approuvé' : 'Avis refusé') },
   })
 
+  // Mise en avant sur l'accueil : (dé)sélectionne un avis approuvé pour la vitrine.
+  const feature = useMutation({
+    mutationFn: ({ id, featured }: { id: string; featured: boolean }) =>
+      api.patch(`/reviews/${id}/featured`, { featured }),
+    onSuccess: (_d, v) => { qc.invalidateQueries({ queryKey: ['admin-reviews'] }); toast.success(v.featured ? 'Avis mis en avant sur l’accueil' : 'Avis retiré de l’accueil') },
+    onError: () => toast.error('Action impossible'),
+  })
+
   const [search, setSearch] = useState('')
   const reviews = data ?? []
   const pending = reviews.filter((r) => r.status === 'EN_ATTENTE')
@@ -102,6 +110,11 @@ export default function AdminReviews() {
                         <span style={{ fontSize: 14.5, fontWeight: 700 }}>{client?.firstName} {client?.lastName}</span>
                         <Stars value={review.rating} />
                         <span className="tag" style={{ background: st.bg, color: st.color, fontWeight: 700 }}>{st.label}</span>
+                        {review.featured && (
+                          <span className="tag" style={{ background: 'var(--gold-soft)', color: '#8a5a10', fontWeight: 700 }}>
+                            <Icon name="star" size={12} sw={0} color="transparent" fill="var(--gold)" /> À la une
+                          </span>
+                        )}
                       </div>
                       {review.title && <div className="serif" style={{ fontSize: 17, fontWeight: 600, marginBottom: 4 }}>{review.title}</div>}
                       <p style={{ fontSize: 14.5, color: 'var(--muted)', lineHeight: 1.6 }}>{review.comment}</p>
@@ -111,20 +124,32 @@ export default function AdminReviews() {
                       </div>
                     </div>
                   </div>
-                  {review.status === 'EN_ATTENTE' && (
-                    <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-                      <button onClick={() => moderate.mutate({ id: review._id, action: 'approve' })} disabled={moderate.isPending}
-                        title="Approuver" aria-label="Approuver l'avis"
-                        style={{ width: 44, height: 44, borderRadius: '50%', border: '1px solid rgba(62,196,122,.3)', background: 'rgba(62,196,122,.08)', color: '#2c9c5e', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <Icon name="check" size={16} />
+                  <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+                    {review.status === 'EN_ATTENTE' && (
+                      <>
+                        <button onClick={() => moderate.mutate({ id: review._id, action: 'approve' })} disabled={moderate.isPending}
+                          title="Approuver" aria-label="Approuver l'avis"
+                          style={{ width: 44, height: 44, borderRadius: '50%', border: '1px solid rgba(62,196,122,.3)', background: 'rgba(62,196,122,.08)', color: '#2c9c5e', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <Icon name="check" size={16} />
+                        </button>
+                        <button onClick={() => moderate.mutate({ id: review._id, action: 'reject' })} disabled={moderate.isPending}
+                          title="Refuser" aria-label="Refuser l'avis"
+                          style={{ width: 44, height: 44, borderRadius: '50%', border: '1px solid var(--coral-soft)', background: 'var(--coral-soft)', color: 'var(--coral-deep)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <Icon name="close" size={16} />
+                        </button>
+                      </>
+                    )}
+                    {review.status === 'APPROUVE' && (
+                      <button onClick={() => feature.mutate({ id: review._id, featured: !review.featured })} disabled={feature.isPending}
+                        title={review.featured ? 'Retirer de l’accueil' : 'Mettre en avant sur l’accueil'}
+                        aria-label={review.featured ? 'Retirer cet avis de l’accueil' : 'Mettre cet avis en avant sur l’accueil'}
+                        style={{ width: 44, height: 44, borderRadius: '50%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          border: review.featured ? '1px solid var(--gold)' : '1px solid var(--line-2)',
+                          background: review.featured ? 'var(--gold-soft)' : 'var(--paper)' }}>
+                        <Icon name="star" size={17} sw={review.featured ? 0 : 1.6} color={review.featured ? 'transparent' : 'var(--muted)'} fill={review.featured ? 'var(--gold)' : 'none'} />
                       </button>
-                      <button onClick={() => moderate.mutate({ id: review._id, action: 'reject' })} disabled={moderate.isPending}
-                        title="Refuser" aria-label="Refuser l'avis"
-                        style={{ width: 44, height: 44, borderRadius: '50%', border: '1px solid var(--coral-soft)', background: 'var(--coral-soft)', color: 'var(--coral-deep)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <Icon name="close" size={16} />
-                      </button>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
               </div>
             )
