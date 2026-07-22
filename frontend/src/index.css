@@ -87,6 +87,36 @@ body {
 
 img { display: block; max-width: 100%; }
 
+/* — Impression du reçu — À l'impression, on masque TOUT sauf la feuille du reçu
+   (l'overlay, les boutons et le reste de l'app disparaissent), et la feuille
+   occupe la page A4 en noir & blanc. Génère un PDF propre via « Enregistrer en
+   PDF » de la boîte d'impression. */
+@media print {
+  body { background: #fff !important; }
+  /* Masque tout le contenu applicatif… */
+  body * { visibility: hidden !important; }
+  /* …sauf l'overlay du reçu et son contenu. */
+  .lun-receipt-overlay, .lun-receipt-overlay * { visibility: visible !important; }
+  /* L'overlay devient un simple conteneur statique (plus de fond sombre/flou). */
+  .lun-receipt-overlay {
+    position: static !important;
+    inset: auto !important;
+    background: #fff !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+  .lun-receipt-sheet {
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+  /* Les boutons d'action ne s'impriment pas. */
+  .lun-receipt-actions { display: none !important; }
+  @page { margin: 16mm; }
+}
+
 /* — Typographie utilitaire — */
 .display { font-family: var(--serif); font-weight: 500; line-height: 1.02; letter-spacing: -0.01em; }
 .serif   { font-family: var(--serif); }

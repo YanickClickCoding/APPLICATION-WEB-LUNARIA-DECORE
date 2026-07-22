@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
+import Receipt from '@/components/receipt/Receipt'
 import api from '@/services/api'
 import { paymentsService } from '@/services/payments.service'
 import { useToastStore } from '@/stores/useToastStore'
@@ -30,6 +32,7 @@ export default function PlanningDetailPage() {
   const qc = useQueryClient()
   const toast = useToastStore()
   const navigate = useNavigate()
+  const [receiptOpen, setReceiptOpen] = useState(false)
   // QR de paiement espèces — DÉSACTIVÉ (à réactiver plus tard).
   // const [cashQR, setCashQR] = useState<{ token: string; amount: number } | null>(null)
 
@@ -130,6 +133,11 @@ export default function PlanningDetailPage() {
                     <Icon name="chat" size={15} color="var(--coral)" /> Discussion
                   </button>
                 )}
+                {planning.status === 'TERMINE' && (
+                  <button onClick={() => setReceiptOpen(true)} className="btn btn-ghost btn-sm" style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                    <Icon name="box" size={15} color="var(--ink)" /> Reçu
+                  </button>
+                )}
               </div>
             </div>
 
@@ -222,6 +230,8 @@ export default function PlanningDetailPage() {
           </>
         )}
       </div>
+
+      {receiptOpen && planning && <Receipt planning={planning} onClose={() => setReceiptOpen(false)} />}
 
       {/* QR d'encaissement espèces — DÉSACTIVÉ (à réactiver plus tard) :
       <CashQRModal open={!!cashQR} token={cashQR?.token ?? ''} amount={cashQR?.amount ?? 0} onClose={() => setCashQR(null)} /> */}

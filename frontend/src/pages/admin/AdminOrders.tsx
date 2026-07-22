@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
 import ConfirmDialog from '@/components/ui/ConfirmDialog'
+import Receipt from '@/components/receipt/Receipt'
 import api from '@/services/api'
 import { useToastStore } from '@/stores/useToastStore'
 import type { Order, OrderStatus } from '@/types'
@@ -43,6 +44,7 @@ function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const qc = useQueryClient()
   const toast = useToastStore()
   const [cancelAsk, setCancelAsk] = useState(false)
+  const [receiptOpen, setReceiptOpen] = useState(false)
 
   const { data: order, isLoading } = useQuery<Order>({
     queryKey: ['admin-order', id],
@@ -82,6 +84,11 @@ function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
           </div>
         </div>
         <div className="lun-order-head-actions">
+          {(order.payment?.status === 'CONFIRME' || order.status === 'LIVRE') && order.status !== 'ANNULE' && (
+            <button onClick={() => setReceiptOpen(true)} className="btn btn-ghost btn-sm">
+              <Icon name="box" size={15} color="var(--ink)" /> Reçu
+            </button>
+          )}
           {order.status !== 'ANNULE' && order.status !== 'LIVRE' && (
             <button onClick={() => setCancelAsk(true)} className="btn btn-ghost btn-sm lun-btn-danger">Annuler</button>
           )}
@@ -166,6 +173,8 @@ function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
           </div>
         </div>
       </div>
+
+      {receiptOpen && <Receipt order={order} onClose={() => setReceiptOpen(false)} />}
 
       <ConfirmDialog
         open={cancelAsk}

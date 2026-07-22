@@ -9,6 +9,7 @@ import type { Order, OrderStatus } from '@/types'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import ReviewModal from '@/components/reviews/ReviewModal'
+import Receipt from '@/components/receipt/Receipt'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
 
@@ -52,6 +53,7 @@ export default function OrderDetailPage() {
   })
   const [reviewOpen, setReviewOpen] = useState(false)
   const [cancelAsk, setCancelAsk] = useState(false)
+  const [receiptOpen, setReceiptOpen] = useState(false)
 
   // Statut précédent connu, pour détecter la transition « → Livrée » en direct.
   const prevStatus = useRef<OrderStatus | null>(null)
@@ -109,6 +111,8 @@ export default function OrderDetailPage() {
   // Une commande créée mais dont le paiement n'a pas encore été confirmé
   // (abandon de la fenêtre KKiaPay, échec…) reste EN_ATTENTE sans paiement CONFIRME.
   const paymentPending = !cancelled && order.status === 'EN_ATTENTE' && order.payment?.status !== 'CONFIRME'
+  // Reçu disponible dès que la commande est réglée (paiement confirmé) ou livrée.
+  const canReceipt = !cancelled && (order.payment?.status === 'CONFIRME' || order.status === 'LIVRE')
 
   return (
     <div style={{ maxWidth: 860, margin: '0 auto', padding: '40px 24px 64px' }}>
@@ -121,7 +125,14 @@ export default function OrderDetailPage() {
           <div className="eyebrow">Suivi de commande</div>
           <h1 className="display" style={{ fontSize: 40, margin: '8px 0 0' }}>{order.orderNumber}</h1>
         </div>
-        <div className="display" style={{ fontSize: 32, color: 'var(--coral)' }}>{fmt(order.total)}</div>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
+          <div className="display" style={{ fontSize: 32, color: 'var(--coral)' }}>{fmt(order.total)}</div>
+          {canReceipt && (
+            <button onClick={() => setReceiptOpen(true)} className="btn btn-ghost btn-sm">
+              <Icon name="box" size={15} color="var(--ink)" /> Reçu
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Paiement en attente : la commande existe mais n'est pas encore réglée */}
@@ -232,6 +243,8 @@ export default function OrderDetailPage() {
         onClose={() => setReviewOpen(false)}
         onDone={() => refetchReviewable()}
       />
+
+      {receiptOpen && <Receipt order={order} onClose={() => setReceiptOpen(false)} />}
     </div>
   )
 }

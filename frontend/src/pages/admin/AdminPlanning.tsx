@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
+import Receipt from '@/components/receipt/Receipt'
 import api from '@/services/api'
 import { useToastStore } from '@/stores/useToastStore'
 import type { DecorationPlanning, PlanningStatus } from '@/types'
@@ -92,6 +93,7 @@ function PlanningDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const qc = useQueryClient()
   const toast = useToastStore()
   const [quoteOpen, setQuoteOpen] = useState(false)
+  const [receiptOpen, setReceiptOpen] = useState(false)
 
   const { data: p, isLoading } = useQuery<DecorationPlanning>({
     queryKey: ['admin-planning', id],
@@ -126,6 +128,11 @@ function PlanningDetail({ id, onBack }: { id: string; onBack: () => void }) {
           {['EN_ATTENTE', 'DEVIS_ENVOYE', 'DEVIS_REFUSE'].includes(p.status) && (
             <button onClick={() => setQuoteOpen(true)} className="btn btn-primary btn-sm">
               <Icon name="edit" size={15} color="#fff" /> {p.status === 'EN_ATTENTE' ? 'Envoyer un devis' : 'Modifier le devis'}
+            </button>
+          )}
+          {p.status === 'TERMINE' && (
+            <button onClick={() => setReceiptOpen(true)} className="btn btn-ghost btn-sm">
+              <Icon name="box" size={15} color="var(--ink)" /> Reçu
             </button>
           )}
           {adv && <button onClick={() => advance.mutate(adv.next)} disabled={advance.isPending} className="btn btn-dark btn-sm">{adv.label}</button>}
@@ -183,6 +190,7 @@ function PlanningDetail({ id, onBack }: { id: string; onBack: () => void }) {
       </div>
 
       {quoteOpen && <QuoteModal planning={p} onClose={() => setQuoteOpen(false)} />}
+      {receiptOpen && <Receipt planning={p} onClose={() => setReceiptOpen(false)} />}
     </div>
   )
 }
