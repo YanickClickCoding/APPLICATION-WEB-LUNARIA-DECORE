@@ -28,6 +28,9 @@ function ServiceForm({ service, categories, onClose }: { service?: DecorationSer
     category: typeof service?.category === 'object' ? service.category._id : (service?.category ?? ''),
     duration: service?.duration ?? '',
     includes: service?.includes?.join('\n') ?? '',
+    // Options en supplément (facultatives) : une par ligne « Nom | Prix ».
+    // Ex. « Ours en peluche géant | 8000 ». Affichées sur la fiche service.
+    options: service?.options?.map((o) => `${o.name} | ${o.price}`).join('\n') ?? '',
     // 1re image = image principale du service (affichée en boutique).
     images: service?.images?.join('\n') ?? '',
     isFeatured: service?.isFeatured ?? false,
@@ -55,10 +58,20 @@ function ServiceForm({ service, categories, onClose }: { service?: DecorationSer
 
   const save = useMutation({
     mutationFn: () => {
+      // Options « Nom | Prix » (une par ligne) → [{ name, price }]. On ignore les
+      // lignes sans nom et on force un prix numérique (0 si absent/invalide).
+      const options = form.options
+        .split('\n')
+        .map((line) => {
+          const [name, price] = line.split('|')
+          return { name: (name ?? '').trim(), price: Number((price ?? '').trim().replace(/[^\d.]/g, '')) || 0 }
+        })
+        .filter((o) => o.name)
       const body = {
         ...form,
         basePrice: Number(form.basePrice),
         includes: form.includes.split('\n').map((s) => s.trim()).filter(Boolean),
+        options,
         images: imageList,
       }
       return isEdit ? api.patch(`/services/${service!._id}`, body) : api.post('/services', body)
@@ -94,6 +107,17 @@ function ServiceForm({ service, categories, onClose }: { service?: DecorationSer
             <div><label style={lbl}>Durée</label><input className="field" value={form.duration} onChange={(e) => set('duration', e.target.value)} placeholder="2h d'installation" /></div>
           </div>
           <div><label style={lbl}>Inclus (un par ligne)</label><textarea rows={4} className="field" style={{ resize: 'none' }} value={form.includes} onChange={(e) => set('includes', e.target.value)} placeholder={'20 bougies LED\nPétales de roses\nGuirlande 5m'} /></div>
+
+          <div>
+            <label style={lbl}>
+              Options en supplément <span style={{ fontWeight: 400, color: 'var(--muted-2)' }}>— une par ligne, format «&nbsp;Nom | Prix&nbsp;»</span>
+            </label>
+            <textarea rows={3} className="field" style={{ resize: 'vertical' }} value={form.options} onChange={(e) => set('options', e.target.value)}
+              placeholder={'Ours en peluche géant | 8000\nChocolats Ferrero Rocher | 7000\nPhotos souvenir | 15000'} />
+            <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>
+              Facultatif. Ces options s’affichent sous « Options en supplément » sur la fiche du service. Laissez vide si aucune.
+            </p>
+          </div>
 
           {/* Photos du service (la 1re sert de photo principale) */}
           <div>
