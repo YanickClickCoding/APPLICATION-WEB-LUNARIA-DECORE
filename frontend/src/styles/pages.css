@@ -668,7 +668,9 @@
 .lun-fiche-grid { display: flex; gap: 48px; padding: 28px var(--gutter) 56px; }
 .lun-fiche-gallery { flex: 1.1; }
 .lun-fiche-main { height: 460px; border-radius: var(--r-lg); overflow: hidden; background: var(--ivory-2); }
-.lun-fiche-main img { width: 100%; height: 100%; object-fit: cover; }
+/* contain : l'image du produit s'affiche EN ENTIER (pas de rognage) ; le fond
+   ivoire remplit les bords si le ratio diffère. padding pour ne pas coller. */
+.lun-fiche-main img { width: 100%; height: 100%; object-fit: contain; padding: 12px; }
 .lun-fiche-thumbs { display: flex; gap: 14px; margin-top: 14px; }
 .lun-fiche-thumb { flex: 1; height: 96px; border-radius: var(--r-md); overflow: hidden; cursor: pointer;
   padding: 0; background: var(--ivory-2); border: 2px solid transparent; transition: border-color .15s; }
