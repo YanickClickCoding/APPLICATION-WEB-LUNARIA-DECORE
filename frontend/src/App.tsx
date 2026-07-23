@@ -154,7 +154,8 @@ export default function App() {
             <Route path="/admin/services"       element={<AdminServices />} />
             <Route path="/admin/commandes"      element={<AdminOrders />} />
             <Route path="/admin/commandes/:id"  element={<AdminOrders />} />
-            <Route path="/admin/planification"  element={<AdminPlanning />} />
+            <Route path="/admin/planification"      element={<AdminPlanning />} />
+            <Route path="/admin/planification/:id"  element={<AdminPlanning />} />
             <Route path="/admin/livraisons"     element={<AdminDelivery />} />
             <Route path="/admin/zones-livraison" element={<AdminDeliveryZones />} />
             <Route path="/admin/paiements"      element={<AdminPayments />} />

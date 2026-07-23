@@ -671,8 +671,13 @@ export class PaymentsService {
   async recordCashForPlanning(planningId: string) {
     const planning = await this.planningModel.findById(planningId);
     if (!planning) throw new NotFoundException('Planification introuvable');
-    if (['ANNULE', 'DEVIS_REFUSE'].includes(planning.status))
-      throw new BadRequestException('Cette planification est annulée ou refusée.');
+    // On n'encaisse QU'APRÈS acceptation du devis par le client (comme le
+    // paiement en ligne). Tant que le devis est seulement envoyé / en attente,
+    // il n'y a rien à encaisser.
+    if (!['DEVIS_ACCEPTE', 'CONFIRME', 'EN_COURS'].includes(planning.status))
+      throw new BadRequestException(
+        "Le devis doit d'abord être accepté par le client avant tout encaissement.",
+      );
 
     const quoteAmount = Number(planning.quote?.amount) || 0;
     if (quoteAmount <= 0)

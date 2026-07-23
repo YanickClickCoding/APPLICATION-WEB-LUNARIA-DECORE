@@ -24,7 +24,7 @@ const TYPE_META: Record<string, { icon: string; color: string }> = {
   NOUVEAU_MESSAGE: { icon: 'chat', color: '#ff2d8e' },
 }
 
-// Destinations ADMIN par type d'événement.
+// Destinations ADMIN par type d'événement (page de liste par défaut).
 const ADMIN_DEST: Record<string, string> = {
   NOUVELLE_COMMANDE: '/admin/commandes',
   NOUVEAU_PAIEMENT: '/admin/paiements',
@@ -35,6 +35,26 @@ const ADMIN_DEST: Record<string, string> = {
   NOUVEAU_CLIENT: '/admin/clients',
   NOUVEAU_MESSAGE: '/admin/messages',
   PANIER_ABANDONNE: '/admin/clients',
+}
+
+/**
+ * Destination ADMIN PRÉCISE : ouvre directement la ressource concernée (une
+ * commande, un événement…) grâce à l'id porté par la notif (`data`), au lieu de
+ * la simple page de liste. Sans ça, cliquer une notif alors qu'on est déjà sur
+ * la liste ne changeait pas d'URL → « ça ne m'amène nulle part ».
+ */
+function adminDeepLink(n: AppNotification): string | null {
+  const d = (n.data ?? {}) as Record<string, string | undefined>
+  const orderId = d.orderId
+  const planningId = d.planningId
+  if (orderId && ['NOUVELLE_COMMANDE'].includes(n.type)) return `/admin/commandes/${orderId}`
+  if (planningId && ['NOUVELLE_PLANIFICATION', 'PLANIFICATION_MAJ'].includes(n.type)) return `/admin/planification/${planningId}`
+  // Paiement rattaché à une commande/événement → on ouvre la ressource (l'encaissement s'y fait).
+  if (orderId && ['NOUVEAU_PAIEMENT', 'PAIEMENT_CASH_A_ENCAISSER'].includes(n.type)) return `/admin/commandes/${orderId}`
+  if (planningId && ['NOUVEAU_PAIEMENT', 'PAIEMENT_CASH_A_ENCAISSER'].includes(n.type)) return `/admin/planification/${planningId}`
+  // Pas d'id exploitable : on laisse `destinationFor` retomber sur le lien
+  // explicite de la notif, puis sur la page de liste par type.
+  return null
 }
 // Destinations CLIENT par type d'événement.
 const CLIENT_DEST: Record<string, string> = {
@@ -101,20 +121,24 @@ export default function NotificationBell({ iconColor = 'var(--ink)' }: Props) {
 
   const onItemClick = (n: AppNotification) => {
     // Cliquer une notif la retire de la liste (elle « disparaît ») puis ouvre la
-    // ressource concernée. On calcule une destination FIABLE : lien corrigé s'il
-    // est périmé (routes anglaises), sinon déduite du type + rôle (rattrape les
-    // anciennes notifs sans lien / avec un lien invalide qui renvoyaient à l'accueil).
+    // ressource concernée. On calcule une destination FIABLE et PRÉCISE.
     remove(n._id)
     setOpen(false)
     const dest = destinationFor(n)
-    if (dest) navigate(dest)
+    if (dest && dest !== pathname) navigate(dest)
   }
 
   const destinationFor = (n: AppNotification): string | null => {
-    // 1) Lien présent → on le corrige si c'est une ancienne route anglaise.
-    if (n.link) return LINK_FIX[n.link] ?? n.link
-    // 2) Pas de lien → on déduit selon le type et le rôle.
     const isAdmin = user?.role === 'ADMIN'
+    // ADMIN : destination précise via l'id porté par la notif (ouvre la ressource,
+    // pas la liste). Prioritaire sur un ancien lien générique.
+    if (isAdmin) {
+      const deep = adminDeepLink(n)
+      if (deep) return deep
+    }
+    // Lien explicite présent → on le corrige si c'est une ancienne route anglaise.
+    if (n.link) return LINK_FIX[n.link] ?? n.link
+    // Sinon on déduit selon le type et le rôle.
     return (isAdmin ? ADMIN_DEST[n.type] : CLIENT_DEST[n.type]) ?? null
   }
 

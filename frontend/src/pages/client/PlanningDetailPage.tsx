@@ -91,7 +91,12 @@ export default function PlanningDetailPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['planning', id] })
       qc.invalidateQueries({ queryKey: ['my-plannings'] })
-      toast.success('Demande renvoyée', 'Notre équipe reçoit votre demande mise à jour.')
+      // Si un devis existait, il est réinitialisé (le serveur repasse à « En
+      // attente ») → on prévient le client qu'un nouveau devis suivra.
+      const hadQuote = !!planning?.quote || planning?.status !== 'EN_ATTENTE'
+      toast.success('Demande renvoyée', hadQuote
+        ? 'Votre demande a changé : notre équipe vous renverra un devis à jour.'
+        : 'Notre équipe reçoit votre demande mise à jour.')
       setEditing(false)
     },
     onError: (e) => toast.error('Modification impossible',
@@ -112,6 +117,10 @@ export default function PlanningDetailPage() {
   // On peut payer dès que le devis est accepté (ou déjà confirmé/en cours) et
   // qu'il reste un solde. « Acompte » tant que rien n'est versé, « solde » ensuite.
   const canPay = !!planning && ['DEVIS_ACCEPTE', 'CONFIRME', 'EN_COURS'].includes(planning.status) && remaining > 0
+  // Le client peut modifier sa demande tant qu'aucun acompte n'est réglé et que
+  // l'événement n'est pas déjà en cours/terminé/annulé. Modifier après un devis
+  // le rend caduc → l'admin re-chiffrera (géré côté serveur).
+  const canEdit = !!planning && paid === 0 && !['EN_COURS', 'TERMINE', 'ANNULE'].includes(planning.status)
   const payingDeposit = paid === 0
   const payAmount = payingDeposit ? deposit : remaining
   const goPay = async (mode: 'ONLINE' | 'CASH') => {
@@ -172,7 +181,7 @@ export default function PlanningDetailPage() {
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 10 }}>
                 <span className="tag" style={{ background: 'var(--gold-soft)', color: '#8a5a10', fontWeight: 700 }}>{STATUS_LABEL[planning.status]}</span>
-                {planning.status === 'EN_ATTENTE' && !editing && (
+                {canEdit && !editing && (
                   <button onClick={openEdit} className="btn btn-ghost btn-sm" style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
                     <Icon name="edit" size={15} color="var(--coral)" /> Modifier ma demande
                   </button>

@@ -63,20 +63,34 @@ export class PlanningService {
   }
 
   /**
-   * Modification par le client de sa propre demande, tant qu'elle est encore
-   * `EN_ATTENTE` (aucun devis proposé). On réutilise le `CreatePlanningDto` :
-   * seuls les champs de la demande sont acceptés — jamais status/quote/assignedTo
-   * (mêmes garde-fous que la création). Après un devis, la demande est figée : il
-   * faut passer par la discussion.
+   * Modification par le client de sa propre demande. Autorisée tant qu'AUCUN
+   * acompte n'a été réglé (`paidAmount === 0`) et que l'événement n'est ni en
+   * cours, ni terminé, ni annulé. On réutilise le `CreatePlanningDto` : seuls les
+   * champs de la demande sont acceptés — jamais status/quote/assignedTo (mêmes
+   * garde-fous que la création).
+   *
+   * Conséquence métier : si un devis avait déjà été proposé/accepté, modifier la
+   * demande le rend caduc → on REMET l'événement à `EN_ATTENTE` et on efface le
+   * devis, pour que l'admin re-chiffre sur la base de la demande à jour (on évite
+   * un devis « accepté » qui ne correspond plus). Une fois un acompte payé, la
+   * date est réservée : la demande est verrouillée (passer par la discussion).
    */
   async updateByClient(id: string, userId: string, data: CreatePlanningDto) {
     const planning = await this.planningModel.findById(id);
     if (!planning) throw new NotFoundException('Planification introuvable');
     if (String(planning.client) !== userId) throw new ForbiddenException();
-    if (planning.status !== 'EN_ATTENTE')
+    if ((Number(planning.paidAmount) || 0) > 0)
       throw new BadRequestException(
-        "Cette demande ne peut plus être modifiée : un devis a déjà été proposé. Utilisez la discussion pour tout ajustement.",
+        "Un acompte a déjà été réglé : la demande est verrouillée. Utilisez la discussion pour tout ajustement.",
       );
+    if (['EN_COURS', 'TERMINE', 'ANNULE'].includes(planning.status))
+      throw new BadRequestException(
+        "Cet événement ne peut plus être modifié à ce stade. Utilisez la discussion.",
+      );
+
+    // Un devis existait (envoyé/accepté/refusé) → il ne correspond plus à la
+    // demande modifiée : on l'efface et on repart à EN_ATTENTE pour re-chiffrage.
+    const hadQuote = !!planning.quote || planning.status !== 'EN_ATTENTE';
 
     // Copie explicite des seuls champs de la demande (anti-injection). Les
     // champs optionnels sont typés « requis » dans le schéma mais restent
@@ -90,18 +104,31 @@ export class PlanningService {
     planning.inspirations = data.inspirations as never;
     planning.description = data.description as never;
     if (data.service) planning.service = data.service as never;
+
+    if (hadQuote) {
+      planning.quote = undefined as never;
+      planning.status = 'EN_ATTENTE';
+    }
     planning.statusHistory.push({
       status: 'EN_ATTENTE',
       date: new Date(),
-      note: 'Demande modifiée par le client',
+      note: hadQuote
+        ? 'Demande modifiée par le client — devis à refaire'
+        : 'Demande modifiée par le client',
     });
     const saved = await planning.save();
+
+    // Temps réel : le client voit son suivi repartir à « En attente » ; l'admin
+    // voit la demande revenir « à chiffrer ».
+    this.emitStatus(saved);
 
     // Prévient les admins que la demande a été mise à jour / renvoyée.
     this.notifications
       .createForAdmins({
         type: 'PLANIFICATION_MAJ',
-        title: 'Demande de planification modifiée',
+        title: hadQuote
+          ? 'Demande modifiée — devis à refaire'
+          : 'Demande de planification modifiée',
         body: `${saved.planningNumber}${saved.eventType ? ` · ${saved.eventType}` : ''}`,
         link: '/admin/planification',
         data: {

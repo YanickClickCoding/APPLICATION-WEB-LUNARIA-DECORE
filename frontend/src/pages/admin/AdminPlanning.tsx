@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
 import Receipt from '@/components/receipt/Receipt'
@@ -131,9 +132,10 @@ function PlanningDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const paid = Number(p.paidAmount) || 0
   const remaining = Math.max(0, quoteAmount - paid)
   const nextCashAmount = paid === 0 ? Math.min(Math.round(quoteAmount * DEPOSIT_RATE), remaining) : remaining
-  // On peut encaisser en espèces dès qu'un devis existe, qu'il reste un solde,
-  // et que l'événement n'est pas dans un état terminal.
-  const canRecordCash = quoteAmount > 0 && remaining > 0 && !['ANNULE', 'DEVIS_REFUSE', 'TERMINE'].includes(p.status)
+  // On ne peut encaisser QU'APRÈS acceptation du devis par le client : tant qu'il
+  // est seulement ENVOYÉ (ou en attente), il n'y a rien à encaisser. Aligné sur la
+  // règle de paiement backend (DEVIS_ACCEPTE / CONFIRME / EN_COURS).
+  const canRecordCash = quoteAmount > 0 && remaining > 0 && ['DEVIS_ACCEPTE', 'CONFIRME', 'EN_COURS'].includes(p.status)
 
   return (
     <div className="lun-admin-page">
@@ -246,7 +248,11 @@ function PlanningDetail({ id, onBack }: { id: string; onBack: () => void }) {
 
 // ─── Vue liste ───────────────────────────────────────────────────────────
 export default function AdminPlanning() {
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const navigate = useNavigate()
+  // Le détail sélectionné vient de l'URL (/admin/planification/:id) : permet
+  // l'accès direct depuis une notification (clic → bon événement ouvert) et un
+  // bouton « retour » cohérent.
+  const { id: selectedId } = useParams<{ id: string }>()
   const [statusFilter, setStatusFilter] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -262,7 +268,7 @@ export default function AdminPlanning() {
     queryFn: () => api.get('/planning/admin/all', { params: { page, limit: PAGE_SIZE, status: statusFilter || undefined, search: debouncedSearch || undefined } }).then((r) => r.data),
   })
 
-  if (selectedId) return <PlanningDetail id={selectedId} onBack={() => setSelectedId(null)} />
+  if (selectedId) return <PlanningDetail id={selectedId} onBack={() => navigate('/admin/planification')} />
 
   const rows: DecorationPlanning[] = data?.data ?? []
   const total: number = data?.total ?? 0
@@ -295,7 +301,7 @@ export default function AdminPlanning() {
         ) : rows.length === 0 ? (
           <div style={{ padding: '48px 24px', textAlign: 'center', color: 'var(--muted)' }}>Aucune demande {search ? 'pour cette recherche' : statusFilter ? 'pour ce filtre' : ''}.</div>
         ) : rows.map((p, i) => (
-          <div key={p._id} {...clickable(() => setSelectedId(p._id), `Planning ${p.planningNumber}`)} style={{ display: 'grid', gridTemplateColumns: '135px 1fr 150px 150px 190px 130px 32px', alignItems: 'center', padding: '15px 24px', borderBottom: i < rows.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14, cursor: 'pointer' }}>
+          <div key={p._id} {...clickable(() => navigate(`/admin/planification/${p._id}`), `Planning ${p.planningNumber}`)} style={{ display: 'grid', gridTemplateColumns: '135px 1fr 150px 150px 190px 130px 32px', alignItems: 'center', padding: '15px 24px', borderBottom: i < rows.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14, cursor: 'pointer' }}>
             <span className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>{p.planningNumber}</span>
             <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.client?.firstName} {p.client?.lastName?.[0]}.</span>
             <span style={{ color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.eventType}</span>
