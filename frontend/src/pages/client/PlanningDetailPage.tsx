@@ -23,6 +23,7 @@ const STATUS_LABEL: Record<PlanningStatus, string> = {
   EN_ATTENTE: 'En attente', DEVIS_ENVOYE: 'Devis reçu', DEVIS_ACCEPTE: 'Accepté', DEVIS_REFUSE: 'Refusé',
   CONFIRME: 'Confirmé', EN_COURS: 'En cours', TERMINE: 'Terminé', ANNULE: 'Annulé',
 }
+const EVENT_TYPES = ['Mariage', 'Anniversaire', 'Saint-Valentin', 'Baptême', 'Cérémonie', 'Autre']
 
 const fmt = (n?: number) => (n ?? 0).toLocaleString('fr-FR') + ' F'
 const fmtDate = (d?: string) => d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'
@@ -55,6 +56,49 @@ export default function PlanningDetailPage() {
     },
     onError: () => toast.error('Erreur', 'Action impossible pour le moment.'),
   })
+
+  // Édition de la demande, uniquement tant qu'elle est EN_ATTENTE (avant devis).
+  const [editing, setEditing] = useState(false)
+  const [form, setForm] = useState({ eventType: 'Mariage', eventDate: '', locationType: 'Domicile', ville: 'Cotonou', address: '', guestCount: '', budgetMin: '', budgetMax: '', description: '' })
+  const setF = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }))
+
+  // Ouvre le formulaire pré-rempli avec les valeurs actuelles de la demande.
+  const openEdit = () => {
+    if (!planning) return
+    setForm({
+      eventType: planning.eventType || 'Mariage',
+      eventDate: planning.eventDate ? new Date(planning.eventDate).toISOString().split('T')[0] : '',
+      locationType: planning.eventLocation?.type || 'Domicile',
+      ville: planning.eventLocation?.ville || 'Cotonou',
+      address: planning.eventLocation?.address || '',
+      guestCount: planning.guestCount ? String(planning.guestCount) : '',
+      budgetMin: planning.budgetMin ? String(planning.budgetMin) : '',
+      budgetMax: planning.budgetMax ? String(planning.budgetMax) : '',
+      description: planning.description || '',
+    })
+    setEditing(true)
+  }
+
+  const resend = useMutation({
+    mutationFn: () => api.patch(`/planning/${id}`, {
+      eventType: form.eventType, eventDate: form.eventDate,
+      eventLocation: { type: form.locationType, address: form.address, ville: form.ville },
+      guestCount: form.guestCount ? Number(form.guestCount) : undefined,
+      budgetMin: form.budgetMin ? Number(form.budgetMin) : undefined,
+      budgetMax: form.budgetMax ? Number(form.budgetMax) : undefined,
+      description: form.description,
+    }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['planning', id] })
+      qc.invalidateQueries({ queryKey: ['my-plannings'] })
+      toast.success('Demande renvoyée', 'Notre équipe reçoit votre demande mise à jour.')
+      setEditing(false)
+    },
+    onError: (e) => toast.error('Modification impossible',
+      (e as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Réessayez.'),
+  })
+
+  const lbl = { fontSize: 12.5, fontWeight: 600 as const, color: 'var(--muted)', marginBottom: 6, display: 'block' }
 
   const currentIdx = planning ? STATUS_FLOW.findIndex((s) => s.key === planning.status) : -1
 
@@ -128,6 +172,11 @@ export default function PlanningDetailPage() {
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 10 }}>
                 <span className="tag" style={{ background: 'var(--gold-soft)', color: '#8a5a10', fontWeight: 700 }}>{STATUS_LABEL[planning.status]}</span>
+                {planning.status === 'EN_ATTENTE' && !editing && (
+                  <button onClick={openEdit} className="btn btn-ghost btn-sm" style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                    <Icon name="edit" size={15} color="var(--coral)" /> Modifier ma demande
+                  </button>
+                )}
                 {canDiscuss && (
                   <button onClick={goDiscuss} className="btn btn-ghost btn-sm" style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
                     <Icon name="chat" size={15} color="var(--coral)" /> Discussion
@@ -141,6 +190,37 @@ export default function PlanningDetailPage() {
               </div>
             </div>
 
+            {editing ? (
+              <div className="card" style={{ padding: 28, margin: '24px 0', boxShadow: 'var(--sh-sm)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
+                  <h3 className="serif" style={{ fontSize: 22, fontWeight: 600 }}>Modifier votre demande</h3>
+                  <button onClick={() => setEditing(false)} className="lun-icon-btn" aria-label="Fermer"><Icon name="close" size={18} color="var(--muted)" /></button>
+                </div>
+                <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 12 }}>Type d'événement</div>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 24 }}>
+                  {EVENT_TYPES.map((c) => (
+                    <span key={c} className={`chip ${form.eventType === c ? 'chip-active' : ''}`} onClick={() => setF('eventType', c)}>{c}</span>
+                  ))}
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18 }}>
+                  <div><label style={lbl}>Date de l'événement</label><input type="date" className="field" style={{ colorScheme: 'light' }} value={form.eventDate} onChange={(e) => setF('eventDate', e.target.value)} min={new Date().toISOString().split('T')[0]} /></div>
+                  <div><label style={lbl}>Nombre d'invités</label><input type="number" className="field" value={form.guestCount} onChange={(e) => setF('guestCount', e.target.value)} placeholder="80" /></div>
+                  <div><label style={lbl}>Lieu / quartier</label><input className="field" value={form.address} onChange={(e) => setF('address', e.target.value)} placeholder="Cocotomey, Calavi" /></div>
+                  <div><label style={lbl}>Ville</label><input className="field" value={form.ville} onChange={(e) => setF('ville', e.target.value)} /></div>
+                  <div><label style={lbl}>Budget min (F)</label><input type="number" className="field" value={form.budgetMin} onChange={(e) => setF('budgetMin', e.target.value)} placeholder="150 000" /></div>
+                  <div><label style={lbl}>Budget max (F)</label><input type="number" className="field" value={form.budgetMax} onChange={(e) => setF('budgetMax', e.target.value)} placeholder="250 000" /></div>
+                </div>
+                <div style={{ margin: '20px 0 6px', ...lbl }}>Décrivez votre rêve</div>
+                <textarea className="field" rows={4} style={{ resize: 'vertical' }} value={form.description} onChange={(e) => setF('description', e.target.value)}
+                  placeholder="Une ambiance romantique en rouge et or, avec une arche florale pour la demande en mariage…" />
+                <div style={{ display: 'flex', gap: 10, marginTop: 22, flexWrap: 'wrap' }}>
+                  <button onClick={() => resend.mutate()} disabled={!form.eventDate || resend.isPending} className="btn btn-primary">
+                    {resend.isPending ? 'Envoi…' : <>Renvoyer la demande <Icon name="send" size={16} color="#fff" /></>}
+                  </button>
+                  <button onClick={() => setEditing(false)} className="btn btn-ghost">Annuler</button>
+                </div>
+              </div>
+            ) : (
             <div className="card" style={{ padding: 22, margin: '24px 0', boxShadow: 'var(--sh-sm)' }}>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 18 }}>
                 {[
@@ -162,6 +242,7 @@ export default function PlanningDetailPage() {
                 </div>
               )}
             </div>
+            )}
 
             {planning.status === 'DEVIS_ENVOYE' && planning.quote && (
               <div style={{ background: 'var(--coral-soft)', borderRadius: 'var(--r-md)', padding: 20, marginBottom: 24 }}>

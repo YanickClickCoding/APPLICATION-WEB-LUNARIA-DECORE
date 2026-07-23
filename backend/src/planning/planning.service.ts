@@ -62,6 +62,58 @@ export class PlanningService {
     return planning;
   }
 
+  /**
+   * Modification par le client de sa propre demande, tant qu'elle est encore
+   * `EN_ATTENTE` (aucun devis proposé). On réutilise le `CreatePlanningDto` :
+   * seuls les champs de la demande sont acceptés — jamais status/quote/assignedTo
+   * (mêmes garde-fous que la création). Après un devis, la demande est figée : il
+   * faut passer par la discussion.
+   */
+  async updateByClient(id: string, userId: string, data: CreatePlanningDto) {
+    const planning = await this.planningModel.findById(id);
+    if (!planning) throw new NotFoundException('Planification introuvable');
+    if (String(planning.client) !== userId) throw new ForbiddenException();
+    if (planning.status !== 'EN_ATTENTE')
+      throw new BadRequestException(
+        "Cette demande ne peut plus être modifiée : un devis a déjà été proposé. Utilisez la discussion pour tout ajustement.",
+      );
+
+    // Copie explicite des seuls champs de la demande (anti-injection). Les
+    // champs optionnels sont typés « requis » dans le schéma mais restent
+    // optionnels à l'exécution (comme à la création) → cast `as never`.
+    planning.eventType = data.eventType;
+    planning.eventDate = new Date(data.eventDate);
+    planning.eventLocation = data.eventLocation as never;
+    planning.guestCount = data.guestCount as never;
+    planning.budgetMin = data.budgetMin as never;
+    planning.budgetMax = data.budgetMax as never;
+    planning.inspirations = data.inspirations as never;
+    planning.description = data.description as never;
+    if (data.service) planning.service = data.service as never;
+    planning.statusHistory.push({
+      status: 'EN_ATTENTE',
+      date: new Date(),
+      note: 'Demande modifiée par le client',
+    });
+    const saved = await planning.save();
+
+    // Prévient les admins que la demande a été mise à jour / renvoyée.
+    this.notifications
+      .createForAdmins({
+        type: 'PLANIFICATION_MAJ',
+        title: 'Demande de planification modifiée',
+        body: `${saved.planningNumber}${saved.eventType ? ` · ${saved.eventType}` : ''}`,
+        link: '/admin/planification',
+        data: {
+          planningId: String(saved._id),
+          planningNumber: saved.planningNumber,
+        },
+        dedupeKey: `planning-edited:${String(saved._id)}:${Date.now()}`,
+      })
+      .catch(() => {});
+    return saved;
+  }
+
   async findByClient(userId: string, page = 1, limit = 10) {
     const skip = (page - 1) * limit;
     const total = await this.planningModel.countDocuments({ client: userId });

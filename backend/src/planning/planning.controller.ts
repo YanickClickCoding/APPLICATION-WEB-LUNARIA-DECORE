@@ -46,6 +46,16 @@ export class PlanningController {
     return this.planningService.findById(id, userId);
   }
 
+  // Modification de la demande par le client, tant qu'elle est EN_ATTENTE.
+  @Patch(':id')
+  update(
+    @Param('id') id: string,
+    @CurrentUser() user: UserDocument,
+    @Body() dto: CreatePlanningDto,
+  ) {
+    return this.planningService.updateByClient(id, String(user._id), dto);
+  }
+
   @Patch(':id/accept')
   acceptQuote(@Param('id') id: string, @CurrentUser() user: UserDocument) {
     return this.planningService.respondToQuote(id, String(user._id), true);

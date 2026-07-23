@@ -656,6 +656,72 @@ export class PaymentsService {
     return payment;
   }
 
+  // ─── Encaissement CASH direct sur une planification (fiche admin) ─────
+  /**
+   * L'admin encaisse des espèces pour une planification (acompte, puis solde),
+   * directement depuis la fiche admin, sans QR généré par le client. Crée (ou
+   * réutilise une trace CASH en attente) un paiement CASH et le confirme, ce qui
+   * cumule le montant sur le devis et débloque le passage à « Terminé ».
+   *
+   * Sécurité/robustesse : montant TOUJOURS dérivé du devis côté serveur (acompte
+   * 30 % tant que rien n'est versé, sinon solde restant). Idempotent : si le
+   * devis est déjà entièrement réglé (ex. le client a finalement payé EN LIGNE),
+   * on ne crée rien et on renvoie l'état — l'encaissement espèces devient inutile.
+   */
+  async recordCashForPlanning(planningId: string) {
+    const planning = await this.planningModel.findById(planningId);
+    if (!planning) throw new NotFoundException('Planification introuvable');
+    if (['ANNULE', 'DEVIS_REFUSE'].includes(planning.status))
+      throw new BadRequestException('Cette planification est annulée ou refusée.');
+
+    const quoteAmount = Number(planning.quote?.amount) || 0;
+    if (quoteAmount <= 0)
+      throw new BadRequestException("Aucun devis à encaisser pour cette planification.");
+
+    const paid = Number(planning.paidAmount) || 0;
+    const remaining = Math.max(0, quoteAmount - paid);
+    // Déjà réglé (peut-être en ligne entre-temps) → rien à encaisser.
+    if (remaining <= 0) {
+      return { alreadyPaid: true, planningId: String(planning._id), paidAmount: paid };
+    }
+
+    // Acompte 30 % tant que rien n'est versé ; sinon le solde restant.
+    const deposit = Math.min(
+      Math.round(quoteAmount * PLANNING_DEPOSIT_RATE),
+      remaining,
+    );
+    const amount = paid === 0 ? deposit : remaining;
+    const type = paid === 0 ? 'ACOMPTE' : 'SOLDE';
+
+    // Réutilise une trace CASH en attente (créée au checkout) si elle existe.
+    let payment = await this.paymentModel.findOne({
+      planning: planning._id,
+      method: 'CASH',
+      status: 'EN_ATTENTE',
+    });
+    if (!payment) {
+      const ref = `LUN-CASH-${Date.now()}`;
+      payment = await this.paymentModel.create({
+        client: planning.client,
+        planning: planning._id,
+        amount,
+        method: 'CASH',
+        type,
+        externalRef: ref,
+        paymentNumber: ref,
+        status: 'EN_ATTENTE',
+      });
+    } else if (Number(payment.amount) !== amount) {
+      payment.amount = amount;
+    }
+
+    payment.status = 'CONFIRME';
+    payment.paidAt = new Date();
+    await payment.save();
+    await this.confirmLinkedPlanning(payment);
+    return payment;
+  }
+
   async refund(id: string) {
     const payment = await this.paymentModel.findById(id);
     if (!payment) throw new NotFoundException('Paiement introuvable');

@@ -134,6 +134,16 @@ export class PaymentsController {
     return this.paymentsService.recordCashForOrder(orderId);
   }
 
+  // ─── Encaissement CASH direct sur une planification (fiche admin) ─────
+  // Confirme l'acompte/solde espèces d'un devis et le lie, ce qui débloque
+  // « Marquer comme terminé ». Montant dérivé serveur (acompte 30 % / solde).
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @Post('plannings/:planningId/cash')
+  recordCashForPlanning(@Param('planningId') planningId: string) {
+    return this.paymentsService.recordCashForPlanning(planningId);
+  }
+
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   @Patch(':id/refund')

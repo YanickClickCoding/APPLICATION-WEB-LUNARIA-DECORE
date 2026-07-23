@@ -5,9 +5,13 @@ import Receipt from '@/components/receipt/Receipt'
 import api from '@/services/api'
 import { useToastStore } from '@/stores/useToastStore'
 import type { DecorationPlanning, PlanningStatus } from '@/types'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import { clickable } from '@/hooks/useClickable'
 import { useDebounce } from '@/hooks/useDebounce'
 import Pagination from '@/components/admin/Pagination'
+
+// Part minimale versée pour réserver (doit rester alignée avec le backend).
+const DEPOSIT_RATE = 0.3
 
 const fmt = (n?: number) => (n != null ? n.toLocaleString('fr-FR') + ' F' : '—')
 const fmtDate = (d?: string) => (d ? new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—')
@@ -94,20 +98,42 @@ function PlanningDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const toast = useToastStore()
   const [quoteOpen, setQuoteOpen] = useState(false)
   const [receiptOpen, setReceiptOpen] = useState(false)
+  const [cashAsk, setCashAsk] = useState(false)
 
   const { data: p, isLoading } = useQuery<DecorationPlanning>({
     queryKey: ['admin-planning', id],
     queryFn: () => api.get<DecorationPlanning>(`/planning/${id}`).then((r) => r.data),
   })
+  const errMsg = (e: unknown, fallback: string) =>
+    (e as { response?: { data?: { message?: string } } })?.response?.data?.message || fallback
   const advance = useMutation({
     mutationFn: (status: string) => api.patch(`/planning/${id}/status`, { status }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-planning', id] }); qc.invalidateQueries({ queryKey: ['admin-plannings'] }); toast.success('Statut mis à jour') },
-    onError: () => toast.error('Erreur', 'Mise à jour impossible'),
+    onError: (e) => toast.error('Mise à jour impossible', errMsg(e, 'Réessayez.')),
+  })
+  // Encaissement espèces de l'acompte/solde (débloque « Terminé »). Idempotent
+  // si le client a finalement réglé en ligne (backend renvoie alreadyPaid).
+  const recordCash = useMutation({
+    mutationFn: () => api.post(`/payments/plannings/${id}/cash`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin-planning', id] })
+      qc.invalidateQueries({ queryKey: ['admin-plannings'] })
+      toast.success('Paiement espèces encaissé')
+    },
+    onError: (e) => toast.error('Encaissement impossible', errMsg(e, 'Réessayez.')),
   })
 
   if (isLoading || !p) return <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--muted)' }}>Chargement…</div>
 
   const adv = ADVANCE[p.status]
+  // État de paiement du devis (source de vérité = backend paidAmount).
+  const quoteAmount = Number(p.quote?.amount) || 0
+  const paid = Number(p.paidAmount) || 0
+  const remaining = Math.max(0, quoteAmount - paid)
+  const nextCashAmount = paid === 0 ? Math.min(Math.round(quoteAmount * DEPOSIT_RATE), remaining) : remaining
+  // On peut encaisser en espèces dès qu'un devis existe, qu'il reste un solde,
+  // et que l'événement n'est pas dans un état terminal.
+  const canRecordCash = quoteAmount > 0 && remaining > 0 && !['ANNULE', 'DEVIS_REFUSE', 'TERMINE'].includes(p.status)
 
   return (
     <div className="lun-admin-page">
@@ -133,6 +159,11 @@ function PlanningDetail({ id, onBack }: { id: string; onBack: () => void }) {
           {p.status === 'TERMINE' && (
             <button onClick={() => setReceiptOpen(true)} className="btn btn-ghost btn-sm">
               <Icon name="box" size={15} color="var(--ink)" /> Reçu
+            </button>
+          )}
+          {canRecordCash && (
+            <button onClick={() => setCashAsk(true)} disabled={recordCash.isPending} className="btn btn-ghost btn-sm">
+              <Icon name="card" size={15} color="var(--ink)" /> Encaisser espèces
             </button>
           )}
           {adv && <button onClick={() => advance.mutate(adv.next)} disabled={advance.isPending} className="btn btn-dark btn-sm">{adv.label}</button>}
@@ -172,6 +203,13 @@ function PlanningDetail({ id, onBack }: { id: string; onBack: () => void }) {
               <div className="display" style={{ fontSize: 34, color: 'var(--coral)', marginBottom: 10 }}>{fmt(p.quote.amount)}</div>
               <div style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--ink)', marginBottom: 12 }}>{p.quote.description}</div>
               <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>Envoyé le {fmtDate(p.quote.sentAt)} · valable jusqu'au {fmtDate(p.quote.validUntil)}</div>
+              {/* État de règlement du devis (acompte/solde), quel que soit le moyen. */}
+              <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--line-2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13.5 }}>
+                <span style={{ color: 'var(--muted)' }}>{remaining <= 0 ? 'Réglé' : paid > 0 ? 'Déjà réglé' : 'À régler'}</span>
+                <span style={{ fontWeight: 700, color: remaining <= 0 ? '#2ea862' : 'var(--gold)' }}>
+                  {remaining <= 0 ? `${fmt(paid)} · payé` : paid > 0 ? `${fmt(paid)} · reste ${fmt(remaining)}` : `Reste ${fmt(remaining)}`}
+                </span>
+              </div>
             </div>
           ) : (
             <div style={{ background: 'var(--paper)', border: '1px dashed var(--line)', borderRadius: 'var(--r-lg)', padding: 28, textAlign: 'center', color: 'var(--muted)' }}>
@@ -191,6 +229,17 @@ function PlanningDetail({ id, onBack }: { id: string; onBack: () => void }) {
 
       {quoteOpen && <QuoteModal planning={p} onClose={() => setQuoteOpen(false)} />}
       {receiptOpen && <Receipt planning={p} onClose={() => setReceiptOpen(false)} />}
+
+      <ConfirmDialog
+        open={cashAsk}
+        title="Encaisser en espèces ?"
+        message={`Confirmez avoir reçu ${fmt(nextCashAmount)} en espèces (${paid === 0 ? 'acompte' : 'solde'}) pour ${p.planningNumber}. Le paiement sera marqué comme réglé.`}
+        confirmLabel="Oui, encaissé"
+        cancelLabel="Retour"
+        icon="card"
+        onConfirm={() => { recordCash.mutate(); setCashAsk(false) }}
+        onCancel={() => setCashAsk(false)}
+      />
     </div>
   )
 }
