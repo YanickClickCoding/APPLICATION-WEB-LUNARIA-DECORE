@@ -666,7 +666,11 @@
 .lun-fiche-sep { margin: 0 8px; }
 .lun-fiche-current { color: var(--ink); font-weight: 600; }
 .lun-fiche-grid { display: flex; gap: 48px; padding: 28px var(--gutter) 56px; }
-.lun-fiche-gallery { flex: 1.1; }
+/* min-width: 0 : SANS ça, la rangée de vignettes à largeur fixe (≥ 5 images)
+   élargit la colonne (min-width:auto des flex items), ce qui fait VARIER la
+   largeur de l'image principale. Avec, la colonne garde sa part de flex et
+   c'est la rangée qui défile. */
+.lun-fiche-gallery { flex: 1.1; min-width: 0; }
 .lun-fiche-main { height: 460px; border-radius: var(--r-lg); overflow: hidden; background: var(--ivory-2); }
 .lun-fiche-main img { width: 100%; height: 100%; object-fit: cover; }
 /* Miniatures : jusqu'à 4, elles se partagent la largeur comme avant (grandes
