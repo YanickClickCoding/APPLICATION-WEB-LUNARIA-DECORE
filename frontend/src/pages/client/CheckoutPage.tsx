@@ -185,7 +185,7 @@ export default function CheckoutPage() {
                   <div><label style={lbl}>Repère / instructions</label><input className="field" spellCheck={false} value={addr.indications} onChange={(e) => set('indications', e.target.value)} placeholder="Ex : portail bleu, en face de la pharmacie…" /></div>
                 </>
               )}
-              <button onClick={goToPayment} className="btn btn-primary btn-lg" style={{ marginTop: 24 }}>Continuer vers le paiement</button>
+              <button onClick={goToPayment} className="btn btn-primary btn-lg" style={{ marginTop: 24, width: '100%' }}>Continuer vers le paiement</button>
             </>
           )}
 
@@ -329,6 +329,10 @@ export default function CheckoutPage() {
            contenu et DÉBORDAIENT à droite hors de l'écran. */
         .lun-co-grid { flex-direction: column !important; }
         .lun-co-grid > * { width: 100% !important; min-width: 0 !important; max-width: 100% !important; }
+        /* En colonne, le récap « Votre commande » passe AVANT le formulaire
+           (donc avant la carte « Paiement sécurisé ») : le client voit d'abord
+           ce qu'il paie. */
+        .lun-co-recap { order: -1; }
         .lun-co-modes { grid-template-columns: 1fr !important; }
         .lun-co-recap { width: 100%; }
       }`}</style>

@@ -11,7 +11,7 @@
 interface Props {
   /** Taille des pastilles. */
   size?: 'md' | 'sm'
-  /** Affiche l'en-tête « Paiement 100 % sécurisé » (icône cadenas SVG) + le cadre. */
+  /** Affiche l'en-tête « Moyens de paiement disponibles » + le cadre. */
   framed?: boolean
 }
 
@@ -53,11 +53,8 @@ export default function PaymentLogos({ size = 'md', framed = false }: Props) {
 
   return (
     <div style={{ border: '1px solid var(--line-2)', borderRadius: 16, padding: '14px 16px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 12 }}>
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--ink)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" />
-        </svg>
-        <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--ink)' }}>Paiement 100 % sécurisé</span>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
+        <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--ink)' }}>Moyens de paiement disponibles</span>
       </div>
       {pills}
     </div>

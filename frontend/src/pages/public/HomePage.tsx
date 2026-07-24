@@ -229,7 +229,7 @@ export default function HomePage() {
               <PlanCTA className="btn btn-lg btn-glass">Demander un devis</PlanCTA>
             </div>
             <div className="hero-anim lun-hero-stats">
-              {[['48h', 'devis personnalisé'], ['Pose', 'incluse à Cotonou'], ['4 moyens', 'MoMo · Moov · carte · espèces']].map(([a, b]) => (
+              {[['48h', 'devis personnalisé'], ['Pose', 'incluse à Cotonou'], ['4+ moyens', 'MoMo · Moov · carte · espèces…']].map(([a, b]) => (
                 <div key={b}>
                   <div className="display lun-stat-num">{a}</div>
                   <div className="lun-stat-lbl">{b}</div>
