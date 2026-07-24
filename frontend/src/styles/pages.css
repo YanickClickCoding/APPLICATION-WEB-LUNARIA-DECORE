@@ -667,8 +667,11 @@
 .lun-fiche-current { color: var(--ink); font-weight: 600; }
 .lun-fiche-grid { display: flex; gap: 48px; padding: 28px var(--gutter) 56px; }
 .lun-fiche-gallery { flex: 1.1; }
-.lun-fiche-main { height: 460px; border-radius: var(--r-lg); overflow: hidden; background: var(--ivory-2); }
-.lun-fiche-main img { width: 100%; height: 100%; object-fit: cover; }
+/* Pas de hauteur fixe : la div épouse les dimensions de l'image, qui s'affiche
+   EN ENTIER (aucun rognage). Les coins sont arrondis par le conteneur
+   (border-radius + overflow hidden). min-height = anti-saut pendant le chargement. */
+.lun-fiche-main { min-height: 200px; border-radius: var(--r-lg); overflow: hidden; background: var(--ivory-2); }
+.lun-fiche-main img { width: 100%; height: auto; display: block; }
 .lun-fiche-thumbs { display: flex; gap: 14px; margin-top: 14px; }
 .lun-fiche-thumb { flex: 1; height: 96px; border-radius: var(--r-md); overflow: hidden; cursor: pointer;
   padding: 0; background: var(--ivory-2); border: 2px solid transparent; transition: border-color .15s; }
@@ -745,7 +748,7 @@
 /* Optimisation mobile de la fiche produit : image moins haute + bloc d'avis
    compact (note + étoiles sur la MÊME ligne que les barres). */
 @media (max-width: 560px) {
-  .lun-fiche-main { height: 280px; }
+  .lun-fiche-main { min-height: 140px; }
   .lun-fiche-thumb { height: 68px; }
   .lun-fiche-rate-box { gap: 14px; padding: 14px 16px; flex-wrap: nowrap; align-items: center; }
   /* La note reste à gauche, à côté des barres — plus d'empilement. */
