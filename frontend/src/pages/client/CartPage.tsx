@@ -2,13 +2,28 @@ import { useNavigate } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import PaymentMethods from '@/components/payment/PaymentMethods'
 import { useCartStore } from '@/stores/useCartStore'
+import { useToastStore } from '@/stores/useToastStore'
+import { isItemUnavailable } from '@/utils/cartAvailability'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
 const DELIVERY = 5000
 
 export default function CartPage() {
   const { items, total, removeItem, updateQuantity } = useCartStore()
+  const toast = useToastStore()
   const navigate = useNavigate()
+
+  // Articles devenus indisponibles : signalés ICI, dans le panier — pas au
+  // moment de payer. Le bouton « Passer la commande » est bloqué tant qu'ils
+  // n'ont pas été retirés.
+  const hasUnavailable = items.some(isItemUnavailable)
+  const goCheckout = () => {
+    if (hasUnavailable) {
+      toast.error('Article indisponible', 'Retirez les articles marqués « N\'est plus disponible » avant de continuer.')
+      return
+    }
+    navigate('/commande')
+  }
 
   if (items.length === 0) {
     return (
@@ -31,17 +46,23 @@ export default function CartPage() {
         {/* Liste */}
         <div style={{ flex: 1.5 }}>
           {items.map((item) => {
-            const name = item.product?.name ?? item.service?.name ?? ''
+            const name = item.product?.name ?? item.service?.name ?? 'Article indisponible'
             const image = item.product?.images?.[0] ?? item.service?.images?.[0] ?? ''
             const cat = typeof item.product?.category === 'object' ? item.product.category?.name : ''
+            const unavailable = isItemUnavailable(item)
             return (
-              <div key={item._id} style={{ display: 'flex', gap: 20, alignItems: 'center', background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-md)', padding: 16, marginBottom: 14 }}>
-                <div style={{ width: 96, height: 96, borderRadius: 'var(--r-sm)', overflow: 'hidden', flexShrink: 0, background: 'var(--ivory-2)' }}>
+              <div key={item._id} style={{ display: 'flex', gap: 20, alignItems: 'center', background: 'var(--paper)', border: unavailable ? '1px solid var(--coral)' : '1px solid var(--line-2)', borderRadius: 'var(--r-md)', padding: 16, marginBottom: 14, opacity: unavailable ? 0.85 : 1 }}>
+                <div style={{ width: 96, height: 96, borderRadius: 'var(--r-sm)', overflow: 'hidden', flexShrink: 0, background: 'var(--ivory-2)', filter: unavailable ? 'grayscale(1)' : undefined }}>
                   {image && <img src={image} alt={name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div className="serif" style={{ fontSize: 22, fontWeight: 600 }}>{name}</div>
                   <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 2 }}>{cat}</div>
+                  {unavailable && (
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 6, padding: '3px 10px', borderRadius: 'var(--r-pill)', background: 'var(--coral-soft)', color: 'var(--coral-deep)', fontSize: 12.5, fontWeight: 700 }}>
+                      N'est plus disponible — retirez-le pour continuer
+                    </div>
+                  )}
                   <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 12 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 14, border: '1.5px solid var(--line)', borderRadius: 'var(--r-pill)', padding: '7px 13px' }}>
                       <button onClick={() => updateQuantity(item._id, item.quantity - 1)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="minus" size={14} /></button>
@@ -76,7 +97,7 @@ export default function CartPage() {
             <span style={{ fontWeight: 700 }}>Total</span>
             <span className="display" style={{ fontSize: 36 }}>{fmt(total + DELIVERY)}</span>
           </div>
-          <button onClick={() => navigate('/commande')} className="btn btn-primary btn-lg" style={{ width: '100%' }}>
+          <button onClick={goCheckout} className="btn btn-primary btn-lg" style={{ width: '100%', opacity: hasUnavailable ? 0.55 : 1 }}>
             Passer la commande <Icon name="arrow" size={18} color="#fff" />
           </button>
           <PaymentMethods style={{ marginTop: 18 }} />

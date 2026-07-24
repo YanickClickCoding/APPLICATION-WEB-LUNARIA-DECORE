@@ -8,6 +8,7 @@ import { useCartStore } from '@/stores/useCartStore'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { ordersService } from '@/services/orders.service'
+import { isItemUnavailable } from '@/utils/cartAvailability'
 import { paymentsService } from '@/services/payments.service'
 // QR d'encaissement espèces — DÉSACTIVÉ (à réactiver plus tard).
 // import CashQRModal from '@/components/payment/CashQRModal'
@@ -59,6 +60,22 @@ export default function CheckoutPage() {
         <Icon name="cart" size={48} color="var(--line)" />
         <p style={{ color: 'var(--muted)', margin: '16px 0' }}>Votre panier est vide</p>
         <button onClick={() => navigate('/catalogue')} className="btn btn-primary">Aller au catalogue</button>
+      </div>
+    )
+  }
+
+  // Un article devenu indisponible doit être traité AU PANIER, pas découvert
+  // au moment de payer (le backend rejetterait la commande à la dernière
+  // étape). On bloque l'entrée du checkout avec un renvoi clair vers le panier.
+  if (items.some(isItemUnavailable)) {
+    return (
+      <div style={{ maxWidth: 700, margin: '0 auto', padding: '80px 24px', textAlign: 'center' }}>
+        <Icon name="cart" size={48} color="var(--coral)" />
+        <h2 className="serif" style={{ fontSize: 26, margin: '16px 0 8px' }}>Un article n'est plus disponible</h2>
+        <p style={{ color: 'var(--muted)', margin: '0 0 24px' }}>
+          Retirez les articles marqués « N'est plus disponible » dans votre panier pour finaliser votre commande.
+        </p>
+        <button onClick={() => navigate('/panier')} className="btn btn-primary btn-lg">Retourner au panier</button>
       </div>
     )
   }
@@ -219,7 +236,7 @@ export default function CheckoutPage() {
                 <label style={lbl}>Téléphone de contact</label>
                 <PhoneInput value={phone} onChange={setPhone} />
               </div>
-              <div style={{ display: 'flex', gap: 12, marginTop: 28 }}>
+              <div className="lun-co-actions" style={{ display: 'flex', gap: 12, marginTop: 28 }}>
                 <button onClick={() => setStep(0)} className="btn btn-ghost btn-lg">Retour</button>
                 <button onClick={() => setStep(2)} className="btn btn-primary btn-lg" style={{ flex: 1 }}>Vérifier ma commande</button>
               </div>
@@ -293,7 +310,7 @@ export default function CheckoutPage() {
                   ? <>En cliquant sur « Payer », une fenêtre sécurisée s'ouvrira pour régler votre commande. Elle reste <strong>en attente</strong> tant que le paiement n'est pas confirmé.</>
                   : <>Votre commande sera enregistrée et réglée <strong>en espèces</strong> à la livraison ou en boutique. Elle reste <strong>en attente</strong> jusqu'à l'encaissement.</>}
               </p>
-              <div style={{ display: 'flex', gap: 12, marginTop: 16 }}>
+              <div className="lun-co-actions" style={{ display: 'flex', gap: 12, marginTop: 16 }}>
                 <button onClick={() => setStep(1)} className="btn btn-ghost btn-lg">Retour</button>
                 <button onClick={placeOrder} disabled={loading} className="btn btn-primary btn-lg" style={{ flex: 1 }}>
                   {loading ? 'Enregistrement…' : payMode === 'ONLINE' ? `Payer ${fmt(grand)}` : `Commander (${fmt(grand)} en espèces)`}
@@ -333,6 +350,10 @@ export default function CheckoutPage() {
            (donc avant la carte « Paiement sécurisé ») : le client voit d'abord
            ce qu'il paie. */
         .lun-co-recap { order: -1; }
+        /* Boutons d'étape : empilés pleine largeur, action principale AU-DESSUS
+           de « Retour » (plus de bouton coincé à moitié hors gabarit). */
+        .lun-co-actions { flex-direction: column-reverse !important; }
+        .lun-co-actions .btn { width: 100% !important; }
         .lun-co-modes { grid-template-columns: 1fr !important; }
         .lun-co-recap { width: 100%; }
       }`}</style>
