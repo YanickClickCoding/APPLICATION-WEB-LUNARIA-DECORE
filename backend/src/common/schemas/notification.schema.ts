@@ -24,6 +24,7 @@ export class Notification {
       'NOUVELLE_PLANIFICATION',
       'NOUVEL_AVIS',
       'NOUVEAU_CLIENT',
+      'PANIER_ABANDONNE',
     ],
   })
   type: string;

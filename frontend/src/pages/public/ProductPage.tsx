@@ -63,6 +63,33 @@ export default function ProductPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [lightboxOpen])
 
+  // Miniatures : défilement « cliquer-maintenir puis glisser » à la souris
+  // (le tactile garde le scroll natif au doigt). Un glissement > 5px est
+  // considéré comme un drag : le clic qui suit ne change PAS d'image.
+  const thumbsRef = useRef<HTMLDivElement>(null)
+  const thumbsDrag = useRef({ down: false, startX: 0, startScroll: 0, moved: false })
+  const onThumbsPointerDown = (e: React.PointerEvent) => {
+    const el = thumbsRef.current
+    if (!el || e.pointerType !== 'mouse') return
+    thumbsDrag.current = { down: true, startX: e.clientX, startScroll: el.scrollLeft, moved: false }
+  }
+  const onThumbsPointerMove = (e: React.PointerEvent) => {
+    const el = thumbsRef.current
+    const d = thumbsDrag.current
+    if (!el || !d.down) return
+    const dx = e.clientX - d.startX
+    if (Math.abs(dx) > 5) d.moved = true
+    if (d.moved) el.scrollLeft = d.startScroll - dx
+  }
+  const onThumbsPointerUp = () => { thumbsDrag.current.down = false }
+  const onThumbsClickCapture = (e: React.MouseEvent) => {
+    if (thumbsDrag.current.moved) {
+      e.preventDefault()
+      e.stopPropagation()
+      thumbsDrag.current.moved = false
+    }
+  }
+
   // Liste des couleurs scrollable (au-delà de ~2-3) + flèche « remonter ».
   const colorsRef = useRef<HTMLDivElement>(null)
   const [showScrollTop, setShowScrollTop] = useState(false)
@@ -197,10 +224,18 @@ export default function ProductPage() {
             )}
           </div>
           {product.images?.length > 1 && (
-            <div className="lun-fiche-thumbs">
+            <div
+              className="lun-fiche-thumbs"
+              ref={thumbsRef}
+              onPointerDown={onThumbsPointerDown}
+              onPointerMove={onThumbsPointerMove}
+              onPointerUp={onThumbsPointerUp}
+              onPointerLeave={onThumbsPointerUp}
+              onClickCapture={onThumbsClickCapture}
+            >
               {product.images.map((img, i) => (
                 <button key={i} onClick={() => setActiveImg(i)} className={`lun-fiche-thumb ${i === activeImg ? 'is-active' : ''}`}>
-                  <img src={cloudinaryImg(img, 'thumb')} alt="" loading="lazy" decoding="async" />
+                  <img src={cloudinaryImg(img, 'thumb')} alt="" loading="lazy" decoding="async" draggable={false} />
                 </button>
               ))}
             </div>
