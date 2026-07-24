@@ -549,9 +549,14 @@ export default function ProductPage() {
         .lun-fiche-main:hover .lun-fiche-nav { opacity: 1; transform: translateY(-50%) scale(1); pointer-events: auto; }
         .lun-fiche-nav:hover { background: #fff; }
         .lun-fiche-nav:focus-visible { opacity: 1; transform: translateY(-50%) scale(1); pointer-events: auto; }
-        /* Sur écrans tactiles (pas de survol), on garde les flèches visibles */
+        /* Sur écrans tactiles (pas de survol) : flèches toujours cliquables
+           mais ADOUCIES (semi-transparentes, sans ombre) pour ne pas masquer
+           la photo ; elles restent parfaitement visibles au doigt. */
         @media (hover: none) {
-          .lun-fiche-nav { opacity: 1; transform: translateY(-50%) scale(1); pointer-events: auto; }
+          .lun-fiche-nav {
+            opacity: .55; transform: translateY(-50%) scale(1); pointer-events: auto;
+            background: rgba(255,255,255,.55); border-color: transparent; box-shadow: none;
+          }
         }
       `}</style>
     </div>

@@ -669,9 +669,20 @@
 .lun-fiche-gallery { flex: 1.1; }
 .lun-fiche-main { height: 460px; border-radius: var(--r-lg); overflow: hidden; background: var(--ivory-2); }
 .lun-fiche-main img { width: 100%; height: 100%; object-fit: cover; }
-.lun-fiche-thumbs { display: flex; gap: 14px; margin-top: 14px; }
+/* Miniatures : jusqu'à 4, elles se partagent la largeur (tout tient dans la
+   colonne). À partir de 5, défilement horizontal SANS scrollbar visible, avec
+   largeur fixe par vignette. Le compteur CSS :first-child:nth-last-child(n+5)
+   matche la 1re vignette quand il y en a au moins 5. */
+.lun-fiche-thumbs { display: flex; gap: 14px; margin-top: 14px; overflow-x: auto;
+  scrollbar-width: none; -ms-overflow-style: none; -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity; }
+.lun-fiche-thumbs::-webkit-scrollbar { display: none; }
 .lun-fiche-thumb { flex: 1; height: 96px; border-radius: var(--r-md); overflow: hidden; cursor: pointer;
   padding: 0; background: var(--ivory-2); border: 2px solid transparent; transition: border-color .15s; }
+.lun-fiche-thumb:first-child:nth-last-child(n+5),
+.lun-fiche-thumb:first-child:nth-last-child(n+5) ~ .lun-fiche-thumb {
+  flex: 0 0 150px; scroll-snap-align: start;
+}
 .lun-fiche-thumb.is-active { border-color: var(--coral); }
 .lun-fiche-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .lun-fiche-info { flex: 1; }
@@ -746,7 +757,11 @@
    compact (note + étoiles sur la MÊME ligne que les barres). */
 @media (max-width: 560px) {
   .lun-fiche-main { height: 280px; }
+  /* Miniatures : vignettes plus petites ; le comportement scrollable à partir
+     de 5 images vient des styles de base (communs PC + mobile). */
   .lun-fiche-thumb { height: 68px; }
+  .lun-fiche-thumb:first-child:nth-last-child(n+5),
+  .lun-fiche-thumb:first-child:nth-last-child(n+5) ~ .lun-fiche-thumb { flex-basis: 132px; }
   .lun-fiche-rate-box { gap: 14px; padding: 14px 16px; flex-wrap: nowrap; align-items: center; }
   /* La note reste à gauche, à côté des barres — plus d'empilement. */
   .lun-fiche-rate-score { min-width: 66px; }
