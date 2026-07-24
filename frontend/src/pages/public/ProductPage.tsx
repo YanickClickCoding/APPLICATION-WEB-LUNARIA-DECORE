@@ -10,6 +10,7 @@ import { useCartStore } from '@/stores/useCartStore'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useToastStore } from '@/stores/useToastStore'
 import FavoriteButton from '@/components/product/FavoriteButton'
+import { clickable } from '@/hooks/useClickable'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import Seo from '@/components/seo/Seo'
 import { cloudinaryImg } from '@/utils/cloudinaryImg'
@@ -25,6 +26,9 @@ const REASSURANCE: [string, string][] = [
 export default function ProductPage() {
   const { slug } = useParams<{ slug: string }>()
   const [activeImg, setActiveImg] = useState(0)
+  // Visionneuse plein écran (clic sur l'image) : montre l'image EN ENTIER,
+  // comme la lightbox de la page Galerie.
+  const [lightboxOpen, setLightboxOpen] = useState(false)
   const [qty, setQty] = useState(1)
   // Produit ballon : taille choisie + répartition des ballons par couleur.
   const [sizeName, setSizeName] = useState<string>('')
@@ -43,6 +47,21 @@ export default function ProductPage() {
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
+
+  // Visionneuse : Échap pour fermer, flèches clavier pour naviguer (a11y,
+  // même comportement que la lightbox de la Galerie).
+  const imgCountRef = useRef(0)
+  useEffect(() => {
+    if (!lightboxOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      const count = imgCountRef.current
+      if (e.key === 'Escape') setLightboxOpen(false)
+      else if (e.key === 'ArrowLeft' && count > 1) setActiveImg((i) => (i - 1 + count) % count)
+      else if (e.key === 'ArrowRight' && count > 1) setActiveImg((i) => (i + 1) % count)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [lightboxOpen])
 
   // Liste des couleurs scrollable (au-delà de ~2-3) + flèche « remonter ».
   const colorsRef = useRef<HTMLDivElement>(null)
@@ -73,6 +92,7 @@ export default function ProductPage() {
   )
 
   const cat = typeof product.category === 'object' ? product.category?.name : ''
+  imgCountRef.current = product.images?.length ?? 0
   const discount = product.comparePrice ? Math.round((1 - product.price / product.comparePrice) * 100) : null
   const reviewList = reviews ?? []
   const reviewCount = reviewList.length
@@ -149,7 +169,15 @@ export default function ProductPage() {
         {/* Galerie */}
         <div className="lun-fiche-gallery">
           <div className="lun-fiche-main" style={{ position: 'relative' }}>
-            {product.images?.[activeImg] && <img src={cloudinaryImg(product.images[activeImg], 'detail')} alt={product.name} decoding="async" />}
+            {product.images?.[activeImg] && (
+              <img
+                src={cloudinaryImg(product.images[activeImg], 'detail')}
+                alt={product.name}
+                decoding="async"
+                {...clickable(() => setLightboxOpen(true), "Voir l'image en entier")}
+                style={{ cursor: 'zoom-in' }}
+              />
+            )}
             {product.images?.length > 1 && (
               <>
                 <button type="button" aria-label="Image précédente"
@@ -477,6 +505,34 @@ export default function ProductPage() {
           )}
         </div>
       </div>
+
+      {/* Visionneuse plein écran : l'image EN ENTIER, même style que la Galerie
+          (fond sombre, fermer en cliquant à côté ou avec Échap, flèches). */}
+      {lightboxOpen && product.images?.[activeImg] && (
+        <div onClick={() => setLightboxOpen(false)} className="lun-lightbox" role="dialog" aria-modal="true" aria-label={`Aperçu de ${product.name}`}>
+          <button onClick={() => setLightboxOpen(false)} className="lun-lb-btn lun-lb-close" aria-label="Fermer l'aperçu">
+            <Icon name="close" size={18} color="#fff" />
+          </button>
+          {product.images.length > 1 && (
+            <button onClick={(e) => { e.stopPropagation(); setActiveImg((i) => (i - 1 + product.images.length) % product.images.length) }}
+              className="lun-lb-btn lun-lb-prev" aria-label="Image précédente">
+              <Icon name="chevl" size={20} color="#fff" />
+            </button>
+          )}
+          <img src={cloudinaryImg(product.images[activeImg], 'full')} alt={product.name} decoding="async" onClick={(e) => e.stopPropagation()} />
+          {product.images.length > 1 && (
+            <>
+              <button onClick={(e) => { e.stopPropagation(); setActiveImg((i) => (i + 1) % product.images.length) }}
+                className="lun-lb-btn lun-lb-next" aria-label="Image suivante">
+                <Icon name="chevr" size={20} color="#fff" />
+              </button>
+              <div style={{ position: 'absolute', bottom: 20, left: '50%', transform: 'translateX(-50%)', background: 'rgba(255,255,255,.12)', color: '#fff', fontSize: 13, fontWeight: 600, padding: '4px 12px', borderRadius: 999 }}>
+                {activeImg + 1} / {product.images.length}
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       <style>{`
         .lun-fiche-nav {
