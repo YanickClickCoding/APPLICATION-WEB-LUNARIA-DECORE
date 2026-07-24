@@ -198,7 +198,7 @@ export default function CheckoutPage() {
                 {/* Badge sécurité, sobre et centré */}
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 14px', borderRadius: 'var(--r-pill)', background: '#e9f9f0', marginBottom: 20 }}>
                   <Icon name="shield" size={15} color="#1a7a43" />
-                  <span style={{ fontSize: 13, fontWeight: 700, color: '#1a7a43' }}>Paiement 100 % sécurisé · KKiaPay</span>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: '#1a7a43' }}>Paiement 100 % sécurisé</span>
                 </div>
 
                 {/* Logos des moyens de paiement, centrés */}

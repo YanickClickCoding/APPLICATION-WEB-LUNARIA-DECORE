@@ -113,7 +113,7 @@ export default function PaymentPage() {
 
         <div className="eyebrow" style={{ marginTop: 26 }}>Paiement sécurisé</div>
         <div className="display" style={{ fontSize: 52, margin: '8px 0 4px' }}>{fmt(amount)}</div>
-        <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>Mobile Money ou carte bancaire · via KKiaPay</div>
+        <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>Mobile Money ou carte bancaire</div>
 
         <div style={{ marginTop: 30, minHeight: 160 }}>
           {status === 'processing' && (
@@ -168,7 +168,7 @@ export default function PaymentPage() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 16, fontSize: 12, color: 'var(--muted)' }}>
-          <Icon name="shield" size={15} color="var(--gold)" /> Transaction sécurisée via KKiaPay
+          <Icon name="shield" size={15} color="var(--gold)" /> Transaction sécurisée
         </div>
       </div>
       <style>{`@keyframes lun-spin { to { transform: rotate(360deg); } }`}</style>
