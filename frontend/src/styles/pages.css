@@ -1084,7 +1084,9 @@
   text-transform: uppercase; color: var(--muted);
 }
 @media (max-width: 900px) {
-  .lun-nav { padding: 16px 20px; }
+  /* La navbar garde la MÊME hauteur au scroll (pas de version réduite sur
+     mobile) : on neutralise le padding compact de .is-scrolled. */
+  .lun-nav, .lun-nav.is-scrolled { padding: 16px 20px; }
   /* !important : certains éléments .lun-nav-hide portent un display:flex INLINE
      (ex. le bloc « Mon compte »), qui sans ça écrase la classe → le bouton
      restait visible sur mobile et poussait le logo hors de l'écran. */
