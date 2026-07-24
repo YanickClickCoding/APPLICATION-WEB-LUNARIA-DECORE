@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useSearchParams, useNavigate, Link } from 'react-router-dom'
 import Logo from '@/components/ui/Logo'
 import Icon from '@/components/ui/Icon'
+import PaymentMethods from '@/components/ui/PaymentMethods'
 import { paymentsService } from '@/services/payments.service'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { loadKkiapay, type KkiapaySuccessResponse } from '@/lib/kkiapay'
@@ -167,7 +168,11 @@ export default function PaymentPage() {
           )}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 16, fontSize: 12, color: 'var(--muted)' }}>
+        {/* Logos officiels des moyens acceptés, sans légende (le contexte suffit). */}
+        <div style={{ marginTop: 20 }}>
+          <PaymentMethods label="" />
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 14, fontSize: 12, color: 'var(--muted)' }}>
           <Icon name="shield" size={15} color="var(--gold)" /> Transaction sécurisée
         </div>
       </div>

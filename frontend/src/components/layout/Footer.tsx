@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import Logo from '@/components/ui/Logo'
 import Icon from '@/components/ui/Icon'
 import SocialIcon, { type SocialName } from '@/components/ui/SocialIcon'
+import PaymentMethods from '@/components/ui/PaymentMethods'
 import { CONTACT } from '@/utils/contact'
 
 const SOCIALS: { name: SocialName; label: string; href: string }[] = [
@@ -77,6 +78,10 @@ export default function Footer() {
             ))}
           </div>
         </div>
+      </div>
+      {/* Moyens de paiement acceptés (logos officiels, voir PaymentMethods). */}
+      <div style={{ padding: '4px var(--gutter) 26px' }}>
+        <PaymentMethods light />
       </div>
       <div className="lun-footer-rule" />
       <div className="lun-footer-bottom">
