@@ -96,7 +96,10 @@ export default function CartDrawer() {
                     </div>
                   )}
                   <div style={{ color: 'var(--coral)', fontWeight: 700, fontSize: 14, marginTop: 4 }}>{fmt(item.price)}</div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
+                  {/* justify-content: space-between — la poubelle est repoussée à
+                      DROITE, loin du « + », pour éviter les suppressions par
+                      erreur en incrémentant la quantité. */}
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
                     {/* Un ballon a une répartition fixe (12 × douzaine) → quantité non
                         modifiable ici ; on la change en revenant sur la fiche. */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12, border: '1.5px solid var(--line)', borderRadius: 'var(--r-pill)', padding: '5px 12px', opacity: item.balloonBreakdown ? 0.5 : 1 }}>
@@ -104,7 +107,8 @@ export default function CartDrawer() {
                       <span style={{ fontWeight: 700, fontSize: 13, minWidth: 14, textAlign: 'center' }}>{item.quantity}</span>
                       <button disabled={!!item.balloonBreakdown} onClick={() => updateQuantity(item._id, item.quantity + 1)} style={{ background: 'none', border: 'none', cursor: item.balloonBreakdown ? 'not-allowed' : 'pointer', display: 'flex' }}><Icon name="plus" size={13} /></button>
                     </div>
-                    <button onClick={() => removeItem(item._id)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}>
+                    <button onClick={() => removeItem(item._id)} aria-label="Retirer du panier"
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', padding: 4, marginLeft: 16 }}>
                       <Icon name="trash" size={15} color="var(--muted-2)" />
                     </button>
                   </div>
