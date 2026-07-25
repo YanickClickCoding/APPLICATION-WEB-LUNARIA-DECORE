@@ -205,31 +205,19 @@ export class ReviewsService {
   }
 
   /**
-   * Public : avis approuvés pour l'accueil / témoignages. L'admin CHOISIT les
-   * avis mis en avant (`featured`) : ils passent en PREMIER. S'il n'y en a pas
-   * assez (ou aucun sélectionné), on complète avec les avis approuvés les plus
-   * récents — la section n'est ainsi jamais vide.
+   * Public : témoignages de l'accueil. SEULS les avis mis à la une par l'admin
+   * (`featured`, via l'étoile) apparaissent — retirer l'étoile retire l'avis de
+   * l'accueil, point. Aucun avis à la une = section témoignages masquée côté
+   * front (pas de complétion automatique avec d'autres avis approuvés : elle
+   * rendait l'étoile inopérante pour RETIRER un avis).
    */
   async findApprovedPublic(limit = 6) {
-    const featured = await this.reviewModel
+    return this.reviewModel
       .find({ status: 'APPROUVE', featured: true })
       .populate('client', 'firstName lastName avatar')
       .sort({ approvedAt: -1, createdAt: -1 })
       .limit(limit)
       .exec();
-
-    if (featured.length >= limit) return featured;
-
-    // Complète avec des avis récents non déjà retenus.
-    const excludeIds = featured.map((r) => r._id);
-    const fillers = await this.reviewModel
-      .find({ status: 'APPROUVE', _id: { $nin: excludeIds } })
-      .populate('client', 'firstName lastName avatar')
-      .sort({ approvedAt: -1, createdAt: -1 })
-      .limit(limit - featured.length)
-      .exec();
-
-    return [...featured, ...fillers];
   }
 
   /** Nombre maximum d'avis mis en avant sur l'accueil (3 cartes de témoignages). */

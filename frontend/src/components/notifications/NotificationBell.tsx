@@ -52,6 +52,9 @@ function adminDeepLink(n: AppNotification): string | null {
   // Paiement rattaché à une commande/événement → on ouvre la ressource (l'encaissement s'y fait).
   if (orderId && ['NOUVEAU_PAIEMENT', 'PAIEMENT_CASH_A_ENCAISSER'].includes(n.type)) return `/admin/commandes/${orderId}`
   if (planningId && ['NOUVEAU_PAIEMENT', 'PAIEMENT_CASH_A_ENCAISSER'].includes(n.type)) return `/admin/planification/${planningId}`
+  // Panier abandonné / nouveau client : ouvre la liste des clients avec le
+  // client concerné sélectionné (ligne surlignée + contact cliquable).
+  if (d.userId && ['PANIER_ABANDONNE', 'NOUVEAU_CLIENT'].includes(n.type)) return `/admin/clients?client=${d.userId}`
   // Pas d'id exploitable : on laisse `destinationFor` retomber sur le lien
   // explicite de la notif, puis sur la page de liste par type.
   return null

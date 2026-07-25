@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
@@ -69,6 +69,10 @@ export default function AdminUsers() {
   const [searchParams] = useSearchParams()
   // Arrivée depuis la recherche globale admin (?q=...) : pré-remplit le filtre.
   const [search, setSearch] = useState(searchParams.get('q') ?? '')
+  // Arrivée depuis une notification (?client=<id>, ex. panier abandonné) :
+  // on saute à la page du client, on surligne sa ligne et on défile jusqu'à elle.
+  const clientId = searchParams.get('client')
+  const highlightRef = useRef<HTMLDivElement | null>(null)
 
   const { data, isLoading } = useQuery<User[]>({
     queryKey: ['admin-users'],
@@ -84,6 +88,19 @@ export default function AdminUsers() {
     !search || `${u.firstName} ${u.lastName} ${u.phone} ${u.email ?? ''}`.toLowerCase().includes(search.toLowerCase()),
   )
   const { page, setPage, totalPages, pageItems: users, total } = useClientPaging(filtered, 15)
+
+  // Si le client visé n'est pas sur la page courante, on bascule sur la sienne.
+  useEffect(() => {
+    if (!clientId || !filtered.length) return
+    const idx = filtered.findIndex((u) => u._id === clientId)
+    if (idx >= 0) setPage(Math.floor(idx / 15) + 1)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clientId, data, search])
+
+  // Ligne visée rendue → on défile jusqu'à elle.
+  useEffect(() => {
+    highlightRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [users, clientId])
 
   return (
     <div>
@@ -114,7 +131,10 @@ export default function AdminUsers() {
           <div style={{ padding: 28, textAlign: 'center', color: 'var(--muted)' }}>{search ? 'Aucun client pour cette recherche' : 'Aucun client'}</div>
         ) : (
           users.map((u, i) => (
-            <div key={u._id} style={{ display: 'grid', gridTemplateColumns: '2fr 1.4fr 1fr 110px 120px', alignItems: 'center', padding: '14px 24px', borderBottom: i < users.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14 }}>
+            <div key={u._id} ref={u._id === clientId ? highlightRef : undefined}
+              style={{ display: 'grid', gridTemplateColumns: '2fr 1.4fr 1fr 110px 120px', alignItems: 'center', padding: '14px 24px', borderBottom: i < users.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14,
+                background: u._id === clientId ? 'var(--coral-soft)' : undefined,
+                boxShadow: u._id === clientId ? 'inset 3px 0 0 var(--coral)' : undefined }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <div style={{ width: 38, height: 38, borderRadius: '50%', background: 'var(--coral-soft)', color: 'var(--coral)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, flexShrink: 0 }}>
                   {u.firstName?.[0]?.toUpperCase() ?? '?'}
@@ -125,8 +145,19 @@ export default function AdminUsers() {
                 </div>
               </div>
               <div style={{ minWidth: 0 }}>
-                <div style={{ color: 'var(--muted)', fontSize: 13 }}>{u.phone}</div>
-                {u.email && <div style={{ color: 'var(--muted-2)', fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{u.email}</div>}
+                {/* Contact cliquable : appel direct / email direct depuis la liste. */}
+                {u.phone && (
+                  <a href={`tel:${u.phone.replace(/\s/g, '')}`} title={`Appeler ${u.firstName}`}
+                    style={{ display: 'block', color: 'var(--coral)', fontSize: 13, fontWeight: 600, textDecoration: 'none', width: 'fit-content' }}>
+                    {u.phone}
+                  </a>
+                )}
+                {u.email && (
+                  <a href={`mailto:${u.email}`} title={`Écrire à ${u.firstName}`}
+                    style={{ display: 'block', color: 'var(--coral)', fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textDecoration: 'underline', textDecorationColor: 'rgba(240,90,126,.35)', maxWidth: '100%' }}>
+                    {u.email}
+                  </a>
+                )}
               </div>
               <span style={{ color: 'var(--muted)', fontSize: 13 }}>{new Date(u.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
               <span className="tag" style={{ background: u.isActive === false ? 'var(--coral-soft)' : 'rgba(62,196,122,.12)', color: u.isActive === false ? 'var(--coral-deep)' : '#2c9c5e', fontWeight: 700, justifySelf: 'start' }}>
