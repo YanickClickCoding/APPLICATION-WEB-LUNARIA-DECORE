@@ -99,8 +99,14 @@
 
 /* ─────────── Logo LUNARIA (image originale, fond transparent) ─────────── */
 /* Logo agrandi pour que « Lunaria » soit bien lisible dans la navbar */
-.lun-nav .lun-logo-img { max-height: 72px; }
-.lun-nav.is-scrolled .lun-logo-img { max-height: 60px; transition: max-height .3s; }
+/* Le logo se compacte au scroll SANS changer la hauteur de la barre (76px fixes,
+   cf .lun-nav) : sinon un espace vide se créait sous la navbar.
+   `clamp` sur la largeur du viewport en plus : en « version pour PC » sur un
+   téléphone (~400px de large, sans media query mobile), un logo à 68px fixes
+   monopolisait la barre et finissait écrasé par flex. Il se réduit désormais
+   avec la place disponible, sans jamais passer sous 44px (lisibilité). */
+.lun-nav .lun-logo-img { max-height: clamp(44px, 9vw, 68px); transition: max-height .3s; }
+.lun-nav.is-scrolled .lun-logo-img { max-height: clamp(40px, 7.5vw, 56px); }
 
 /* Mobile : logo plus compact pour laisser de la place à la navbar */
 @media (max-width: 768px) {
@@ -117,6 +123,15 @@
 /* ═══════════════════ HOME — HERO ═══════════════════ */
 .lun-hero {
   position: relative; overflow: hidden; color: #fff;
+  /* Même traitement que .lun-gal-hero : la navbar est `fixed` et le <main>
+     réserve sa hauteur via `padding-top: var(--nav-h)`. Ce padding est peint
+     avec le fond de #root, ce qui dessinait une bande pleine largeur entre le
+     bas de la navbar et le début du hero. On remonte donc le bloc sous la barre
+     et on rend la hauteur au contenu par un padding égal, pour que le dégradé
+     démarre exactement à la fin de la navbar sans masquer le titre.
+     Les deux valeurs doivent rester égales et opposées. */
+  margin-top: calc(-1 * var(--nav-h));
+  padding-top: var(--nav-h);
   /* Image fleurs à droite, fondue en dégradé rose doux à partir des textes (gauche).
      image-set : WebP (~47 Ko) pour les navigateurs modernes, PNG optimisé en secours. */
   background:
@@ -774,7 +789,29 @@
 }
 
 /* ═══════════════════ GALERIE ═══════════════════ */
-.lun-gal-hero { background: var(--surface-dark); color: #fff; position: relative; overflow: hidden; text-align: center; }
+/* Hero pleine largeur sombre, utilisé aussi par À propos, Contact, FAQ, Blog,
+   les articles et Services.
+   La navbar est `fixed` : le <main> réserve sa hauteur via
+   `padding-top: var(--nav-h)` (PublicLayout). Le hero commence donc EXACTEMENT
+   sous la barre — il ne doit surtout pas remonter dessous (`margin-top`
+   négatif) : la navbar étant translucide, le framboise se verrait à travers.
+   Rien à compenser ici, le padding du layout suffit ; ce commentaire existe
+   pour qu'on ne le « corrige » pas à nouveau dans le mauvais sens.
+
+   Problème corrigé ici : ce `padding-top` du <main> est peint avec le fond
+   CRÈME de #root, ce qui dessinait une bande claire entre le bas de la navbar
+   et le début du framboise (visible sur desktop ; sur mobile la barre opaque
+   masquait l'effet). Le hero doit donc s'étendre SOUS ce padding pour que le
+   framboise démarre exactement à la fin de la navbar.
+   `margin-top: calc(-1 * var(--nav-h))` remonte le bloc (le fond couvre la
+   bande) et `padding-top: var(--nav-h)` rend la même hauteur au contenu, qui
+   reste donc intégralement sous la barre — le titre ne disparaît pas derrière.
+   Les deux valeurs doivent rester égales et opposées. */
+.lun-gal-hero {
+  background: var(--surface-dark); color: #fff; position: relative; overflow: hidden; text-align: center;
+  margin-top: calc(-1 * var(--nav-h));
+  padding-top: var(--nav-h);
+}
 .lun-gal-hero-inner { padding: 64px var(--gutter); position: relative; }
 .lun-gal-h1 { font-size: clamp(40px, 6vw, 60px); margin: 14px 0 0; }
 .lun-gal-sub { font-size: 17px; color: rgba(255,255,255,.7); max-width: 520px; margin: 14px auto 0; line-height: 1.7; }
@@ -969,10 +1006,35 @@
 }
 
 /* ═══════════════════ NAVBAR ═══════════════════ */
+/* Hauteur FIXE de la navbar (= NAV_H côté layout, PublicLayout/ClientLayout).
+   Elle est `position: fixed` : elle ne pousse plus le contenu, dont le décalage
+   haut est une constante (76px). Si sa hauteur variait au scroll (padding 8→4px
+   + logo 72→60px, soit ~20px de moins), le contenu gardait son décalage de 76px
+   et un espace vide apparaissait sous la barre. La hauteur ne bouge donc plus :
+   seul le logo se compacte, à l'intérieur d'une barre de hauteur constante. */
 .lun-nav { position: fixed; top: 0; left: 0; right: 0; z-index: 50; display: flex; align-items: center;
-  justify-content: space-between; padding: 8px var(--gutter); transition: padding .3s, background .3s; }
-.lun-nav.is-scrolled { padding-top: 4px; padding-bottom: 4px; }
-.lun-nav-links { display: flex; gap: 34px; align-items: center; }
+  justify-content: space-between; height: var(--nav-h); box-sizing: border-box;
+  transition: background .3s;
+  /* Gouttière ÉLASTIQUE. En « version pour PC » sur un téléphone, le viewport
+     fait ~400px mais les media queries mobiles ne se déclenchent pas (la page
+     est rendue à la largeur desktop puis dézoomée) : la navbar desktop complète
+     doit donc tenir dans une largeur étroite. Une gouttière fixe de 56px y
+     mangeait 112px à elle seule. */
+  padding: 0 clamp(12px, 4vw, var(--gutter));
+  gap: clamp(10px, 2vw, 28px); }
+.lun-nav.is-scrolled { height: var(--nav-h); }
+/* Le logo ne se comprime JAMAIS : sans ça, il est le premier élément que flex
+   écrase quand la barre manque de place (image déformée/tassée), alors que les
+   liens et les icônes, eux, peuvent se resserrer. */
+.lun-nav > .lun-logo { flex: 0 0 auto; }
+.lun-nav .lun-logo-img { width: auto; flex-shrink: 0; }
+/* Les liens absorbent la contrainte : ils se resserrent (gap élastique) et, en
+   dernier recours, défilent horizontalement plutôt que d'écraser leurs voisins. */
+.lun-nav-links { display: flex; gap: clamp(14px, 2.4vw, 34px); align-items: center;
+  min-width: 0; flex: 0 1 auto; }
+.lun-nav-links .lun-nav-link { white-space: nowrap; }
+/* Les actions gardent leurs icônes intactes mais resserrent leur espacement. */
+.lun-nav-actions { flex: 0 0 auto; }
 .lun-nav-link { font-size: 14.5px; font-weight: 500; position: relative; text-decoration: none; padding-bottom: 4px; }
 .lun-nav-link.is-active { font-weight: 600; }
 .lun-nav-underline { position: absolute; left: 0; right: 0; bottom: -6px; height: 2px; background: var(--gold-bright); border-radius: 2px; }
@@ -1017,7 +1079,9 @@
   transition: background .15s;
 }
 .lun-nav-dropitem:hover { background: var(--ivory-2); }
-.lun-nav-actions { display: flex; align-items: center; gap: 20px; }
+/* gap élastique : 5 icônes + le bouton « Mon compte » à 20px d'écart fixe
+   débordaient en viewport étroit rendu à la largeur desktop. */
+.lun-nav-actions { display: flex; align-items: center; gap: clamp(10px, 1.4vw, 20px); }
 /* Bouton Admin de la navbar : couleur au repos = fond de page (--nav-fg),
    mais au survol on laisse le hover ghost (fond nuit + texte blanc) reprendre la main. */
 .lun-nav-admin { color: var(--nav-fg); }
@@ -1053,6 +1117,12 @@
   animation: lunSlideIn .22s cubic-bezier(.22,.61,.36,1);
 }
 @keyframes lunSlideIn { from { transform: translateX(100%) } to { transform: translateX(0) } }
+/* Le tiroir est `position: fixed` : l'`overflow-x: clip` de html/body/#root ne
+   le coupe PAS (il se cale sur le viewport, pas sur #root). Pendant l'anim
+   `translateX(100%)` il sortait donc à droite du viewport et élargissait la
+   zone défilable → la page restait décalée (bande vide à droite) après
+   fermeture. `contain: paint` le contient sans casser son propre scroll. */
+.lun-mobile-menu, .lun-mobile-scrim { contain: paint; max-width: 100vw; }
 .lun-mobile-menu-head {
   display: flex; align-items: center; justify-content: space-between;
   padding-bottom: 14px; margin-bottom: 6px; border-bottom: 1px solid var(--line-2);
@@ -1090,7 +1160,7 @@
 @media (max-width: 900px) {
   /* La navbar garde la MÊME hauteur au scroll (pas de version réduite sur
      mobile) : on neutralise le padding compact de .is-scrolled. */
-  .lun-nav, .lun-nav.is-scrolled { padding: 16px 20px; }
+  .lun-nav, .lun-nav.is-scrolled { padding: 0 20px; height: var(--nav-h); }
   /* !important : certains éléments .lun-nav-hide portent un display:flex INLINE
      (ex. le bloc « Mon compte »), qui sans ça écrase la classe → le bouton
      restait visible sur mobile et poussait le logo hors de l'écran. */
@@ -1252,6 +1322,9 @@ body.lun-menu-open .lun-roleswitch { display: none !important; }
     box-shadow: 0 0 40px rgba(0,0,0,.35);
   }
   .lun-admin-side.is-open { transform: translateX(0); }
+  /* Fermée, la sidebar reste en permanence à `translateX(-100%)` hors viewport.
+     Étant `fixed`, elle échappe au clip racine et peut décaler la page. */
+  .lun-admin-side { contain: paint; max-width: 100vw; }
   .lun-admin-scrim {
     display: block; position: fixed; inset: 0; z-index: 1000;
     background: rgba(43,20,36,.5);

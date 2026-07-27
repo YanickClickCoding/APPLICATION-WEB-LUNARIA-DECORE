@@ -3,6 +3,8 @@ import Navbar from './Navbar'
 import Footer from './Footer'
 import CartDrawer from '@/components/cart/CartDrawer'
 
+// Doit rester égal à la variable CSS --nav-h (index.css) : c'est la hauteur que
+// le <main> réserve sous la navbar `fixed`, qui ne pousse plus le contenu.
 const NAV_H = 76
 
 export default function PublicLayout() {

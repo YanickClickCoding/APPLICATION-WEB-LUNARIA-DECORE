@@ -52,6 +52,10 @@
   --gutter: 56px;       /* marge horizontale desktop */
   --gutter-sm: 24px;    /* marge horizontale mobile */
   --sec-y: 72px;        /* rythme vertical des sections */
+  /* Hauteur de la navbar fixe. Source unique : .lun-nav, le décalage haut du
+     contenu (PublicLayout/ClientLayout) et les heros pleine largeur qui
+     remontent sous la barre s'y réfèrent tous. */
+  --nav-h: 76px;
   --ease: cubic-bezier(.22,.61,.36,1);
 }
 
@@ -66,19 +70,39 @@ html { scroll-behavior: smooth; }
    de défilement qui CASSE `position: sticky` des enfants (menu du compte). `clip`
    coupe le débordement horizontal de la même façon MAIS sans casser le sticky. */
 html, body { overflow-x: clip; max-width: 100%; }
-/* Bande blanche sous le footer au rebond élastique : `html` prend la couleur du
-   footer → on voit du bordeaux, pas du blanc.
-   IMPORTANT : le pull-to-refresh mobile n'est actif QUE si `html` a
-   `overscroll-behavior-y: auto` (Chrome Android le désactive dès que ce n'est
-   pas `auto`). On laisse donc `html` en `auto` et on ne « contient » rien à la
-   racine — le fond bordeaux suffit à masquer le rebond. */
-html { overscroll-behavior-y: auto; background: var(--surface-dark); }
-#root { overflow-x: clip; width: 100%; position: relative; }
+/* Verrou dur du défilement latéral. `overflow-x: clip` ci-dessus coupe le
+   débordement des descendants NORMAUX, mais pas celui des éléments
+   `position: fixed` (tiroir panier/menu en translateX, FAB) : ceux-ci se
+   positionnent par rapport au viewport, pas par rapport à `#root`, donc ils
+   peuvent encore élargir la zone défilable et laisser la page « collée » de
+   travers (bande vide à droite) après fermeture du tiroir.
+   Le `overscroll-behavior: none` ci-dessous + le clip ci-dessus figent l'axe X :
+   la page ne peut plus être décalée horizontalement, mobile comme desktop. */
+/* Verrou du rebond, sur les DEUX axes. La page ne doit pas « décoller » : ni en haut
+   (bande vide au-dessus de la navbar quand on tire vers le bas), ni en bas
+   (rebond élastique sous le footer). `overscroll-behavior: none` sur les deux
+   axes fige le défilement aux limites du document.
+   Conséquence ASSUMÉE et voulue : cela désactive aussi le pull-to-refresh sur
+   Chrome Android (il n'est actif qu'avec `overscroll-behavior-y: auto`). C'est
+   le prix du haut de page verrouillé — ne pas le repasser en `auto` pour
+   « récupérer » le pull-to-refresh, le rebond reviendrait avec.
+   NE PAS non plus peindre un fond en `background-attachment: fixed` sur `body`
+   pour masquer le rebond : ça fige le canvas de défilement sur mobile et casse
+   le scroll. Ici on supprime le rebond à la source, il n'y a plus rien à
+   masquer. */
+html, body { overscroll-behavior: none; }
+/* Fond racine CLAIR : le rebond étant supprimé, aucune zone hors-document n'est
+   visible, donc plus besoin d'une bande bordeaux sous le footer. Le fond doit
+   rester clair — la navbar `fixed` est translucide sur l'accueil et un fond
+   sombre dessinerait une bande framboise en haut de page. */
+html { background: var(--ivory); }
+#root { width: 100%; position: relative; background: var(--ivory); min-height: 100dvh; }
 
 body {
   font-family: var(--sans);
   color: var(--ink);
-  background: var(--ivory);
+  /* Pas de fond ici : `html` porte le bordeaux du rebond et `#root` le crème
+     (voir plus haut). Un fond sur `body` masquerait la bande de rebond. */
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   line-height: 1.5;

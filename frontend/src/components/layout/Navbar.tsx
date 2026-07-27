@@ -134,8 +134,13 @@ export default function Navbar({ dark = false }: NavbarProps) {
       style={{
         color: fg,
         borderBottom: `1px solid ${onDark ? 'var(--line-dark)' : 'var(--line-2)'}`,
-        background: onDark ? 'transparent' : 'rgba(255,255,255,.82)',
-        backdropFilter: onDark ? 'none' : 'blur(10px)',
+        // En haut de page (non scrollé), les heros sombres (.lun-gal-hero)
+        // remontent SOUS la barre pour supprimer la bande crème : un fond
+        // translucide laisserait alors transparaître le framboise. On l'opacifie
+        // donc tant qu'on n'a pas scrollé ; une fois le contenu en mouvement
+        // dessous, le verre dépoli reprend (plus agréable au défilement).
+        background: onDark ? 'transparent' : scrolled ? 'rgba(255,255,255,.82)' : '#fff',
+        backdropFilter: onDark || !scrolled ? 'none' : 'blur(10px)',
       }}
     >
       <Logo color={fg} mark={onDark ? 'var(--gold-bright)' : 'var(--coral)'} />
