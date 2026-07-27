@@ -66,6 +66,15 @@ html { scroll-behavior: smooth; }
    de défilement qui CASSE `position: sticky` des enfants (menu du compte). `clip`
    coupe le débordement horizontal de la même façon MAIS sans casser le sticky. */
 html, body { overflow-x: clip; max-width: 100%; }
+/* Verrou dur du défilement latéral. `overflow-x: clip` ci-dessus coupe le
+   débordement des descendants NORMAUX, mais pas celui des éléments
+   `position: fixed` (tiroir panier/menu en translateX, FAB) : ceux-ci se
+   positionnent par rapport au viewport, pas par rapport à `#root`, donc ils
+   peuvent encore élargir la zone défilable et laisser la page « collée » de
+   travers (bande vide à droite) après fermeture du tiroir.
+   `overscroll-behavior-x: none` + le clip ci-dessus figent l'axe X : la page
+   ne peut plus être décalée horizontalement, sur mobile comme sur desktop. */
+html, body { overscroll-behavior-x: none; }
 /* Bande blanche sous le footer au rebond élastique : `html` prend la couleur du
    footer → on voit du bordeaux, pas du blanc.
    IMPORTANT : le pull-to-refresh mobile n'est actif QUE si `html` a
