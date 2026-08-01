@@ -116,12 +116,27 @@ img { display: block; max-width: 100%; }
    occupe la page A4 en noir & blanc. Génère un PDF propre via « Enregistrer en
    PDF » de la boîte d'impression. */
 @media print {
-  body { background: #fff !important; }
-  /* Masque tout le contenu applicatif… */
-  body * { visibility: hidden !important; }
-  /* …sauf l'overlay du reçu et son contenu. */
-  .lun-receipt-overlay, .lun-receipt-overlay * { visibility: visible !important; }
-  /* L'overlay devient un simple conteneur statique (plus de fond sombre/flou). */
+  /* `html`/`body` remis à plat : sans ça, `min-height: 100dvh` sur #root et les
+     réglages d'overscroll réservaient une pleine hauteur d'écran AVANT le reçu,
+     qui se retrouvait rejeté en bas de la feuille (page 1 quasi vide). */
+  html, body {
+    background: #fff !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  #root { min-height: 0 !important; height: auto !important; }
+
+  /* On MASQUE réellement l'application (display:none, pas visibility:hidden) :
+     `visibility` conserve la place occupée par la page (KPIs, tableaux…), ce
+     qui poussait le reçu vers le bas et le coupait en fin de page.
+     Le reçu est rendu dans un PORTAIL attaché au <body> (cf. Receipt.tsx) : il
+     est donc frère de #root, et masquer #root suffit — pas besoin de neutraliser
+     toute une chaîne d'ancêtres. */
+  body > *:not(.lun-receipt-overlay) { display: none !important; }
+
+  /* L'overlay devient un simple conteneur statique, calé EN HAUT de la feuille
+     (en mode écran il est centré : `align-items` + `margin:auto 0`). */
   .lun-receipt-overlay {
     position: static !important;
     inset: auto !important;
@@ -129,16 +144,46 @@ img { display: block; max-width: 100%; }
     backdrop-filter: none !important;
     padding: 0 !important;
     display: block !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+  /* Le conteneur intermédiaire est centré verticalement à l'écran
+     (`margin: auto 0`) : à l'impression il doit être calé en haut. */
+  .lun-receipt-overlay > * {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
   }
   .lun-receipt-sheet {
     box-shadow: none !important;
     border-radius: 0 !important;
+    width: 100% !important;
     max-width: 100% !important;
     padding: 0 !important;
+    /* Le reçu tient sur une seule page : on interdit toute coupure interne. */
+    break-inside: avoid;
   }
   /* Les boutons d'action ne s'impriment pas. */
   .lun-receipt-actions { display: none !important; }
-  @page { margin: 16mm; }
+  /* Format TICKET : page étroite et haute (80 mm de large, hauteur libre) au
+     lieu d'une A4 dont le reçu n'occuperait qu'un coin. La hauteur `auto` laisse
+     la page s'ajuster au contenu — un reçu court ne génère pas de vide. */
+  @page { size: 80mm auto; margin: 6mm; }
+
+  /* Sur 80 mm, l'en-tête sur deux colonnes (logo à gauche / coordonnées à
+     droite) et les corps de texte d'écran sont trop larges : on passe tout en
+     colonne, centré, avec des tailles réduites. Les styles ciblés sont des
+     styles INLINE du composant, d'où les !important. */
+  .lun-receipt-sheet { font-size: 11px !important; }
+  /* En-tête : logo + coordonnées empilés et centrés. */
+  .lun-receipt-head { display: block !important; text-align: center !important; }
+  .lun-receipt-contact {
+    text-align: center !important;
+    margin-top: 8px !important;
+    font-size: 9.5px !important;
+  }
+  /* Titre « Reçu de commande » + n° : empilés et centrés plutôt qu'aux extrêmes. */
+  .lun-receipt-title-row { display: block !important; text-align: center !important; }
 }
 
 /* — Typographie utilitaire — */
