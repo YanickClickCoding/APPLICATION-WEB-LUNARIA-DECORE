@@ -104,7 +104,7 @@ interface Props {
 export default function NotificationBell({ iconColor = 'var(--ink)' }: Props) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const { items, unread, refresh, markAllRead, remove } = useNotificationsStore()
+  const { items, unread, refresh, markAllRead, markRead, remove } = useNotificationsStore()
   const { user } = useAuthStore()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -116,21 +116,24 @@ export default function NotificationBell({ iconColor = 'var(--ink)' }: Props) {
   useEffect(() => {
     if (!open) return
     refresh()
-    // Ouvrir la cloche = tout marquer lu (la pastille tombe, les items ne sont
-    // plus en surbrillance). Plus besoin de croix pour « fermer » chaque notif.
-    // Petit délai pour laisser voir l'état « non lu » un instant à l'ouverture.
-    const t = setTimeout(() => { markAllRead() }, 1200)
+    // NE PAS marquer tout lu à l'ouverture du panneau. Une notification n'est
+    // lue que si on l'OUVRE vraiment (clic sur l'item) ou via « Tout marquer
+    // lu ». Auparavant un `markAllRead()` différé de 1,2 s vidait la pastille
+    // dès qu'on jetait un œil à la cloche : le compteur disparaissait alors que
+    // les notifications n'avaient pas été consultées.
     const onClick = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false) }
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
     document.addEventListener('mousedown', onClick)
     document.addEventListener('keydown', onKey)
-    return () => { clearTimeout(t); document.removeEventListener('mousedown', onClick); document.removeEventListener('keydown', onKey) }
+    return () => { document.removeEventListener('mousedown', onClick); document.removeEventListener('keydown', onKey) }
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const onItemClick = (n: AppNotification) => {
-    // Cliquer une notif la retire de la liste (elle « disparaît ») puis ouvre la
-    // ressource concernée. On calcule une destination FIABLE et PRÉCISE.
-    remove(n._id)
+    // Ouvrir une notif = la marquer LUE (elle sort du compteur mais reste dans
+    // la liste, consultable). On ne la SUPPRIME pas : l'admin perdrait
+    // l'historique de ce qui s'est passé. La suppression reste possible
+    // explicitement via la croix de chaque item.
+    markRead(n._id)
     setOpen(false)
     const dest = destinationFor(n)
     if (dest && dest !== pathname) navigate(dest)
@@ -194,6 +197,13 @@ export default function NotificationBell({ iconColor = 'var(--ink)' }: Props) {
                     <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 1, wordBreak: 'break-word' }}>{n.body}</div>
                     <div style={{ fontSize: 11, color: 'var(--muted-2)', marginTop: 3 }}>{timeAgo(n.createdAt)}</div>
                   </div>
+                  {/* Retirer la notif de la liste. `stopPropagation` sinon le
+                      clic déclencherait aussi l'ouverture de la ressource. */}
+                  <button type="button" aria-label="Supprimer cette notification" title="Supprimer"
+                    onClick={(e) => { e.stopPropagation(); remove(n._id) }}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2, alignSelf: 'flex-start', flexShrink: 0, display: 'flex', opacity: .5 }}>
+                    <Icon name="close" size={14} color="var(--muted)" />
+                  </button>
                 </div>
               )
             })}
