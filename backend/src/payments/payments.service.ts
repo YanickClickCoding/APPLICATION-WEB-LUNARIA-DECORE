@@ -494,6 +494,8 @@ export class PaymentsService {
     await payment.save();
     await this.confirmLinkedOrder(payment);
     await this.confirmLinkedPlanning(payment);
+    // Notifie comme une vente en ligne : paiement reçu + bénéfice réalisé.
+    await this.notifyPaymentConfirmed(payment);
     return {
       confirmed: true,
       paymentId: String(payment._id),
@@ -673,6 +675,10 @@ export class PaymentsService {
     await payment.save();
     await this.confirmLinkedOrder(payment);
     await this.confirmLinkedPlanning(payment);
+    // Une vente encaissée à la main doit notifier comme une vente en ligne
+    // (paiement reçu + bénéfice réalisé). Sans cet appel, les encaissements
+    // espèces ne remontaient jamais dans la cloche.
+    await this.notifyPaymentConfirmed(payment);
     return payment;
   }
 
@@ -732,6 +738,8 @@ export class PaymentsService {
     payment.paidAt = new Date();
     await payment.save();
     await this.confirmLinkedOrder(payment);
+    // Notifie comme une vente en ligne : paiement reçu + bénéfice réalisé.
+    await this.notifyPaymentConfirmed(payment);
     return payment;
   }
 
@@ -809,6 +817,9 @@ export class PaymentsService {
     payment.paidAt = new Date();
     await payment.save();
     await this.confirmLinkedPlanning(payment);
+    // Notifie l'encaissement. `notifyProfit` ne fait rien ici : une
+    // planification n'a pas de coût de marchandise (il sort tôt, sans `order`).
+    await this.notifyPaymentConfirmed(payment);
     return payment;
   }
 
