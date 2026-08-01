@@ -3,7 +3,6 @@ import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useChatStore } from '@/stores/useChatStore'
 import { useNotificationsStore } from '@/stores/useNotificationsStore'
-import { notificationsService } from '@/services/notifications.service'
 import api from '@/services/api'
 import Icon from '@/components/ui/Icon'
 import Logo from '@/components/ui/Logo'
@@ -75,18 +74,40 @@ export default function AdminLayout() {
   // de page admin. Indispensable pour que les pastilles du sidebar (Messages mais
   // aussi Commandes/Paiements/Planifications/Avis/Clients) restent justes.
   useEffect(() => {
-    // En arrivant sur une page liée à un type de notif (Commandes, Paiements,
-    // Planifications, Avis, Clients), on marque ces notifs lues → la pastille
-    // correspondante disparaît. Puis on rafraîchit la cloche.
+    // Une notification n'est marquée lue que si on ouvre RÉELLEMENT la ressource
+    // qu'elle concerne (ex. /admin/commandes/<id>), pas en arrivant sur la page
+    // de liste. Avant, `markReadByTypes` vidait d'un coup TOUTES les notifs du
+    // type : ouvrir une seule commande faisait disparaître le compteur de toutes
+    // les autres, jamais consultées.
     const current = navGroups
       .flatMap((g) => g.items)
       .find((it) => location.pathname.startsWith(it.to))
     const doneTypes = current?.notifTypes
-    if (doneTypes?.length) {
-      notificationsService
-        .markReadByTypes(doneTypes)
-        .then(() => refreshNotifs())
-        .catch(() => refreshNotifs())
+    // Id de ressource présent dans l'URL → on est sur un DÉTAIL, pas une liste.
+    const resourceId = current
+      ? location.pathname.slice(current.to.length).replace(/^\//, '').split(/[/?]/)[0]
+      : ''
+
+    if (doneTypes?.length && resourceId) {
+      // Marque lues uniquement les notifs de ce type qui pointent vers CETTE
+      // ressource (l'id est porté par `data`, cf. NotificationBell).
+      const toRead = useNotificationsStore
+        .getState()
+        .items.filter(
+          (n) =>
+            !n.isRead &&
+            doneTypes.includes(n.type) &&
+            Object.values((n.data ?? {}) as Record<string, unknown>).includes(resourceId),
+        )
+      if (toRead.length) {
+        Promise.all(
+          toRead.map((n) => useNotificationsStore.getState().markRead(n._id)),
+        )
+          .then(() => refreshNotifs())
+          .catch(() => refreshNotifs())
+      } else {
+        refreshNotifs()
+      }
     } else {
       refreshNotifs()
     }
