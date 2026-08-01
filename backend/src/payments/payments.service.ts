@@ -62,10 +62,16 @@ export class PaymentsService {
         title: 'Paiement reçu',
         body: `${amount} FCFA · ${payment.type ?? 'Paiement'} confirmé`,
         link: '/admin/paiements',
-        data: { paymentId: String(payment._id), orderId: String(payment.order ?? '') },
+        data: {
+          paymentId: String(payment._id),
+          orderId: String(payment.order ?? ''),
+        },
         dedupeKey: `payment-new:${String(payment._id)}`,
       })
       .catch(() => {});
+    // Admin : bénéfice de la vente (une notif par admin, chacune avec son
+    // propre état « lu » — cf. notifyProfit).
+    this.notifyProfit(payment).catch(() => {});
     // Client : son paiement est confirmé
     if (payment.client) {
       this.notifications
@@ -74,7 +80,10 @@ export class PaymentsService {
           title: 'Paiement confirmé',
           body: `Votre paiement de ${amount} FCFA a bien été reçu. Merci !`,
           link: '/compte/commandes',
-          data: { paymentId: String(payment._id), orderId: String(payment.order ?? '') },
+          data: {
+            paymentId: String(payment._id),
+            orderId: String(payment.order ?? ''),
+          },
           dedupeKey: `payment-confirmed:${String(payment._id)}`,
         })
         .catch(() => {});
@@ -85,9 +94,60 @@ export class PaymentsService {
     }
   }
 
+  /**
+   * Notifie les admins du bénéfice réalisé sur une vente encaissée.
+   *
+   * Une notification est créée PAR admin (createForAdmins) : chacun a son propre
+   * état lu/non-lu, donc l'ouverture par l'un ne la fait pas disparaître chez
+   * les autres — c'est le comportement attendu.
+   *
+   * Ne concerne que les paiements de COMMANDE : un acompte de planification
+   * porte sur un devis d'événement, qui n'a pas de coût de marchandise.
+   */
+  private async notifyProfit(payment: PaymentDocument) {
+    if (!payment.order) return;
+    const order = await this.orders
+      .findById(String(payment.order))
+      .catch(() => null);
+    if (!order) return;
+
+    const profit = Number(order.profit) || 0;
+    const revenue = Number(order.subtotal) - Number(order.discount ?? 0);
+    // Marge en % du chiffre d'affaires réalisé (hors livraison).
+    const margin = revenue > 0 ? Math.round((profit / revenue) * 100) : 0;
+    const fmt = (n: number) => Math.round(n).toLocaleString('fr-FR');
+    const perte = profit < 0;
+
+    await this.notifications.createForAdmins({
+      type: 'BENEFICE_VENTE',
+      title: perte
+        ? `Perte sur ${order.orderNumber}`
+        : `Bénéfice sur ${order.orderNumber}`,
+      // Le drapeau `profitIncomplete` est explicite : sans coût d'achat sur
+      // certains articles, le chiffre est surévalué. Mieux vaut l'annoncer que
+      // laisser croire à un bénéfice exact.
+      body: order.profitIncomplete
+        ? `${perte ? '−' : '+'}${fmt(Math.abs(profit))} FCFA (partiel : prix d'achat manquant sur un article)`
+        : `${perte ? '−' : '+'}${fmt(Math.abs(profit))} FCFA · marge ${margin} %`,
+      link: `/admin/facturation?commande=${String(order._id)}`,
+      data: {
+        orderId: String(order._id),
+        orderNumber: order.orderNumber,
+        profit,
+        margin,
+        incomplete: !!order.profitIncomplete,
+      },
+      // Une seule notif de bénéfice par commande, même si le paiement est
+      // vérifié plusieurs fois (retry KKiaPay, double confirmation espèces).
+      dedupeKey: `order-profit:${String(order._id)}`,
+    });
+  }
+
   /** Envoie le reçu de paiement au client. Tolérant : n'interrompt jamais le flux. */
   private async sendReceiptEmail(payment: PaymentDocument) {
-    const user = await this.users.findById(String(payment.client)).catch(() => null);
+    const user = await this.users
+      .findById(String(payment.client))
+      .catch(() => null);
     if (!user?.email) return;
 
     let orderNumber = String(payment.order ?? '');
@@ -150,7 +210,7 @@ export class PaymentsService {
         planning.paidAmount =
           (Number(planning.paidAmount) || 0) + Number(payment.amount);
       }
-      planning.payment = payment._id as unknown as Types.ObjectId;
+      planning.payment = payment._id;
       const confirmedNow = planning.status === 'DEVIS_ACCEPTE';
       if (confirmedNow) {
         planning.status = 'CONFIRME';
@@ -158,7 +218,7 @@ export class PaymentsService {
           status: 'CONFIRME',
           date: new Date(),
           note: 'Acompte réglé en ligne',
-        } as never);
+        });
       }
       await planning.save();
 
@@ -239,7 +299,9 @@ export class PaymentsService {
         throw new ForbiddenException('Accès refusé');
       const quoteAmount = Number(planning.quote?.amount) || 0;
       if (quoteAmount <= 0)
-        throw new BadRequestException('Aucun devis à payer pour cette planification.');
+        throw new BadRequestException(
+          'Aucun devis à payer pour cette planification.',
+        );
       // On ne paie qu'un devis ACCEPTÉ (ou déjà en cours de règlement). Refuse
       // un devis simplement envoyé/refusé/annulé.
       if (!['DEVIS_ACCEPTE', 'CONFIRME', 'EN_COURS'].includes(planning.status))
@@ -346,7 +408,12 @@ export class PaymentsService {
         existing.confirmToken = randomBytes(24).toString('hex');
         await existing.save();
       }
-      return { paymentId: String(existing._id), amount: existing.amount, method: 'CASH', confirmToken: existing.confirmToken };
+      return {
+        paymentId: String(existing._id),
+        amount: existing.amount,
+        method: 'CASH',
+        confirmToken: existing.confirmToken,
+      };
     }
 
     const ref = `LUN-CASH-${Date.now()}`;
@@ -380,7 +447,12 @@ export class PaymentsService {
       })
       .catch(() => {});
 
-    return { paymentId: String(payment._id), amount, method: 'CASH', confirmToken };
+    return {
+      paymentId: String(payment._id),
+      amount,
+      method: 'CASH',
+      confirmToken,
+    };
   }
 
   // ─── 1 ter. Confirmation CASH par SCAN du QR (admin en boutique) ──────
@@ -422,7 +494,11 @@ export class PaymentsService {
     await payment.save();
     await this.confirmLinkedOrder(payment);
     await this.confirmLinkedPlanning(payment);
-    return { confirmed: true, paymentId: String(payment._id), amount: payment.amount };
+    return {
+      confirmed: true,
+      paymentId: String(payment._id),
+      amount: payment.amount,
+    };
   }
 
   // ─── 2. Vérification serveur (source de vérité anti-fraude) ───────
@@ -460,15 +536,14 @@ export class PaymentsService {
       throw new BadRequestException('Vérification du paiement impossible');
     }
 
-    const isSuccess =
-      String(verification?.status).toUpperCase() === 'SUCCESS';
+    const isSuccess = String(verification?.status).toUpperCase() === 'SUCCESS';
     const amountOk = Number(verification?.amount) === Number(payment.amount);
 
     if (isSuccess && amountOk) {
       payment.status = 'CONFIRME';
       payment.transactionId = transactionId;
       payment.paidAt = new Date();
-      payment.metadata = verification as unknown as object;
+      payment.metadata = verification;
     } else {
       payment.status = 'ECHOUE';
       payment.failReason = !isSuccess
@@ -478,7 +553,9 @@ export class PaymentsService {
     await payment.save();
 
     if (payment.status !== 'CONFIRME') {
-      throw new BadRequestException(payment.failReason || 'Paiement non confirmé');
+      throw new BadRequestException(
+        payment.failReason || 'Paiement non confirmé',
+      );
     }
     await this.confirmLinkedOrder(payment);
     await this.confirmLinkedPlanning(payment);
@@ -499,8 +576,9 @@ export class PaymentsService {
 
     let target = await this.paymentModel.findOne({ transactionId });
     if (!target && paymentRef) {
-      target = (await this.paymentModel.findById(paymentRef).catch(() => null))
-        ?? (await this.paymentModel.findOne({ externalRef: paymentRef }));
+      target =
+        (await this.paymentModel.findById(paymentRef).catch(() => null)) ??
+        (await this.paymentModel.findOne({ externalRef: paymentRef }));
     }
     if (!target) return { ok: false };
     if (target.status === 'CONFIRME') return { ok: true };
@@ -516,7 +594,7 @@ export class PaymentsService {
         target.status = 'CONFIRME';
         target.transactionId = transactionId;
         target.paidAt = new Date();
-        target.metadata = v as unknown as object;
+        target.metadata = v;
         await target.save();
         await this.confirmLinkedOrder(target);
         await this.confirmLinkedPlanning(target);
@@ -623,7 +701,8 @@ export class PaymentsService {
     if (confirmed) return confirmed;
 
     const amount = Number(order.total) || 0;
-    if (amount <= 0) throw new BadRequestException('Montant de commande invalide.');
+    if (amount <= 0)
+      throw new BadRequestException('Montant de commande invalide.');
 
     // Réutilise une trace CASH en attente (créée au checkout) si elle existe,
     // sinon on en crée une. On confirme dans les deux cas.
@@ -681,13 +760,19 @@ export class PaymentsService {
 
     const quoteAmount = Number(planning.quote?.amount) || 0;
     if (quoteAmount <= 0)
-      throw new BadRequestException("Aucun devis à encaisser pour cette planification.");
+      throw new BadRequestException(
+        'Aucun devis à encaisser pour cette planification.',
+      );
 
     const paid = Number(planning.paidAmount) || 0;
     const remaining = Math.max(0, quoteAmount - paid);
     // Déjà réglé (peut-être en ligne entre-temps) → rien à encaisser.
     if (remaining <= 0) {
-      return { alreadyPaid: true, planningId: String(planning._id), paidAmount: paid };
+      return {
+        alreadyPaid: true,
+        planningId: String(planning._id),
+        paidAmount: paid,
+      };
     }
 
     // Acompte 30 % tant que rien n'est versé ; sinon le solde restant.

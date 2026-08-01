@@ -19,6 +19,21 @@ interface AdminStats {
   planning: { pending: number; confirmed: number }
   messages: { unread: number }
   deliveries: { inProgress: number }
+  /** Rentabilité des ventes encaissées (livraison exclue). */
+  profit: {
+    today: ProfitBucket
+    total: ProfitBucket
+  }
+}
+
+interface ProfitBucket {
+  revenue: number
+  cost: number
+  profit: number
+  margin: number
+  orders: number
+  /** Nb de commandes au coût d'achat incomplet → bénéfice surévalué. */
+  incomplete: number
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -44,8 +59,18 @@ export default function AdminDashboard() {
 
   const recentOrders: Order[] = ordersResp?.data ?? []
 
+  const profitTotal = stats?.profit?.total
+  const perte = (profitTotal?.profit ?? 0) < 0
+
   const kpis: [string, string, string, string][] = [
     ["Chiffre d'affaires", fmt(stats?.revenue.total ?? 0), `${fmt(stats?.revenue.today ?? 0)} aujourd'hui`, 'var(--coral)'],
+    // Bénéfice réel : marge des ventes ENCAISSÉES, livraison exclue.
+    [
+      perte ? 'Perte' : 'Bénéfice',
+      fmt(profitTotal?.profit ?? 0),
+      `marge ${profitTotal?.margin ?? 0} % · ${fmt(stats?.profit?.today?.profit ?? 0)} aujourd'hui`,
+      perte ? 'var(--coral-deep)' : '#1a7a43',
+    ],
     ['Commandes', String(stats?.orders.total ?? 0), `${stats?.orders.today ?? 0} aujourd'hui`, 'var(--gold)'],
     ['Devis en attente', String(stats?.planning.pending ?? 0), `${stats?.planning.confirmed ?? 0} confirmés`, 'var(--night)'],
     ['Clients', String(stats?.clients.total ?? 0), `+${stats?.clients.new ?? 0} cette semaine`, '#3ec47a'],
@@ -68,7 +93,9 @@ export default function AdminDashboard() {
         {kpis.map(([l, v, d, c]) => (
           <div key={l} style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-md)', padding: '20px 22px' }}>
             <div style={{ fontSize: 13, color: 'var(--muted)' }}>{l}</div>
-            <div className="display" style={{ fontSize: 38, margin: '6px 0 2px' }}>{v}</div>
+            {/* Le montant d'une PERTE est coloré en rouge : un chiffre négatif
+                doit sauter aux yeux, pas se fondre dans les autres KPIs. */}
+            <div className="display" style={{ fontSize: 38, margin: '6px 0 2px', color: v.startsWith('-') || v.startsWith('−') ? 'var(--coral-deep)' : undefined }}>{v}</div>
             <div style={{ fontSize: 12.5, fontWeight: 700, color: c }}>{d}</div>
           </div>
         ))}

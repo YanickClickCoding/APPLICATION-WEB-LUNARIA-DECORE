@@ -60,6 +60,7 @@ const AdminMessages   = lazy(() => import('@/pages/admin/AdminMessages'))
 const AdminUsers      = lazy(() => import('@/pages/admin/AdminUsers'))
 const AdminReviews    = lazy(() => import('@/pages/admin/AdminReviews'))
 const AdminPromos     = lazy(() => import('@/pages/admin/AdminPromos'))
+const AdminBilling    = lazy(() => import('@/pages/admin/AdminBilling'))
 const AdminBlog       = lazy(() => import('@/pages/admin/AdminBlog'))
 
 // ─── Profil & 404 ───────────────────────────────────────────────
@@ -165,6 +166,7 @@ export default function App() {
             <Route path="/admin/clients"        element={<AdminUsers />} />
             <Route path="/admin/avis"           element={<AdminReviews />} />
             <Route path="/admin/promotions"     element={<AdminPromos />} />
+            <Route path="/admin/facturation"    element={<AdminBilling />} />
             <Route path="/admin/blog"           element={<AdminBlog />} />
           </Route>
         </Route>

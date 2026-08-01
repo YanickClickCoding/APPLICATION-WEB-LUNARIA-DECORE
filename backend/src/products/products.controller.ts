@@ -49,6 +49,35 @@ export class ProductsController {
     return this.productsService.findBySlug(slug);
   }
 
+  // ── Routes ADMIN ──
+  // Les routes publiques ci-dessus masquent `costPrice` (donnée commerciale).
+  // L'admin a besoin de le lire pour éditer ses fiches : ces deux routes
+  // renvoient le document complet, derrière le garde de rôle.
+  // IMPORTANT : déclarées AVANT `@Get(':id')`, sinon « admin » serait capturé
+  // comme un identifiant de produit par la route générique.
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @Get('admin/all')
+  findAllAdmin(
+    @Query('category') category: string,
+    @Query('search') search: string,
+    @Query('page') page: number,
+    @Query('limit') limit: number,
+    @Query('sort') sort: 'popular' | 'price-asc' | 'price-desc' | 'recent',
+  ) {
+    return this.productsService.findAll(
+      { category, search, page, limit, sort },
+      true,
+    );
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @Get('admin/:id')
+  findByIdAdmin(@Param('id') id: string) {
+    return this.productsService.findById(id, true);
+  }
+
   @Get(':id')
   findById(@Param('id') id: string) {
     return this.productsService.findById(id);

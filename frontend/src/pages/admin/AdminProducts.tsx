@@ -103,6 +103,7 @@ export default function AdminProducts() {
     description: string
     price: string
     comparePrice: string
+    costPrice: string
     stock: string
     category: string
     categories: string[]
@@ -118,6 +119,7 @@ export default function AdminProducts() {
     description: '',
     price: '45000',
     comparePrice: '',
+    costPrice: '',
     stock: '10',
     category: '',
     categories: [],
@@ -138,6 +140,7 @@ export default function AdminProducts() {
       description: '',
       price: '45000',
       comparePrice: '',
+      costPrice: '',
       stock: '10',
       category: '',
       categories: [],
@@ -165,7 +168,8 @@ export default function AdminProducts() {
     setError(null)
     try {
       const categoryParam = categoryFilter || undefined
-      const res = await productsService.getAll({ category: categoryParam, search: debouncedSearch || undefined, page, limit, sort })
+      // Route ADMIN : inclut `costPrice` et les produits en rupture/archivés.
+      const res = await productsService.getAllAdmin({ category: categoryParam, search: debouncedSearch || undefined, page, limit, sort })
       // productsService renvoie { data, total, page, limit, totalPages }
       // Axios: res.data est déjà le payload
       const payload = res.data as any
@@ -228,7 +232,7 @@ export default function AdminProducts() {
       setSearchParams((prev) => { prev.delete('edit'); return prev }, { replace: true })
     }
     if (inList) open(inList)
-    else productsService.getById(editParam).then((r) => open(r.data)).catch(() => {})
+    else productsService.getByIdAdmin(editParam).then((r) => open(r.data)).catch(() => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editParam, products])
 
@@ -278,6 +282,7 @@ export default function AdminProducts() {
       description: p.description ?? '',
       price: String(p.price ?? 0),
       comparePrice: p.comparePrice ? String(p.comparePrice) : '',
+      costPrice: p.costPrice ? String(p.costPrice) : '',
       stock: String(p.stock ?? 0),
       category: (p.category as Category | undefined)?._id ?? (p.category as any)?.id ?? '',
       categories: (p.categories ?? []).map((c) => (typeof c === 'object' ? c._id : c)).filter(Boolean) as string[],
@@ -339,6 +344,9 @@ export default function AdminProducts() {
       price: Number(form.price),
       // Prix barré (promo) : null si vide → retire la promo
       comparePrice: form.comparePrice.trim() ? Number(form.comparePrice) : null,
+      // Prix d'achat : 0 si vide (= coût inconnu, la vente sera comptée sans
+      // marge plutôt qu'avec un bénéfice égal au prix de vente).
+      costPrice: form.costPrice.trim() ? Number(form.costPrice) : 0,
       stock: globalStock,
       isAvailable: form.isAvailable,
       isFeatured: form.isFeatured,
@@ -775,6 +783,37 @@ export default function AdminProducts() {
                       </label>
                     </>
                   )}
+
+                  {/* Prix d'achat — hors du bloc STANDARD : un produit ballon a
+                      aussi un coût. Jamais visible côté client (le backend
+                      l'exclut des routes publiques). */}
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600, gridColumn: '1 / -1' }}>
+                    Prix d'achat (FCFA) <span style={{ fontWeight: 400, color: 'var(--muted-2)', fontSize: 12 }}>— ce que l'article vous coûte, jamais affiché au client</span>
+                    <input
+                      type="number"
+                      value={form.costPrice}
+                      onChange={(e) => setForm((f) => ({ ...f, costPrice: e.target.value }))}
+                      className="field"
+                      placeholder="Laisser vide si inconnu"
+                    />
+                    {/* Aperçu de marge en direct : évite de découvrir une vente
+                        à perte après coup. */}
+                    {(() => {
+                      const cost = Number(form.costPrice)
+                      const sell = Number(form.price)
+                      if (!(cost > 0) || !(sell > 0)) return null
+                      const marge = sell - cost
+                      const pct = Math.round((marge / sell) * 100)
+                      const perte = marge < 0
+                      return (
+                        <span style={{ fontSize: 12.5, fontWeight: 600, color: perte ? 'var(--coral-deep)' : '#1a7a43' }}>
+                          {perte
+                            ? `Attention : vente à perte de ${Math.abs(marge).toLocaleString('fr-FR')} F par article`
+                            : `Bénéfice : ${marge.toLocaleString('fr-FR')} F par article (marge ${pct} %)`}
+                        </span>
+                      )
+                    })()}
+                  </label>
 
                   {form.productType === 'BALLOON' && (
                     <>

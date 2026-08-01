@@ -7,6 +7,15 @@ export const productsService = {
 
   getById: (id: string) => api.get<Product>(`/products/${id}`),
 
+  // ── Variantes ADMIN ──
+  // Les routes publiques masquent `costPrice` (donnée commerciale) et ne
+  // renvoient que les produits en vente. L'admin doit voir le prix d'achat pour
+  // l'éditer, ainsi que les produits en rupture ou archivés.
+  getAllAdmin: (params?: { category?: string; page?: number; limit?: number; search?: string; sort?: 'popular' | 'price-asc' | 'price-desc' | 'recent' }) =>
+    api.get<PaginatedResponse<Product>>('/products/admin/all', { params }),
+
+  getByIdAdmin: (id: string) => api.get<Product>(`/products/admin/${id}`),
+
   getBySlug: (slug: string) => api.get<Product>(`/products/slug/${slug}`),
 
   getFeatured: () => api.get<Product[]>('/products/featured'),

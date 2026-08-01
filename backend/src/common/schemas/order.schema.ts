@@ -14,6 +14,11 @@ export class Order {
       service: { type: Types.ObjectId, ref: 'DecorationService' },
       name: String,
       price: Number,
+      // Coût d'achat unitaire FIGÉ au moment de la commande. Indispensable :
+      // sans copie, un changement ultérieur du prix d'achat du produit
+      // réécrirait le bénéfice de toutes les ventes passées. L'historique doit
+      // rester le reflet des conditions réelles du jour de la vente.
+      costPrice: { type: Number, default: 0 },
       quantity: Number,
       image: String,
       selectedOptions: [String],
@@ -28,6 +33,16 @@ export class Order {
   @Prop({ default: 0 }) deliveryFee: number;
   @Prop({ default: 0 }) discount: number;
   @Prop({ required: true }) total: number;
+  // ── Rentabilité (calculée serveur à la création, jamais envoyée par le front) ──
+  // Coût total de la marchandise vendue (somme des costPrice × quantité).
+  @Prop({ default: 0 }) totalCost: number;
+  // Bénéfice = subtotal - discount - totalCost. Les frais de livraison sont
+  // EXCLUS des deux côtés : ils sont refacturés au client, pas une marge.
+  @Prop({ default: 0 }) profit: number;
+  // Vrai si au moins un article vendu n'avait pas de coût d'achat renseigné :
+  // le bénéfice affiché est alors surévalué et doit être signalé comme partiel
+  // plutôt que présenté comme un chiffre fiable.
+  @Prop({ default: false }) profitIncomplete: boolean;
   @Prop() promoCode: string;
   @Prop({
     enum: [

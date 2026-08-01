@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import PhoneInput from '@/components/ui/PhoneInput'
@@ -10,6 +10,7 @@ import { useToastStore } from '@/stores/useToastStore'
 import { ordersService } from '@/services/orders.service'
 import { isItemUnavailable } from '@/utils/cartAvailability'
 import { paymentsService } from '@/services/payments.service'
+import { promosService, type PromoValidation } from '@/services/promos.service'
 // QR d'encaissement espèces — DÉSACTIVÉ (à réactiver plus tard).
 // import CashQRModal from '@/components/payment/CashQRModal'
 import type { DeliveryZoneQuote } from '@/services/deliveryZones.service'
@@ -49,10 +50,39 @@ export default function CheckoutPage() {
   const [payMode, setPayMode] = useState<'ONLINE' | 'CASH'>('ONLINE')
   // QR de paiement espèces — DÉSACTIVÉ (à réactiver plus tard).
   // const [cashQR, setCashQR] = useState<{ token: string; amount: number; orderId: string } | null>(null)
+  // Code promo : saisie, remise validée par le serveur, erreur explicite.
+  const [promoInput, setPromoInput] = useState('')
+  const [promo, setPromo] = useState<PromoValidation | null>(null)
+  const [promoError, setPromoError] = useState<string | null>(null)
+  const [promoLoading, setPromoLoading] = useState(false)
   const set = (k: string, v: string) => setAddr((a) => ({ ...a, [k]: v }))
 
   // Une zone n'est requise que si on se déplace chez le client.
   const needsZone = deliveryType !== 'RETRAIT_BOUTIQUE'
+
+  // Le sous-total peut changer APRÈS l'application du code (retrait d'un article
+  // dans un autre onglet, panier resynchronisé…). Une remise en pourcentage
+  // deviendrait fausse, et un montant minimum pourrait ne plus être atteint : le
+  // backend refuserait alors la commande à la validation finale. On revalide
+  // donc auprès du serveur à chaque variation du sous-total.
+  // NB : déclaré AVANT les retours anticipés (panier vide / article indisponible)
+  // — un hook doit être appelé dans le même ordre à chaque rendu.
+  const promoCodeApplied = promo?.code
+  useEffect(() => {
+    if (!promoCodeApplied) return
+    let cancelled = false
+    promosService.validate(promoCodeApplied, total)
+      .then(({ data }) => { if (!cancelled) setPromo(data) })
+      .catch((err) => {
+        if (cancelled) return
+        const msg = (err as { response?: { data?: { message?: string | string[] } } })
+          ?.response?.data?.message
+        const text = Array.isArray(msg) ? msg[0] : msg
+        setPromo(null)
+        setPromoError(text || "Ce code n'est plus applicable à votre panier.")
+      })
+    return () => { cancelled = true }
+  }, [total, promoCodeApplied])
 
   if (items.length === 0) {
     return (
@@ -84,7 +114,40 @@ export default function CheckoutPage() {
   // installation). Le backend recalcule ce montant, ceci n'est qu'un aperçu.
   const zoneFee = zone?.fee ?? 0
   const fee = !needsZone ? 0 : zoneFee + (deliveryType === 'INSTALLATION_SITE' ? INSTALLATION_SURCHARGE : 0)
-  const grand = total + fee
+  // La remise porte sur le sous-total (jamais sur les frais de livraison) et ne
+  // peut pas le dépasser — même borne que le backend (Math.min(discount, subtotal)),
+  // sinon l'aperçu afficherait un total négatif que le serveur refuserait.
+  const discount = Math.min(promo?.discount ?? 0, total)
+  const grand = Math.max(0, total + fee - discount)
+
+  // Applique un code : le serveur valide (validité, quota, montant minimum,
+  // usage unique) et renvoie la remise. On ne calcule RIEN côté client.
+  const applyPromo = async () => {
+    const code = promoInput.trim()
+    if (!code) return
+    setPromoLoading(true)
+    setPromoError(null)
+    try {
+      const { data } = await promosService.validate(code, total)
+      setPromo(data)
+      setPromoInput(data.code)
+      toast.success('Code appliqué', `Remise de ${fmt(Math.min(data.discount, total))}.`)
+    } catch (err) {
+      // Message réel du backend (« Ce code a expiré », « Vous avez déjà utilisé
+      // ce code », « Montant minimum requis : … ») plutôt qu'un texte générique.
+      const msg = (err as { response?: { data?: { message?: string | string[] } } })
+        ?.response?.data?.message
+      const text = Array.isArray(msg) ? msg[0] : msg
+      setPromo(null)
+      setPromoError(text || 'Code promo invalide.')
+    } finally { setPromoLoading(false) }
+  }
+
+  const removePromo = () => {
+    setPromo(null)
+    setPromoInput('')
+    setPromoError(null)
+  }
 
   // Étape 0 → 1 : bloque si une zone est requise mais non choisie.
   const goToPayment = () => {
@@ -120,6 +183,9 @@ export default function CheckoutPage() {
           ...(i.balloonBreakdown ? { balloonBreakdown: i.balloonBreakdown } : {}),
         })),
         subtotal: total, deliveryFee: fee, total: grand,
+        // Le backend revalide le code et recalcule la remise lui-même : ce champ
+        // n'est qu'une intention, jamais un montant imposé.
+        ...(promo ? { promoCode: promo.code } : {}),
       } as never)
       clear()
       // On repart du montant renvoyé par le backend (source de vérité).
@@ -269,6 +335,12 @@ export default function CheckoutPage() {
                     <span style={{ fontWeight: 600, textAlign: 'right' }}>{[zone?.name, addr.ville].filter(Boolean).join(', ') || '—'}</span>
                   </div>
                 )}
+                {promo && discount > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 12 }}>
+                    <span style={{ color: 'var(--muted)' }}>Code promo</span>
+                    <span style={{ fontWeight: 600, color: '#1a7a43' }}>{promo.code} · −{fmt(discount)}</span>
+                  </div>
+                )}
                 {/* Choix du mode de règlement */}
                 <div style={{ borderTop: '1px solid var(--line)', marginTop: 4, paddingTop: 14 }}>
                   <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10 }}>Comment souhaitez-vous payer ?</div>
@@ -332,6 +404,59 @@ export default function CheckoutPage() {
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 10, color: 'var(--muted)' }}>
             <span>Livraison</span><span>{fee === 0 ? 'Gratuit' : fmt(fee)}</span>
           </div>
+
+          {/* ─── Code promo ─── */}
+          <div style={{ borderTop: '1px solid var(--line-2)', marginTop: 14, paddingTop: 14 }}>
+            {promo ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 'var(--r-md)', background: '#e9f9f0', border: '1px solid #b7e6cb' }}>
+                <Icon name="check" size={16} color="#1a7a43" />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: '#1a7a43' }}>{promo.code}</div>
+                  <div style={{ fontSize: 12, color: 'var(--muted)' }}>
+                    {promo.type === 'POURCENTAGE' ? `−${promo.value} % appliqués` : `−${fmt(promo.value)} appliqués`}
+                  </div>
+                </div>
+                <button type="button" onClick={removePromo} className="lun-icon-btn" aria-label="Retirer le code promo" title="Retirer le code">
+                  <Icon name="trash" size={16} color="var(--muted)" />
+                </button>
+              </div>
+            ) : (
+              <>
+                <label style={{ ...lbl, marginBottom: 8 }}>Code promo</label>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input
+                    className="field"
+                    style={{ flex: 1, minWidth: 0, textTransform: 'uppercase' }}
+                    spellCheck={false}
+                    autoCapitalize="characters"
+                    placeholder="Ex : BIENVENUE10"
+                    value={promoInput}
+                    onChange={(e) => { setPromoInput(e.target.value.toUpperCase()); setPromoError(null) }}
+                    // Entrée valide le code sans soumettre le reste du checkout.
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyPromo() } }}
+                  />
+                  <button
+                    type="button"
+                    onClick={applyPromo}
+                    disabled={promoLoading || !promoInput.trim()}
+                    className="btn btn-ghost"
+                    style={{ flexShrink: 0 }}
+                  >
+                    {promoLoading ? '…' : 'Appliquer'}
+                  </button>
+                </div>
+                {promoError && (
+                  <div style={{ fontSize: 12.5, color: 'var(--coral-deep)', marginTop: 8 }}>{promoError}</div>
+                )}
+              </>
+            )}
+          </div>
+
+          {discount > 0 && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginTop: 12, fontWeight: 600, color: '#1a7a43' }}>
+              <span>Remise</span><span>−{fmt(discount)}</span>
+            </div>
+          )}
           <hr className="divider" style={{ margin: '14px 0' }} />
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <span style={{ fontWeight: 700 }}>Total</span><span className="display" style={{ fontSize: 30 }}>{fmt(grand)}</span>

@@ -64,6 +64,8 @@ export interface Product {
   shortDescription?: string
   price: number
   comparePrice?: number
+  /** Prix d'achat unitaire. ADMIN uniquement : absent des réponses publiques. */
+  costPrice?: number
   images: string[]
   category: Category
   categories?: Category[]
@@ -134,6 +136,8 @@ export interface OrderItem {
   service?: DecorationService
   name: string
   price: number
+  /** Coût d'achat unitaire figé à la vente. Admin uniquement. */
+  costPrice?: number
   quantity: number
   image?: string
   selectedOptions?: string[]
@@ -151,6 +155,12 @@ export interface Order {
   deliveryFee: number
   discount: number
   total: number
+  /** Coût total de la marchandise vendue (figé à la commande). Admin. */
+  totalCost?: number
+  /** Bénéfice = subtotal − discount − totalCost (livraison exclue). Admin. */
+  profit?: number
+  /** Vrai si un article vendu n'avait pas de prix d'achat : chiffre partiel. */
+  profitIncomplete?: boolean
   promoCode?: string
   status: OrderStatus
   deliveryAddress: Address & { phone: string }

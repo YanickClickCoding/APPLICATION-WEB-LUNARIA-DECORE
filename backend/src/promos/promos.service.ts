@@ -41,11 +41,43 @@ export class PromosService {
    * Enregistre l'utilisation d'un code au moment où la commande est créée :
    * incrémente le compteur et mémorise l'utilisateur (sinon les limites
    * maxUses / « une fois par client » ne sont jamais appliquées réellement).
+   *
+   * Les garde-fous sont replacés DANS le filtre de la requête pour que la
+   * réservation soit atomique : `validate()` puis `markUsed()` laissaient une
+   * fenêtre où deux commandes simultanées passaient toutes deux le contrôle du
+   * quota avant que l'une n'incrémente le compteur (dernier usage consommé
+   * deux fois, ou même client crédité deux fois). Ici, MongoDB n'applique la
+   * mise à jour que si les conditions tiennent encore au moment de l'écriture.
    */
   async markUsed(code: string, userId: string) {
-    await this.promoModel.updateOne(
-      { code: code.toUpperCase() },
+    const res = await this.promoModel.updateOne(
+      {
+        code: code.toUpperCase(),
+        isActive: true,
+        // Pas déjà utilisé par ce client.
+        usedBy: { $ne: userId },
+        // Quota non atteint : soit aucun quota défini, soit encore de la place.
+        $or: [
+          { maxUses: { $in: [null, 0] } },
+          { $expr: { $lt: ['$usedCount', '$maxUses'] } },
+        ],
+      },
       { $inc: { usedCount: 1 }, $addToSet: { usedBy: userId } },
+    );
+    // 0 document modifié = la course a été perdue (quota épuisé entre-temps ou
+    // code déjà consommé par ce client).
+    return res.modifiedCount > 0;
+  }
+
+  /**
+   * Annule une réservation faite par `markUsed()` : rend l'usage au client et
+   * décrémente le compteur. Utilisé quand la commande n'a finalement pas pu
+   * être créée après la réservation du code.
+   */
+  async releaseUse(code: string, userId: string) {
+    await this.promoModel.updateOne(
+      { code: code.toUpperCase(), usedBy: userId },
+      { $inc: { usedCount: -1 }, $pull: { usedBy: userId } },
     );
   }
 

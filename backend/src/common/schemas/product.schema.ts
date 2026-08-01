@@ -11,6 +11,12 @@ export class Product {
   @Prop() shortDescription: string;
   @Prop({ required: true }) price: number;
   @Prop() comparePrice: number;
+  // Prix d'achat unitaire (ce que la marchandise COÛTE au commerçant). Sert au
+  // calcul du bénéfice : marge = price - costPrice. Jamais exposé au client —
+  // les routes publiques l'excluent explicitement (cf. products.service.ts).
+  // 0 ou non renseigné = coût inconnu : la vente est alors comptée sans marge
+  // plutôt qu'avec un bénéfice égal au prix de vente, qui serait faux.
+  @Prop({ default: 0 }) costPrice: number;
   @Prop([String]) images: string[];
   // Type de produit : 'STANDARD' (défaut) ou 'BALLOON'. Un produit BALLOON est
   // vendu PAR DOUZAINE. Le prix ET le stock dépendent de la TAILLE choisie ; le

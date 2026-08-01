@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import type { Order, DecorationPlanning } from '@/types'
 import { CONTACT } from '@/utils/contact'
+import { useToastStore } from '@/stores/useToastStore'
 
 /**
  * Reçu SOBRE en noir & blanc (logo texte LUNARIA), imprimable en PDF via la boîte
@@ -50,8 +51,9 @@ export default function Receipt({ order, planning, onClose }: Props) {
       if (navigator.share) {
         await navigator.share({ title: `${title} ${number}`, text })
       } else {
+        // Pas de dialogue natif (convention projet) : on passe par le toast.
         await navigator.clipboard.writeText(text)
-        alert('Récapitulatif copié.')
+        useToastStore.getState().success('Copié', 'Récapitulatif copié dans le presse-papiers.')
       }
     } catch {
       /* partage annulé : rien à faire */

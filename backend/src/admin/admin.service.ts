@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { User, UserDocument } from '../common/schemas/user.schema';
 import { Order, OrderDocument } from '../common/schemas/order.schema';
 import { Payment, PaymentDocument } from '../common/schemas/payment.schema';
@@ -105,7 +105,241 @@ export class AdminService {
       planning: { pending: planningPending, confirmed: planningConfirmed },
       messages: { unread: unreadMessages },
       deliveries: { inProgress: deliveriesInProgress },
+      // Rentabilité du jour et cumulée, pour le tableau de bord.
+      profit: await this.getProfitSummary(todayStart),
     };
+  }
+
+  /**
+   * Identifiants des commandes RÉELLEMENT encaissées (au moins un paiement
+   * CONFIRME). La rentabilité ne se calcule que sur l'argent rentré : une
+   * commande créée mais jamais payée ne doit pas gonfler le bénéfice.
+   * @param since ne garde que les paiements confirmés depuis cette date.
+   */
+  private async paidOrderIds(since?: Date): Promise<Types.ObjectId[]> {
+    const rows = await this.paymentModel
+      .aggregate<{ _id: Types.ObjectId }>([
+        {
+          $match: {
+            status: 'CONFIRME',
+            order: { $ne: null },
+            ...(since ? { paidAt: { $gte: since } } : {}),
+          },
+        },
+        { $group: { _id: '$order' } },
+      ])
+      .exec();
+    return rows.map((r) => r._id);
+  }
+
+  /** Totaux de rentabilité (CA, coût, bénéfice, marge) du jour et au total. */
+  private async getProfitSummary(todayStart: Date) {
+    const sum = async (since?: Date) => {
+      const ids = await this.paidOrderIds(since);
+      if (!ids.length)
+        return {
+          revenue: 0,
+          cost: 0,
+          profit: 0,
+          margin: 0,
+          orders: 0,
+          incomplete: 0,
+        };
+      const r = await this.orderModel
+        .aggregate<{
+          revenue: number;
+          cost: number;
+          profit: number;
+          orders: number;
+          incomplete: number;
+        }>([
+          { $match: { _id: { $in: ids }, status: { $ne: 'ANNULE' } } },
+          {
+            $group: {
+              _id: null,
+              // CA hors livraison (les frais sont refacturés, pas une marge).
+              revenue: {
+                $sum: {
+                  $subtract: ['$subtotal', { $ifNull: ['$discount', 0] }],
+                },
+              },
+              cost: { $sum: { $ifNull: ['$totalCost', 0] } },
+              profit: { $sum: { $ifNull: ['$profit', 0] } },
+              orders: { $sum: 1 },
+              incomplete: { $sum: { $cond: ['$profitIncomplete', 1, 0] } },
+            },
+          },
+        ])
+        .exec();
+      const g = r[0] ?? {
+        revenue: 0,
+        cost: 0,
+        profit: 0,
+        orders: 0,
+        incomplete: 0,
+      };
+      return {
+        ...g,
+        margin: g.revenue > 0 ? Math.round((g.profit / g.revenue) * 100) : 0,
+      };
+    };
+    const [today, total] = await Promise.all([sum(todayStart), sum()]);
+    return { today, total };
+  }
+
+  /**
+   * Facturation : liste des ventes encaissées sur une période, avec marge.
+   * `from`/`to` en ISO (optionnels) ; par défaut tout l'historique.
+   */
+  async getBilling(params: {
+    from?: string;
+    to?: string;
+    page?: number;
+    limit?: number;
+  }) {
+    const page = Math.max(1, Number(params.page) || 1);
+    const limit = Math.min(200, Math.max(1, Number(params.limit) || 25));
+    const from = params.from ? new Date(params.from) : undefined;
+    const to = params.to ? new Date(params.to) : undefined;
+    // Borne de fin INCLUSIVE : une date seule (2026-08-01) vaut minuit, ce qui
+    // exclurait toute la journée. On pousse à la fin du jour demandé.
+    if (to) to.setHours(23, 59, 59, 999);
+
+    const ids = await this.paidOrderIds(from);
+    const match: Record<string, unknown> = {
+      _id: { $in: ids },
+      status: { $ne: 'ANNULE' },
+      ...(to ? { createdAt: { $lte: to } } : {}),
+    };
+
+    const [rows, totalCount, totals] = await Promise.all([
+      this.orderModel
+        .find(match)
+        .populate('client', 'firstName lastName')
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .exec(),
+      this.orderModel.countDocuments(match),
+      this.orderModel
+        .aggregate<{
+          revenue: number;
+          cost: number;
+          profit: number;
+          incomplete: number;
+        }>([
+          { $match: match },
+          {
+            $group: {
+              _id: null,
+              revenue: {
+                $sum: {
+                  $subtract: ['$subtotal', { $ifNull: ['$discount', 0] }],
+                },
+              },
+              cost: { $sum: { $ifNull: ['$totalCost', 0] } },
+              profit: { $sum: { $ifNull: ['$profit', 0] } },
+              incomplete: { $sum: { $cond: ['$profitIncomplete', 1, 0] } },
+            },
+          },
+        ])
+        .exec(),
+    ]);
+
+    const g = totals[0] ?? { revenue: 0, cost: 0, profit: 0, incomplete: 0 };
+    return {
+      data: rows,
+      total: totalCount,
+      page,
+      limit,
+      totalPages: Math.ceil(totalCount / limit),
+      summary: {
+        ...g,
+        orders: totalCount,
+        margin: g.revenue > 0 ? Math.round((g.profit / g.revenue) * 100) : 0,
+      },
+    };
+  }
+
+  /**
+   * Rentabilité par PRODUIT sur la période : quels articles rapportent le plus.
+   * On repart des lignes de commande (costPrice figé à la vente), pas du
+   * produit courant — sinon un changement de prix fausserait l'historique.
+   */
+  async getProductProfitability(params: {
+    from?: string;
+    to?: string;
+    limit?: number;
+  }) {
+    const limit = Math.min(100, Math.max(1, Number(params.limit) || 20));
+    const from = params.from ? new Date(params.from) : undefined;
+    const to = params.to ? new Date(params.to) : undefined;
+    if (to) to.setHours(23, 59, 59, 999);
+
+    const ids = await this.paidOrderIds(from);
+    return this.orderModel
+      .aggregate([
+        {
+          $match: {
+            _id: { $in: ids },
+            status: { $ne: 'ANNULE' },
+            ...(to ? { createdAt: { $lte: to } } : {}),
+          },
+        },
+        { $unwind: '$items' },
+        // Les prestations n'ont pas de coût de marchandise : on ne garde que
+        // les vraies lignes produit pour ce classement.
+        { $match: { 'items.product': { $ne: null } } },
+        {
+          $group: {
+            _id: '$items.product',
+            name: { $first: '$items.name' },
+            image: { $first: '$items.image' },
+            quantity: { $sum: '$items.quantity' },
+            revenue: {
+              $sum: { $multiply: ['$items.price', '$items.quantity'] },
+            },
+            cost: {
+              $sum: {
+                $multiply: [
+                  { $ifNull: ['$items.costPrice', 0] },
+                  '$items.quantity',
+                ],
+              },
+            },
+            // Une ligne sans coût rend le bénéfice du produit surévalué.
+            missingCost: {
+              $sum: {
+                $cond: [
+                  { $gt: [{ $ifNull: ['$items.costPrice', 0] }, 0] },
+                  0,
+                  1,
+                ],
+              },
+            },
+          },
+        },
+        { $addFields: { profit: { $subtract: ['$revenue', '$cost'] } } },
+        {
+          $addFields: {
+            margin: {
+              $cond: [
+                { $gt: ['$revenue', 0] },
+                {
+                  $round: [
+                    { $multiply: [{ $divide: ['$profit', '$revenue'] }, 100] },
+                    0,
+                  ],
+                },
+                0,
+              ],
+            },
+          },
+        },
+        { $sort: { profit: -1 } },
+        { $limit: limit },
+      ])
+      .exec();
   }
 
   // Recherche transversale (admin) : produits, clients, commandes, services, articles de blog.
@@ -114,7 +348,13 @@ export class AdminService {
   async search(query: string) {
     const q = query.trim();
     if (!q) {
-      return { products: [], clients: [], orders: [], services: [], blogPosts: [] };
+      return {
+        products: [],
+        clients: [],
+        orders: [],
+        services: [],
+        blogPosts: [],
+      };
     }
     const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 
@@ -125,7 +365,15 @@ export class AdminService {
         .limit(SEARCH_LIMIT)
         .exec(),
       this.userModel
-        .find({ role: 'CLIENT', $or: [{ firstName: rx }, { lastName: rx }, { email: rx }, { phone: rx }] })
+        .find({
+          role: 'CLIENT',
+          $or: [
+            { firstName: rx },
+            { lastName: rx },
+            { email: rx },
+            { phone: rx },
+          ],
+        })
         .select('firstName lastName email phone')
         .limit(SEARCH_LIMIT)
         .exec(),

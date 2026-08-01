@@ -22,6 +22,7 @@ const TYPE_META: Record<string, { icon: string; color: string }> = {
   DEVIS_RECU: { icon: 'cal', color: '#7b61ff' },
   PLANIFICATION_MAJ: { icon: 'cal', color: '#7b61ff' },
   NOUVEAU_MESSAGE: { icon: 'chat', color: '#ff2d8e' },
+  BENEFICE_VENTE: { icon: 'box', color: '#1a7a43' },
 }
 
 // Destinations ADMIN par type d'événement (page de liste par défaut).
@@ -35,6 +36,7 @@ const ADMIN_DEST: Record<string, string> = {
   NOUVEAU_CLIENT: '/admin/clients',
   NOUVEAU_MESSAGE: '/admin/messages',
   PANIER_ABANDONNE: '/admin/clients',
+  BENEFICE_VENTE: '/admin/facturation',
 }
 
 /**
@@ -55,6 +57,9 @@ function adminDeepLink(n: AppNotification): string | null {
   // Panier abandonné / nouveau client : ouvre la liste des clients avec le
   // client concerné sélectionné (ligne surlignée + contact cliquable).
   if (d.userId && ['PANIER_ABANDONNE', 'NOUVEAU_CLIENT'].includes(n.type)) return `/admin/clients?client=${d.userId}`
+  // Bénéfice d'une vente : ouvre la facturation sur la commande concernée
+  // (ligne surlignée + facture ouverte).
+  if (orderId && n.type === 'BENEFICE_VENTE') return `/admin/facturation?commande=${orderId}`
   // Pas d'id exploitable : on laisse `destinationFor` retomber sur le lien
   // explicite de la notif, puis sur la page de liste par type.
   return null

@@ -25,6 +25,9 @@ export class Notification {
       'NOUVEL_AVIS',
       'NOUVEAU_CLIENT',
       'PANIER_ABANDONNE',
+      // Bénéfice/perte réalisé sur une vente encaissée (renvoie vers la
+      // facture de la commande dans Ventes → Facturation).
+      'BENEFICE_VENTE',
     ],
   })
   type: string;

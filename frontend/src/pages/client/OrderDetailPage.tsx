@@ -199,6 +199,13 @@ export default function OrderDetailPage() {
         <div style={{ padding: '16px 22px', background: 'var(--ivory)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: 'var(--muted)', marginBottom: 8 }}><span>Sous-total</span><span>{fmt(order.subtotal)}</span></div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: 'var(--muted)', marginBottom: 8 }}><span>Livraison</span><span>{order.deliveryFee === 0 ? 'Gratuit' : fmt(order.deliveryFee)}</span></div>
+          {/* Remise : sans cette ligne, le total paraissait inférieur à
+              « sous-total + livraison » sans explication. */}
+          {order.discount > 0 && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: '#1a7a43', fontWeight: 600, marginBottom: 8 }}>
+              <span>Remise{order.promoCode ? ` (${order.promoCode})` : ''}</span><span>−{fmt(order.discount)}</span>
+            </div>
+          )}
           <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, paddingTop: 8, borderTop: '1px solid var(--line)' }}><span>Total</span><span className="display" style={{ fontSize: 22 }}>{fmt(order.total)}</span></div>
         </div>
       </div>

@@ -89,7 +89,9 @@ export class OrdersService {
       throw new BadRequestException('Veuillez choisir une taille de ballon.');
     const expected = OrdersService.BALLOONS_PER_DOZEN * quantity;
     if (!breakdown || typeof breakdown !== 'object')
-      throw new BadRequestException('Veuillez répartir les ballons par couleur.');
+      throw new BadRequestException(
+        'Veuillez répartir les ballons par couleur.',
+      );
     const allowed = new Set(colors);
     // Stock disponible pour cette taille, PAR COULEUR (en ballons).
     const stockByColor = size.stockByColor ?? {};
@@ -194,6 +196,8 @@ export class OrdersService {
             product: p._id,
             name: p.name,
             price,
+            // Coût d'achat FIGÉ au moment de la vente (cf. order.schema.ts).
+            costPrice: Number(p.costPrice) || 0,
             quantity,
             image: p.images?.[0],
             selectedOptions: item.selectedOptions ?? [],
@@ -211,6 +215,10 @@ export class OrdersService {
             service: s._id,
             name: s.name,
             price: s.basePrice,
+            // Une prestation n'a pas de coût d'achat de marchandise (c'est de
+            // la main-d'œuvre) : coût 0, la marge est le prix entier. Ce n'est
+            // donc PAS un coût « manquant », on ne la signale pas comme telle.
+            costPrice: 0,
             quantity,
             image: s.images?.[0],
             selectedOptions: item.selectedOptions ?? [],
@@ -220,49 +228,87 @@ export class OrdersService {
       }),
     );
     const subtotal = priced.reduce((sum, i) => sum + i.price * i.quantity, 0);
-    return { priced, subtotal };
+    // Coût total de la marchandise vendue (base du calcul de bénéfice).
+    const totalCost = priced.reduce(
+      (sum, i) => sum + (Number(i.costPrice) || 0) * i.quantity,
+      0,
+    );
+    // Un PRODUIT sans coût renseigné rend le bénéfice surévalué : on le signale
+    // pour l'afficher comme partiel. Une PRESTATION à coût 0 est normale (main
+    // d'œuvre) et ne doit pas déclencher ce drapeau — d'où le test sur `product`.
+    const profitIncomplete = priced.some(
+      (i) => 'product' in i && !(Number(i.costPrice) > 0),
+    );
+    return { priced, subtotal, totalCost, profitIncomplete };
   }
 
   async create(userId: string, dto: CreateOrderDto) {
     // Sécurité : TOUS les montants sont recalculés serveur-side (articles,
     // sous-total, remise, frais). Les montants envoyés par le front sont ignorés.
     const deliveryFee = await this.resolveDeliveryFee(dto);
-    const { priced, subtotal } = await this.priceItems(dto.items);
+    const { priced, subtotal, totalCost, profitIncomplete } =
+      await this.priceItems(dto.items);
 
     // Remise : uniquement via un code promo validé serveur-side.
+    // On valide PUIS on réserve l'usage AVANT de créer la commande : la
+    // réservation (markUsed) est atomique et fait autorité sur le quota. Si
+    // elle échoue, c'est qu'un autre client a pris le dernier usage entre-temps
+    // — on refuse alors la remise plutôt que d'enregistrer une commande à prix
+    // réduit sur un code épuisé.
     let discount = 0;
+    let promoReserved = false;
     if (dto.promoCode) {
       const promo = await this.promos.validate(dto.promoCode, subtotal, userId);
+      promoReserved = await this.promos.markUsed(dto.promoCode, userId);
+      if (!promoReserved)
+        throw new BadRequestException(
+          "Ce code promo n'est plus disponible. Retirez-le pour continuer.",
+        );
       discount = Math.min(Number(promo.discount) || 0, subtotal);
     }
 
     const total = Math.max(0, subtotal + deliveryFee - discount);
+    // Bénéfice : la remise est supportée par le commerçant, elle vient donc en
+    // déduction de la marge. Les frais de livraison sont exclus des deux côtés
+    // (refacturés au client, ce n'est pas une marge commerciale).
+    const profit = subtotal - discount - totalCost;
 
     const orderNumber = `LUN-${new Date().getFullYear()}-${String(Date.now()).slice(-5)}`;
-    const order = await this.orderModel.create({
-      client: userId,
-      items: priced,
-      deliveryAddress: dto.deliveryAddress,
-      deliveryType: dto.deliveryType,
-      deliveryZone: dto.deliveryZoneId || undefined,
-      promoCode: dto.promoCode,
-      notes: dto.notes,
-      deliveryFee,
-      subtotal,
-      discount,
-      total,
-      orderNumber,
-      statusHistory: [{ status: 'EN_ATTENTE', date: new Date() }],
-    });
+    let order: OrderDocument;
+    try {
+      order = await this.orderModel.create({
+        client: userId,
+        items: priced,
+        deliveryAddress: dto.deliveryAddress,
+        deliveryType: dto.deliveryType,
+        deliveryZone: dto.deliveryZoneId || undefined,
+        promoCode: dto.promoCode,
+        notes: dto.notes,
+        deliveryFee,
+        subtotal,
+        discount,
+        total,
+        totalCost,
+        profit,
+        profitIncomplete,
+        orderNumber,
+        statusHistory: [{ status: 'EN_ATTENTE', date: new Date() }],
+      });
+    } catch (e) {
+      // L'usage du code a été réservé juste avant : si la commande n'a pas pu
+      // être créée, on le rend au client — sinon son code serait consommé sans
+      // qu'aucune commande n'existe.
+      if (promoReserved && dto.promoCode)
+        await this.promos.releaseUse(dto.promoCode, userId).catch(() => {});
+      throw e;
+    }
 
     // Décrémente le stock des couleurs pour les produits ballon commandés
     // (réservation dès la commande).
     await this.adjustBalloonStock(priced, -1);
 
-    // Comptabilise l'utilisation du code promo (limites maxUses / par client).
-    if (dto.promoCode && discount > 0) {
-      await this.promos.markUsed(dto.promoCode, userId).catch(() => {});
-    }
+    // (l'usage du code promo a déjà été réservé atomiquement plus haut, avant
+    // la création de la commande)
     const populated = await order.populate(
       'client',
       'firstName lastName phone email',

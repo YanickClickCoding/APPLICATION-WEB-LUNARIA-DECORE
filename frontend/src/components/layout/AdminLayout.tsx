@@ -42,6 +42,8 @@ const navGroups: NavGroup[] = [
       { label: 'Commandes',     to: '/admin/commandes',     icon: 'cart', notifTypes: ['NOUVELLE_COMMANDE'] },
       { label: 'Planifications', to: '/admin/planification', icon: 'cal', notifTypes: ['NOUVELLE_PLANIFICATION'] },
       { label: 'Paiements',     to: '/admin/paiements',     icon: 'card', notifTypes: ['NOUVEAU_PAIEMENT'] },
+      // Pastille alimentée par les notifs de bénéfice non lues (par admin).
+      { label: 'Facturation',   to: '/admin/facturation',   icon: 'box', notifTypes: ['BENEFICE_VENTE'] },
       { label: 'Zones de livraison', to: '/admin/zones-livraison', icon: 'truck' },
       { label: 'Promotions',    to: '/admin/promotions',    icon: 'tag' },
     ],

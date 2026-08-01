@@ -24,4 +24,34 @@ export class AdminController {
   getRevenueTrend(@Query('days') days?: string) {
     return this.adminService.getRevenueTrend(days ? Number(days) : 30);
   }
+
+  /** Facturation : ventes encaissées de la période, avec marge et totaux. */
+  @Get('billing')
+  getBilling(
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.adminService.getBilling({
+      from,
+      to,
+      page: page ? Number(page) : undefined,
+      limit: limit ? Number(limit) : undefined,
+    });
+  }
+
+  /** Classement des produits par bénéfice généré sur la période. */
+  @Get('billing/products')
+  getProductProfitability(
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.adminService.getProductProfitability({
+      from,
+      to,
+      limit: limit ? Number(limit) : undefined,
+    });
+  }
 }
