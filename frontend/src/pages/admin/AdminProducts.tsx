@@ -9,11 +9,18 @@ import { useDebounce } from '@/hooks/useDebounce'
 import Pagination from '@/components/admin/Pagination'
 import BalloonColorsEditor from '@/components/admin/BalloonColorsEditor'
 import BalloonSizesEditor, { type BalloonSizeLine } from '@/components/admin/BalloonSizesEditor'
+import { Champ, CheckRow, FormAlert, ReadOnly, Section, StatusPanel } from '@/components/admin/FormKit'
+import { digitsOnly, grouped } from '@/utils/digits'
 import type { Category, Product } from '@/types'
 
 type ProductStatus = 'ACTIF' | 'RUPTURE' | 'BROUILLON'
 
 type SortKey = 'recent' | 'price-asc' | 'price-desc' | 'popular'
+
+/** Nombre maximal de photos par produit (case d'ajout masquée au-delà). */
+const MAX_PHOTOS = 10
+
+type PreviewRow = { label: string; value: string; tone?: 'warn' | 'good'; total?: boolean }
 const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: 'recent', label: 'Plus récents' },
   { key: 'popular', label: 'Populaires' },
@@ -446,6 +453,50 @@ export default function AdminProducts() {
   const badImageUrls = imageList.filter((u) => isBadImageUrl(u))
 
   const uploading = pendingPreviews.some((p) => p.status === 'uploading')
+  // Survol de la case d'ajout pendant un glisser-déposer.
+  const [dragging, setDragging] = useState(false)
+
+  // — Aperçu « ce que verra le client » (+ marge, pour l'admin seul) —
+  const isBalloon = form.productType === 'BALLOON'
+  const balloonStock = form.balloonSizes.reduce(
+    (a, s) => a + Object.values(s.stockByColor ?? {}).reduce((x, n) => x + (Number(n) || 0), 0), 0)
+  const outOfStock = isBalloon ? balloonStock <= 0 : !(Number(form.stock) > 0)
+  const preview = (() => {
+    const rows: PreviewRow[] = []
+    if (isBalloon) {
+      const sizes = form.balloonSizes.filter((s) => s.name.trim())
+      const prices = sizes.map((s) => Number(s.price) || 0).filter((n) => n > 0)
+      if (prices.length) {
+        const min = Math.min(...prices), max = Math.max(...prices)
+        rows.push({ label: 'Prix', value: min === max ? `${fmtMoneyF(min)} / douzaine` : `À partir de ${fmtMoneyF(min)} / douzaine` })
+      }
+      if (sizes.length) rows.push({ label: 'Tailles', value: String(sizes.length) })
+      const colors = form.balloonColors.filter((c) => c.trim()).length
+      if (colors) rows.push({ label: 'Couleurs', value: String(colors) })
+      if (sizes.length) {
+        const dz = Math.floor(balloonStock / 12)
+        rows.push({ label: 'Disponibilité', value: balloonStock > 0 ? `En stock · ${dz} douzaine${dz > 1 ? 's' : ''}` : 'Rupture de stock', tone: balloonStock > 0 ? undefined : 'warn' })
+      }
+      return { rows }
+    }
+    const sell = Number(form.price) || 0
+    const compare = Number(form.comparePrice) || 0
+    const cost = Number(form.costPrice) || 0
+    const stock = Number(form.stock) || 0
+    if (sell > 0) {
+      const promo = compare > sell
+      rows.push({ label: 'Prix affiché', value: promo ? `${fmtMoneyF(compare)} → ${fmtMoneyF(sell)} (−${Math.round((1 - sell / compare) * 100)} %)` : fmtMoneyF(sell) })
+      if (compare > 0 && !promo) rows.push({ label: 'Promo', value: 'ignorée : le prix avant promo doit dépasser le prix de vente', tone: 'warn' })
+    }
+    if (form.stock.trim()) rows.push({ label: 'Disponibilité', value: stock > 0 ? `En stock · ${stock.toLocaleString('fr-FR')}` : 'Rupture de stock', tone: stock > 0 ? undefined : 'warn' })
+    if (cost > 0 && sell > 0) {
+      const marge = sell - cost
+      rows.push(marge < 0
+        ? { label: 'Votre marge (vous seul)', value: `vente à perte de ${fmtMoneyF(-marge)} par article`, tone: 'warn', total: true }
+        : { label: 'Votre marge (vous seul)', value: `${fmtMoneyF(marge)} par article · ${Math.round((marge / sell) * 100)} %`, tone: 'good', total: true })
+    }
+    return { rows }
+  })()
 
   const handleUpload = async (files: FileList | null) => {
     if (!files || files.length === 0) return
@@ -694,324 +745,243 @@ export default function AdminProducts() {
       <div className="lun-pager-spacer" />
       <Pagination page={page} totalPages={totalPages} onChange={setPage} total={total} pageSize={limit} />
 
-      {/* Modal */}
+      {/* Fenêtre produit — structure « formulaire produit » : sections titrées,
+          libellés en capitales avec aide à droite, aperçu de ce que verra le
+          client, photos en vignettes, options et état de publication. */}
       {modalOpen && (
-        <div
-          role="dialog" aria-modal="true" aria-label="Produit"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(43,20,36,.55)',
-            zIndex: 999,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 16,
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              width: '100%',
-              maxWidth: 720,
-              maxHeight: '92vh',
-              background: 'var(--paper)',
-              borderRadius: 'var(--r-lg)',
-              border: '1px solid var(--line-2)',
-              boxShadow: 'var(--sh-lg)',
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden',
-            }}
-          >
-            {/* En-tête fixe */}
-            <div style={{ padding: '18px 24px', borderBottom: '1px solid var(--line-2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
-              <h2 className="display" style={{ fontSize: 24, margin: 0 }}>
-                {editing ? 'Modifier le produit' : choosingType ? 'Ajouter un produit' : `Nouveau produit · ${form.productType === 'BALLOON' ? 'Détaillé' : 'Standard'}`}
+        <div className="pf-backdrop" role="dialog" aria-modal="true" aria-labelledby="pf-modal-title">
+          <div className="pf-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="pf-modal-header">
+              <h2 id="pf-modal-title">
+                {editing ? `Modifier · ${editing.name}` : choosingType ? 'Ajouter un produit' : 'Nouveau produit'}
               </h2>
               <button onClick={() => setModalOpen(false)} className="btn btn-ghost btn-sm">Fermer</button>
             </div>
 
             {/* Étape 1 (création) : choix du type de produit */}
             {choosingType ? (
-              <div style={{ padding: '28px 24px', overflowY: 'auto' }}>
-                <div style={{ fontSize: 14, color: 'var(--muted)', marginBottom: 20 }}>Quel type de produit souhaitez-vous créer&nbsp;?</div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }} className="lun-form-grid">
+              <div className="pf-modal-body">
+                <p className="pf-hint" style={{ fontSize: 14, marginBottom: 18 }}>Quel type de produit souhaitez-vous créer&nbsp;?</p>
+                <div className="pf-types">
                   {([
                     ['STANDARD', 'box', 'Produit standard', 'Article classique vendu à l’unité (prix + stock simples).'],
                     ['BALLOON', 'spark', 'Détaillé', 'Vendu par douzaine · prix par taille · stock par couleur.'],
                   ] as const).map(([type, icon, title, desc]) => (
-                    <button key={type} type="button" onClick={() => pickType(type)}
-                      style={{ textAlign: 'left', padding: 22, borderRadius: 'var(--r-lg)', border: '1.5px solid var(--line-2)', background: 'var(--paper)', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 10, transition: 'border-color .15s, background .15s' }}
-                      onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--coral)'; e.currentTarget.style.background = 'var(--coral-soft)' }}
-                      onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--line-2)'; e.currentTarget.style.background = 'var(--paper)' }}>
-                      <div style={{ width: 48, height: 48, borderRadius: '50%', background: 'var(--coral-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <Icon name={icon} size={24} color="var(--coral-deep)" />
-                      </div>
-                      <div className="serif" style={{ fontSize: 20, fontWeight: 700 }}>{title}</div>
-                      <div style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.5 }}>{desc}</div>
+                    <button key={type} type="button" className="pf-type" onClick={() => pickType(type)}>
+                      <span className="pf-type-icon"><Icon name={icon} size={24} color="var(--coral-deep)" /></span>
+                      <strong>{title}</strong>
+                      <small>{desc}</small>
                     </button>
                   ))}
                 </div>
               </div>
             ) : (
             <>
-            {/* Corps scrollable */}
-            <div style={{ padding: 24, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 26 }}>
-              {/* — Section : Informations — */}
-              <section>
-                <div className="eyebrow" style={{ marginBottom: 14 }}>Informations</div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, alignItems: 'start' }} className="lun-form-grid">
-                  <label style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600 }}>
-                    Nom du produit
-                    <input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className="field" placeholder="Ex: Arche fleurie blanche" />
-                  </label>
+            <div className="pf-modal-body">
+              <FormAlert message={error} />
 
-                  <label style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600 }}>
-                    Catégorie principale
-                    <select value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))} className="field">
-                      <option value="">— Choisir une famille —</option>
+              {/* ---------- Informations ---------- */}
+              <Section title="Informations">
+                <div className="pf-grid">
+                  <Champ id="pf-name" label="Nom du produit" wide>
+                    <input id="pf-name" className="field" maxLength={120} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="Arche fleurie blanche" />
+                  </Champ>
+                  <Champ id="pf-type" label="Type" aide="choisi à la création">
+                    <ReadOnly id="pf-type" value={isBalloon ? 'Détaillé' : 'Standard'} note={isBalloon ? 'par douzaine' : 'à l’unité'} />
+                  </Champ>
+                  <Champ id="pf-cat" label="Catégorie principale" aide={categories.length ? `${categories.length} familles` : undefined}>
+                    <select id="pf-cat" className="field" value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}>
+                      <option value="">Choisir une famille</option>
                       {categories.map((c) => (
                         <option key={c._id} value={c._id}>{c.name}</option>
                       ))}
                     </select>
-                  </label>
-
-                  <div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <span style={{ fontSize: 14, fontWeight: 600 }}>Autres familles <span style={{ fontWeight: 400, color: 'var(--muted-2)', fontSize: 12 }}>(le produit apparaîtra dans chacune)</span></span>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  </Champ>
+                  <Champ label="Autres familles" aide="le produit apparaîtra dans chacune" wide>
+                    <div className="pf-chips">
                       {categories.filter((c) => c._id !== form.category).map((c) => {
                         const on = form.categories.includes(c._id)
                         return (
-                          <button key={c._id} type="button" onClick={() => toggleCategory(c._id)} aria-pressed={on}
-                            style={{ fontSize: 12.5, padding: '7px 14px', borderRadius: 'var(--r-pill)', cursor: 'pointer', font: 'inherit',
-                              border: `1px solid ${on ? 'var(--coral)' : 'var(--line)'}`,
-                              background: on ? 'var(--coral-soft)' : 'var(--paper)',
-                              color: on ? 'var(--coral-deep)' : 'var(--ink)', fontWeight: on ? 700 : 500 }}>
-                            {on ? '✓ ' : ''}{c.name}
+                          <button key={c._id} type="button" className={on ? 'pf-chip is-on' : 'pf-chip'} onClick={() => toggleCategory(c._id)} aria-pressed={on}>
+                            {on ? <Icon name="check" size={13} /> : null}
+                            {c.name}
                           </button>
                         )
                       })}
                     </div>
-                  </div>
+                  </Champ>
+                  <Champ id="pf-desc" label="Description" aide="dimensions, contenu…" wide>
+                    <textarea id="pf-desc" className="field" rows={4} style={{ resize: 'vertical' }} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} placeholder="Décrivez le produit, ses dimensions, ce qui est inclus…" />
+                  </Champ>
+                  <Champ id="pf-tags" label="Tags" aide="séparés par des virgules" wide>
+                    <input id="pf-tags" className="field" value={form.tags} onChange={(e) => setForm((f) => ({ ...f, tags: e.target.value }))} placeholder="romantique, nuit" />
+                  </Champ>
+                </div>
+              </Section>
 
-                  {/* Le type de produit est choisi à l'étape 1 (cartes) — pas de
-                      sélecteur ici. */}
-
-                  {form.productType === 'STANDARD' && (
+              {/* ---------- Prix et stock ---------- */}
+              <Section title={isBalloon ? 'Tailles, couleurs et prix' : 'Prix et stock'} note="en FCFA">
+                <div className="pf-grid">
+                  {!isBalloon && (
                     <>
-                      <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600 }}>
-                        Prix (FCFA)
-                        <input type="number" value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))} className="field" />
-                      </label>
-                      <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600 }}>
-                        Stock disponible
-                        <input type="number" value={form.stock} onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))} className="field" />
-                      </label>
-                      <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600, gridColumn: '1 / -1' }}>
-                        Prix avant promo (FCFA) <span style={{ fontWeight: 400, color: 'var(--muted-2)', fontSize: 12 }}>(optionnel)</span>
-                        <input type="number" value={form.comparePrice} onChange={(e) => setForm((f) => ({ ...f, comparePrice: e.target.value }))} className="field" placeholder="Laisser vide si pas de promo" />
-                      </label>
+                      <Champ id="pf-price" label="Prix de vente" aide="FCFA">
+                        <input id="pf-price" className="field" inputMode="numeric" value={grouped(form.price)} onChange={(e) => setForm((f) => ({ ...f, price: digitsOnly(e.target.value) }))} placeholder="45 000" />
+                      </Champ>
+                      <Champ id="pf-stock" label="Stock disponible" aide="unités">
+                        <input id="pf-stock" className="field" inputMode="numeric" value={grouped(form.stock)} onChange={(e) => setForm((f) => ({ ...f, stock: digitsOnly(e.target.value) }))} placeholder="10" />
+                      </Champ>
+                      <Champ id="pf-compare" label="Prix avant promo" aide="facultatif · prix barré">
+                        <input id="pf-compare" className="field" inputMode="numeric" value={grouped(form.comparePrice)} onChange={(e) => setForm((f) => ({ ...f, comparePrice: digitsOnly(e.target.value) }))} placeholder="Vide si pas de promo" />
+                      </Champ>
                     </>
                   )}
+                  {/* Prix d'achat : un produit détaillé a aussi un coût. Jamais
+                      visible côté client (le backend l'exclut des routes publiques). */}
+                  <Champ id="pf-cost" label="Prix d’achat" aide="jamais affiché au client" wide={isBalloon}>
+                    <input id="pf-cost" className="field" inputMode="numeric" value={grouped(form.costPrice)} onChange={(e) => setForm((f) => ({ ...f, costPrice: digitsOnly(e.target.value) }))} placeholder="Vide si inconnu" />
+                  </Champ>
 
-                  {/* Prix d'achat — hors du bloc STANDARD : un produit ballon a
-                      aussi un coût. Jamais visible côté client (le backend
-                      l'exclut des routes publiques). */}
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600, gridColumn: '1 / -1' }}>
-                    Prix d'achat (FCFA) <span style={{ fontWeight: 400, color: 'var(--muted-2)', fontSize: 12 }}>— ce que l'article vous coûte, jamais affiché au client</span>
-                    <input
-                      type="number"
-                      value={form.costPrice}
-                      onChange={(e) => setForm((f) => ({ ...f, costPrice: e.target.value }))}
-                      className="field"
-                      placeholder="Laisser vide si inconnu"
-                    />
-                    {/* Aperçu de marge en direct : évite de découvrir une vente
-                        à perte après coup. */}
-                    {(() => {
-                      const cost = Number(form.costPrice)
-                      const sell = Number(form.price)
-                      if (!(cost > 0) || !(sell > 0)) return null
-                      const marge = sell - cost
-                      const pct = Math.round((marge / sell) * 100)
-                      const perte = marge < 0
-                      return (
-                        <span style={{ fontSize: 12.5, fontWeight: 600, color: perte ? 'var(--coral-deep)' : '#1a7a43' }}>
-                          {perte
-                            ? `Attention : vente à perte de ${Math.abs(marge).toLocaleString('fr-FR')} F par article`
-                            : `Bénéfice : ${marge.toLocaleString('fr-FR')} F par article (marge ${pct} %)`}
-                        </span>
-                      )
-                    })()}
-                  </label>
-
-                  {form.productType === 'BALLOON' && (
+                  {isBalloon && (
                     <>
                       {/* Les COULEURS d'abord : le stock des tailles se saisit
                           ensuite couleur par couleur. */}
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, fontWeight: 600, gridColumn: '1 / -1' }}>
-                        Couleurs proposées
-                        <span style={{ fontWeight: 400, color: 'var(--muted-2)', fontSize: 12 }}>
-                          Le client compose ses douzaines avec ces couleurs (sans incidence sur le prix). Palette réutilisable.
-                        </span>
+                      <Champ label="Couleurs proposées" aide="sans incidence sur le prix" wide>
+                        <p className="pf-hint">Le client compose ses douzaines avec ces couleurs. Palette réutilisable.</p>
                         <BalloonColorsEditor value={form.balloonColors} onChange={(colors) => setForm((f) => ({ ...f, balloonColors: colors }))} />
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, fontWeight: 600, gridColumn: '1 / -1' }}>
-                        Tailles (prix par douzaine + stock par couleur)
-                        <span style={{ fontWeight: 400, color: 'var(--muted-2)', fontSize: 12 }}>
-                          Le prix dépend de la taille. Le stock se saisit EN DOUZAINES, par couleur (1 douzaine = 12 ballons).
-                        </span>
+                      </Champ>
+                      <Champ label="Tailles" aide="prix par douzaine · stock par couleur" wide>
+                        <p className="pf-hint">Le prix dépend de la taille. Le stock se saisit en douzaines, par couleur (1 douzaine = 12 ballons).</p>
                         <BalloonSizesEditor colors={form.balloonColors} value={form.balloonSizes} onChange={(sizes) => setForm((f) => ({ ...f, balloonSizes: sizes }))} />
-                      </div>
+                      </Champ>
                     </>
                   )}
+                </div>
 
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600 }}>
-                    Tags <span style={{ fontWeight: 400, color: 'var(--muted-2)', fontSize: 12 }}>(séparés par des virgules)</span>
-                    <input value={form.tags} onChange={(e) => setForm((f) => ({ ...f, tags: e.target.value }))} className="field" placeholder="romantique, nuit" />
-                  </label>
-
-                  <div style={{ gridColumn: '1 / -1', marginTop: -6, fontSize: 11.5, color: 'var(--muted-2)' }}>
-                    Le « prix avant promo » affiche l'ancien prix barré et l'étiquette « Promo » en boutique.
+                {/* Aperçu : ce que verra le client (+ la marge, pour vous seul). */}
+                {preview.rows.length > 0 && (
+                  <div className="pf-preview" aria-live="polite">
+                    <div className="pf-preview-title">Ce que verra le client</div>
+                    {preview.rows.map((r) => (
+                      <div key={r.label} className={r.total ? 'pf-preview-row is-total' : 'pf-preview-row'}>
+                        <span>{r.label}</span>
+                        <strong className={r.tone === 'warn' ? 'is-warn' : r.tone === 'good' ? 'is-good' : undefined}>{r.value}</strong>
+                      </div>
+                    ))}
                   </div>
+                )}
+              </Section>
 
-                  <label style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600 }}>
-                    Description
-                    <textarea value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} className="field" rows={4} style={{ resize: 'vertical' }} placeholder="Décrivez le produit, ses dimensions, ce qui est inclus…" />
-                  </label>
-                </div>
-              </section>
-
-              {/* — Section : Options de publication — */}
-              <section>
-                <div className="eyebrow" style={{ marginBottom: 14 }}>Publication</div>
-                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                  <label style={{ flex: 1, minWidth: 200, display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', border: '1px solid var(--line-2)', borderRadius: 'var(--r-md)', cursor: 'pointer', background: form.isAvailable ? 'var(--coral-soft)' : 'var(--paper)' }}>
-                    <input type="checkbox" checked={form.isAvailable} onChange={(e) => setForm((f) => ({ ...f, isAvailable: e.target.checked }))} />
-                    <div>
-                      <div style={{ fontSize: 14, fontWeight: 600 }}>Disponible</div>
-                      <div style={{ fontSize: 12, color: 'var(--muted)' }}>Visible et achetable en boutique</div>
+              {/* ---------- Photos ---------- */}
+              <Section title={`Photos (${imageList.length}/${MAX_PHOTOS})`} note="la 1ʳᵉ est la photo principale">
+                <div className="pf-photos">
+                  {imageList.map((url, i) => (
+                    <div key={`${url}-${i}`} className={i === 0 ? 'pf-photo is-primary' : 'pf-photo'}>
+                      <img src={url} alt={`Photo ${i + 1}`} onError={(e) => { (e.currentTarget as HTMLImageElement).style.opacity = '0.2' }} />
+                      {i === 0 ? <span className="pf-photo-badge">Principale</span> : null}
+                      <div className="pf-photo-bar">
+                        {i > 0 ? (
+                          <button type="button" className="pf-photo-btn" onClick={() => makePrimary(i)} title="Définir comme photo principale" aria-label={`Définir la photo ${i + 1} comme principale`}>
+                            <Icon name="star" size={14} />
+                          </button>
+                        ) : null}
+                        <span />
+                        <button type="button" className="pf-photo-btn is-danger" onClick={() => removeImage(i)} title="Retirer la photo" aria-label={`Retirer la photo ${i + 1}`}>
+                          <Icon name="trash" size={14} color="#fff" />
+                        </button>
+                      </div>
                     </div>
-                  </label>
-                  <label style={{ flex: 1, minWidth: 200, display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', border: '1px solid var(--line-2)', borderRadius: 'var(--r-md)', cursor: 'pointer', background: form.isFeatured ? 'var(--coral-soft)' : 'var(--paper)' }}>
-                    <input type="checkbox" checked={form.isFeatured} onChange={(e) => setForm((f) => ({ ...f, isFeatured: e.target.checked }))} />
-                    <div>
-                      <div style={{ fontSize: 14, fontWeight: 600 }}>Mis en avant</div>
-                      <div style={{ fontSize: 12, color: 'var(--muted)' }}>Affiché en page d'accueil</div>
+                  ))}
+
+                  {/* Aperçus locaux en cours d'envoi / en échec */}
+                  {pendingPreviews.map((p) => (
+                    <div key={p.id} className={p.status === 'error' ? 'pf-photo is-failed' : 'pf-photo is-pending'}>
+                      <img src={p.url} alt="Aperçu en cours d'envoi" />
+                      <span className="pf-photo-badge is-muted">{p.status === 'error' ? 'Échec' : 'Envoi…'}</span>
+                      <div className="pf-photo-bar">
+                        <span />
+                        <button type="button" className="pf-photo-btn is-danger" onClick={() => removePending(p.id)} aria-label="Retirer cet aperçu">
+                          <Icon name="close" size={14} color="#fff" />
+                        </button>
+                      </div>
                     </div>
-                  </label>
-                </div>
-              </section>
+                  ))}
 
-              {/* — Section : Photos — */}
-              <section>
-                <div className="eyebrow" style={{ marginBottom: 6 }}>Photos du produit</div>
-                <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 10 }}>
-                  Importez une ou plusieurs photos depuis votre appareil. La 1ʳᵉ sert de photo principale.
+                  {imageList.length + pendingPreviews.length < MAX_PHOTOS && (
+                    <label
+                      className={`pf-photo-add${dragging ? ' is-dragging' : ''}${uploading ? ' is-busy' : ''}`}
+                      onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
+                      onDragLeave={() => setDragging(false)}
+                      onDrop={(e) => { e.preventDefault(); setDragging(false); handleUpload(e.dataTransfer.files) }}
+                    >
+                      <Icon name={uploading ? 'spark' : 'upload'} size={22} />
+                      {uploading ? 'Envoi en cours…' : 'Ajouter des photos'}
+                      <small>Cliquez ou glissez · JPG, PNG, WebP</small>
+                      <input type="file" accept="image/*" multiple disabled={uploading} onChange={(e) => { handleUpload(e.target.files); e.target.value = '' }} style={{ display: 'none' }} />
+                    </label>
+                  )}
                 </div>
-
-                {/* Zone d'import */}
-                <label
-                  style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '22px 16px', border: '1.5px dashed var(--line)', borderRadius: 'var(--r-md)', background: 'var(--ivory-2)', cursor: uploading ? 'wait' : 'pointer', textAlign: 'center' }}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => { e.preventDefault(); handleUpload(e.dataTransfer.files) }}
-                >
-                  <Icon name={uploading ? 'spark' : 'plus'} size={22} color="var(--coral)" />
-                  <div style={{ fontSize: 13.5, fontWeight: 600 }}>
-                    {uploading ? 'Téléversement en cours…' : 'Cliquez ou glissez vos photos ici'}
-                  </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--muted-2)' }}>JPG, PNG, WebP — jusqu'à 10 images</div>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    disabled={uploading}
-                    onChange={(e) => { handleUpload(e.target.files); e.target.value = '' }}
-                    style={{ display: 'none' }}
-                  />
-                </label>
 
                 {uploadError && (
-                  <p role="alert" style={{ color: 'var(--coral)', fontSize: 13, marginTop: 8 }}>{uploadError}</p>
-                )}
-
-                {/* Miniatures */}
-                {(imageList.length > 0 || pendingPreviews.length > 0) && (
-                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 14 }}>
-                    {imageList.map((url, i) => (
-                      <div key={`${url}-${i}`} style={{ position: 'relative', width: 80, height: 80, borderRadius: 'var(--r-sm)', overflow: 'hidden', border: i === 0 ? '2px solid var(--coral)' : '1px solid var(--line-2)', background: 'var(--ivory-2)' }}>
-                        <img src={url} alt={`Photo ${i + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                          onError={(e) => { (e.currentTarget as HTMLImageElement).style.opacity = '0.2' }} />
-                        {i === 0 ? (
-                          <span style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: 'var(--coral)', color: '#fff', fontSize: 8.5, fontWeight: 700, textAlign: 'center', padding: '2px 0' }}>PRINCIPALE</span>
-                        ) : (
-                          <button type="button" onClick={() => makePrimary(i)} aria-label={`Définir la photo ${i + 1} comme principale`}
-                            style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: 'rgba(43,20,36,.72)', color: '#fff', fontSize: 8.5, fontWeight: 700, textAlign: 'center', padding: '2px 0', border: 'none', cursor: 'pointer' }}>
-                            DÉFINIR
-                          </button>
-                        )}
-                        <button type="button" onClick={() => removeImage(i)} aria-label={`Retirer la photo ${i + 1}`}
-                          style={{ position: 'absolute', top: 3, right: 3, width: 20, height: 20, borderRadius: '50%', border: 'none', background: 'rgba(43,20,36,.72)', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>
-                          <Icon name="close" size={12} color="#fff" />
-                        </button>
-                      </div>
-                    ))}
-
-                    {/* Aperçus locaux en cours / en échec */}
-                    {pendingPreviews.map((p) => (
-                      <div key={p.id} style={{ position: 'relative', width: 80, height: 80, borderRadius: 'var(--r-sm)', overflow: 'hidden', border: '1px solid var(--line-2)', background: 'var(--ivory-2)' }}>
-                        <img src={p.url} alt="Aperçu en cours d'envoi" style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: p.status === 'error' ? 0.35 : 0.7 }} />
-                        <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(43,20,36,.32)' }}>
-                          {p.status === 'uploading'
-                            ? <Icon name="spark" size={18} color="#fff" />
-                            : <Icon name="close" size={18} color="#fff" />}
-                        </div>
-                        <span style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: p.status === 'error' ? 'var(--coral)' : 'rgba(43,20,36,.72)', color: '#fff', fontSize: 8.5, fontWeight: 700, textAlign: 'center', padding: '2px 0' }}>
-                          {p.status === 'error' ? 'ÉCHEC' : 'ENVOI…'}
-                        </span>
-                        <button type="button" onClick={() => removePending(p.id)} aria-label="Retirer cet aperçu"
-                          style={{ position: 'absolute', top: 3, right: 3, width: 20, height: 20, borderRadius: '50%', border: 'none', background: 'rgba(43,20,36,.72)', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>
-                          <Icon name="close" size={12} color="#fff" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
+                  <p role="alert" className="pf-hint pf-warn-text" style={{ marginTop: 10 }}>{uploadError}</p>
                 )}
 
                 {/* Saisie d'URLs (repli, pour coller des liens externes) */}
-                <details style={{ marginTop: 14 }}>
-                  <summary style={{ fontSize: 12.5, color: 'var(--muted)', cursor: 'pointer' }}>Ou coller des URLs d'images</summary>
+                <details className="pf-details">
+                  <summary>Ou coller des liens d’images</summary>
                   <textarea
-                    value={form.images}
-                    onChange={(e) => setForm((f) => ({ ...f, images: e.target.value }))}
                     className="field"
                     rows={3}
+                    value={form.images}
+                    onChange={(e) => setForm((f) => ({ ...f, images: e.target.value }))}
                     placeholder={'https://exemple.com/photo1.jpg\nhttps://exemple.com/photo2.jpg'}
-                    style={{ resize: 'vertical', fontFamily: 'var(--mono)', fontSize: 12.5, width: '100%', marginTop: 8 }}
                   />
                   {badImageUrls.length > 0 && (
-                    <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 'var(--r-sm)', background: '#fff4f4', border: '1px solid #f3c2c2', fontSize: 12.5, color: '#a12b2b', lineHeight: 1.5 }}>
-                      <strong>Ce lien n’est pas une image et ne s’affichera pas.</strong><br />
-                      Un lien de page Facebook / Instagram (ex.&nbsp;<code>facebook.com/photo.php?…</code>) est une <em>page web</em>, pas un fichier image. Le mieux&nbsp;: <strong>téléversez la photo</strong> avec le bouton « Cliquez ou glissez vos photos ici » ci-dessus. Sinon, faites clic droit sur l’image → « Copier l’adresse de l’image » (l’URL doit finir par <code>.jpg</code>, <code>.png</code> ou <code>.webp</code>).
+                    <div className="pf-status is-danger" style={{ marginTop: 10 }}>
+                      <div style={{ flex: 1 }}>
+                        <strong>Ce lien n’est pas une image et ne s’affichera pas.</strong>
+                        <p>
+                          Un lien de page Facebook / Instagram (ex.&nbsp;<code>facebook.com/photo.php?…</code>) est une page web, pas un fichier image.
+                          Le mieux&nbsp;: téléversez la photo avec « Ajouter des photos ». Sinon, clic droit sur l’image → « Copier l’adresse de l’image »
+                          (l’URL doit finir par <code>.jpg</code>, <code>.png</code> ou <code>.webp</code>).
+                        </p>
+                      </div>
                     </div>
                   )}
                 </details>
-              </section>
+              </Section>
+
+              {/* ---------- Publication ---------- */}
+              <Section title="Publication">
+                <div className="pf-checks">
+                  <CheckRow id="pf-available" label="Disponible" hint="Visible et achetable en boutique" checked={form.isAvailable} onChange={(v) => setForm((f) => ({ ...f, isAvailable: v }))} />
+                  <CheckRow id="pf-featured" label="Mis en avant" hint="Affiché en page d’accueil" checked={form.isFeatured} onChange={(v) => setForm((f) => ({ ...f, isFeatured: v }))} />
+                </div>
+                <StatusPanel
+                  tone={!form.isAvailable ? 'neutral' : outOfStock ? 'warning' : 'success'}
+                  title={!form.isAvailable ? 'Masqué en boutique' : outOfStock ? 'Visible, mais en rupture' : form.isFeatured ? 'En boutique et en page d’accueil' : 'En boutique'}
+                >
+                  {!form.isAvailable
+                    ? 'Les clients ne le voient pas. Cochez « Disponible » pour le publier.'
+                    : outOfStock
+                      ? 'Le produit s’affiche mais ne peut pas être commandé tant que le stock est à zéro.'
+                      : 'Les clients peuvent le voir et le commander.'}
+                </StatusPanel>
+              </Section>
             </div>
 
-            {/* Pied fixe */}
-            <div style={{ padding: '16px 24px', borderTop: '1px solid var(--line-2)', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 12, flexShrink: 0 }}>
+            <div className="pf-modal-footer">
               {imageList.length === 0 && !uploading ? (
-                <span style={{ marginRight: 'auto', fontSize: 12.5, color: 'var(--muted)' }}>Ajoutez au moins une photo pour {editing ? 'enregistrer' : 'créer'}.</span>
+                <span className="pf-hint">Ajoutez au moins une photo pour {editing ? 'enregistrer' : 'créer'}.</span>
+              ) : !form.category ? (
+                <span className="pf-hint">Choisissez la catégorie principale.</span>
               ) : !isDirty && !loading && !uploading ? (
-                <span style={{ marginRight: 'auto', fontSize: 12.5, color: 'var(--muted)' }}>Aucune modification à enregistrer.</span>
+                <span className="pf-hint">Aucune modification à enregistrer.</span>
               ) : null}
               <button className="btn btn-ghost" onClick={() => setModalOpen(false)}>Annuler</button>
               <button className="btn btn-primary" onClick={onSave}
                 disabled={loading || uploading || !isDirty || !form.name || !form.category || imageList.length === 0}
                 title={!isDirty ? 'Aucune modification à enregistrer' : undefined}>
-                {loading ? 'En cours…' : uploading ? 'Téléversement…' : editing ? 'Enregistrer' : 'Créer'}
+                {loading ? 'En cours…' : uploading ? 'Téléversement…' : editing ? 'Enregistrer' : 'Créer le produit'}
               </button>
             </div>
             </>
