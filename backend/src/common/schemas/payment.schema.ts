@@ -39,3 +39,20 @@ export class Payment {
 export const PaymentSchema = SchemaFactory.createForClass(Payment);
 PaymentSchema.index({ client: 1, createdAt: -1 });
 PaymentSchema.index({ transactionId: 1 });
+// Anti-rejeu : une même transaction KKiaPay ne peut confirmer qu'UN SEUL
+// paiement. Sans cet index, un client ayant payé une fois X FCFA pouvait
+// rejouer le même transactionId pour faire valider gratuitement d'autres
+// commandes de même montant. Index partiel : ne concerne que les paiements
+// CONFIRMÉS portant un transactionId (les espèces n'en ont pas). C'est le
+// garde-fou ultime, y compris contre deux requêtes strictement simultanées.
+PaymentSchema.index(
+  { transactionId: 1, status: 1 },
+  {
+    unique: true,
+    name: 'uniq_confirmed_transaction',
+    partialFilterExpression: {
+      status: 'CONFIRME',
+      transactionId: { $type: 'string' },
+    },
+  },
+);

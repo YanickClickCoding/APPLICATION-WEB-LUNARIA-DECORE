@@ -6,6 +6,13 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import type { ClientSession } from 'mongoose';
+import { randomInt } from 'crypto';
+import {
+  TransactionService,
+  isDuplicateKeyError,
+} from '../common/transaction/transaction.service';
+import { refMatch } from '../common/ref-match';
 import { Order, OrderDocument } from '../common/schemas/order.schema';
 import { Product, ProductDocument } from '../common/schemas/product.schema';
 import { Payment, PaymentDocument } from '../common/schemas/payment.schema';
@@ -22,6 +29,14 @@ import { CreateOrderDto, OrderItemDto } from './dto/create-order.dto';
 /** Supplément forfaitaire de la prestation d'installation (montage sur site). */
 export const INSTALLATION_SURCHARGE = 7000;
 
+/** Évènement « statut de commande » à émettre en temps réel APRÈS commit. */
+export interface OrderStatusEvent {
+  clientId: string;
+  orderId: string;
+  status: string;
+  orderNumber: string;
+}
+
 @Injectable()
 export class OrdersService {
   constructor(
@@ -34,6 +49,7 @@ export class OrdersService {
     private notifications: NotificationsService,
     private deliveryZones: DeliveryZonesService,
     private promos: PromosService,
+    private tx: TransactionService,
   ) {}
 
   /**
@@ -121,42 +137,83 @@ export class OrdersService {
     return { price: Number(size.price) || 0, size: size.name, cleaned };
   }
 
+  /** Quantités de ballons d'un article, par couleur (> 0 uniquement). */
+  private static balloonLines(item: Record<string, unknown>) {
+    const size = item.balloonSize as string | undefined;
+    const breakdown = item.balloonBreakdown as
+      | Record<string, number>
+      | undefined;
+    if (!item.product || !size || !breakdown) return null;
+    const lines: Array<[string, number]> = [];
+    for (const [color, raw] of Object.entries(breakdown)) {
+      const n = Math.trunc(Number(raw)) || 0;
+      if (n > 0) lines.push([color, n]);
+    }
+    const total = lines.reduce((sum, [, n]) => sum + n, 0);
+    const product = item.product as Types.ObjectId;
+    return total > 0 ? { product, size, lines, total } : null;
+  }
+
   /**
-   * Ajuste le stock des produits ballon d'une commande, PAR COULEUR et par
-   * taille. `sign = -1` retire (à la commande), `sign = +1` remet (annulation).
-   * Le champ `stock` total est mis à jour en parallèle pour rester cohérent avec
-   * l'affichage global. À la restauration, on ne dépasse évidemment jamais : on
-   * remet exactement ce qui avait été commandé.
+   * Réserve (décrémente) le stock des ballons commandés, PAR COULEUR et par
+   * taille — de façon CONDITIONNELLE : la mise à jour ne s'applique que si le
+   * stock de chaque couleur est encore suffisant au moment de l'écriture.
+   *
+   * Avant, le stock était vérifié à la lecture (priceItems) puis décrémenté
+   * plus tard sans condition : deux commandes simultanées passaient toutes deux
+   * le contrôle et le stock devenait négatif (survente). Ici, si une couleur a
+   * été épuisée entre-temps, on lève une erreur → la transaction de création
+   * est annulée en bloc (commande, code promo et stock déjà réservés).
+   *
+   * Séquentiel volontairement : les opérations d'une même session ne doivent
+   * pas tourner en parallèle, et deux lignes du même produit doivent voir la
+   * réservation de la précédente.
    */
-  private async adjustBalloonStock(
+  private async reserveBalloonStock(
     items: Array<Record<string, unknown>>,
-    sign: 1 | -1,
+    session: ClientSession | undefined,
   ) {
-    const ops: Promise<unknown>[] = [];
     for (const item of items) {
-      const size = item.balloonSize as string | undefined;
-      const breakdown = item.balloonBreakdown as
-        | Record<string, number>
-        | undefined;
-      if (!item.product || !size || !breakdown) continue;
-      const inc: Record<string, number> = {};
-      let total = 0;
-      for (const [color, raw] of Object.entries(breakdown)) {
-        const n = Math.trunc(Number(raw)) || 0;
-        if (n <= 0) continue;
-        inc[`balloonSizes.$.stockByColor.${color}`] = sign * n;
-        total += n;
+      const b = OrdersService.balloonLines(item);
+      if (!b) continue;
+      const elem: Record<string, unknown> = { name: b.size };
+      const inc: Record<string, number> = { 'balloonSizes.$.stock': -b.total };
+      for (const [color, n] of b.lines) {
+        elem[`stockByColor.${color}`] = { $gte: n };
+        inc[`balloonSizes.$.stockByColor.${color}`] = -n;
       }
-      if (total <= 0) continue;
-      inc['balloonSizes.$.stock'] = sign * total;
-      ops.push(
-        this.productModel.updateOne(
-          { _id: item.product, 'balloonSizes.name': size },
-          { $inc: inc },
-        ),
+      const res = await this.productModel.updateOne(
+        { _id: b.product, balloonSizes: { $elemMatch: elem } },
+        { $inc: inc },
+        { session },
+      );
+      if (res.modifiedCount === 0) {
+        const name = (item.name as string | undefined) ?? 'un article';
+        throw new BadRequestException(
+          `Stock insuffisant pour ${name} (taille ${b.size}) : il vient d'être commandé par un autre client. Actualisez votre panier et réessayez.`,
+        );
+      }
+    }
+  }
+
+  /** Remet en stock exactement ce que la commande avait réservé (annulation). */
+  private async restoreBalloonStock(
+    items: Array<Record<string, unknown>>,
+    session: ClientSession | undefined,
+  ) {
+    for (const item of items) {
+      const b = OrdersService.balloonLines(item);
+      if (!b) continue;
+      const inc: Record<string, number> = { 'balloonSizes.$.stock': b.total };
+      for (const [color, n] of b.lines) {
+        inc[`balloonSizes.$.stockByColor.${color}`] = n;
+      }
+      await this.productModel.updateOne(
+        { _id: b.product, 'balloonSizes.name': b.size },
+        { $inc: inc },
+        { session },
       );
     }
-    if (ops.length) await Promise.all(ops);
   }
 
   private async priceItems(items: OrderItemDto[]) {
@@ -249,21 +306,12 @@ export class OrdersService {
     const { priced, subtotal, totalCost, profitIncomplete } =
       await this.priceItems(dto.items);
 
-    // Remise : uniquement via un code promo validé serveur-side.
-    // On valide PUIS on réserve l'usage AVANT de créer la commande : la
-    // réservation (markUsed) est atomique et fait autorité sur le quota. Si
-    // elle échoue, c'est qu'un autre client a pris le dernier usage entre-temps
-    // — on refuse alors la remise plutôt que d'enregistrer une commande à prix
-    // réduit sur un code épuisé.
+    // Remise : uniquement via un code promo validé serveur-side. La validation
+    // (lecture : dates, minimum, déjà utilisé) se fait ici pour échouer vite ;
+    // la RÉSERVATION de l'usage (quota) se fait dans la transaction ci-dessous.
     let discount = 0;
-    let promoReserved = false;
     if (dto.promoCode) {
       const promo = await this.promos.validate(dto.promoCode, subtotal, userId);
-      promoReserved = await this.promos.markUsed(dto.promoCode, userId);
-      if (!promoReserved)
-        throw new BadRequestException(
-          "Ce code promo n'est plus disponible. Retirez-le pour continuer.",
-        );
       discount = Math.min(Number(promo.discount) || 0, subtotal);
     }
 
@@ -273,42 +321,59 @@ export class OrdersService {
     // (refacturés au client, ce n'est pas une marge commerciale).
     const profit = subtotal - discount - totalCost;
 
-    const orderNumber = `LUN-${new Date().getFullYear()}-${String(Date.now()).slice(-5)}`;
-    let order: OrderDocument;
-    try {
-      order = await this.orderModel.create({
-        client: userId,
-        items: priced,
-        deliveryAddress: dto.deliveryAddress,
-        deliveryType: dto.deliveryType,
-        deliveryZone: dto.deliveryZoneId || undefined,
-        promoCode: dto.promoCode,
-        notes: dto.notes,
-        deliveryFee,
-        subtotal,
-        discount,
-        total,
-        totalCost,
-        profit,
-        profitIncomplete,
-        orderNumber,
-        statusHistory: [{ status: 'EN_ATTENTE', date: new Date() }],
-      });
-    } catch (e) {
-      // L'usage du code a été réservé juste avant : si la commande n'a pas pu
-      // être créée, on le rend au client — sinon son code serait consommé sans
-      // qu'aucune commande n'existe.
-      if (promoReserved && dto.promoCode)
-        await this.promos.releaseUse(dto.promoCode, userId).catch(() => {});
-      throw e;
+    // Transaction ACID : réservation du code promo + création de la commande +
+    // réservation du stock = tout ou rien. Si le stock manque ou que le code
+    // vient d'être épuisé par un autre client, RIEN n'est écrit (avant, il
+    // fallait « rendre » le code à la main et le stock pouvait passer négatif).
+    // Nouvel essai si le numéro de commande tombe sur un numéro déjà pris.
+    let order: OrderDocument | undefined;
+    for (let attempt = 0; !order; attempt++) {
+      const orderNumber = this.generateOrderNumber(attempt);
+      try {
+        order = await this.tx.run(async (session) => {
+          if (dto.promoCode) {
+            const reserved = await this.promos.markUsed(
+              dto.promoCode,
+              userId,
+              session,
+            );
+            if (!reserved)
+              throw new BadRequestException(
+                "Ce code promo n'est plus disponible. Retirez-le pour continuer.",
+              );
+          }
+          const [created] = await this.orderModel.create(
+            [
+              {
+                client: userId,
+                items: priced,
+                deliveryAddress: dto.deliveryAddress,
+                deliveryType: dto.deliveryType,
+                deliveryZone: dto.deliveryZoneId || undefined,
+                promoCode: dto.promoCode,
+                notes: dto.notes,
+                deliveryFee,
+                subtotal,
+                discount,
+                total,
+                totalCost,
+                profit,
+                profitIncomplete,
+                orderNumber,
+                statusHistory: [{ status: 'EN_ATTENTE', date: new Date() }],
+              },
+            ],
+            { session },
+          );
+          await this.reserveBalloonStock(priced, session);
+          return created;
+        });
+      } catch (e) {
+        if (isDuplicateKeyError(e, 'orderNumber') && attempt < 4) continue;
+        throw e;
+      }
     }
 
-    // Décrémente le stock des couleurs pour les produits ballon commandés
-    // (réservation dès la commande).
-    await this.adjustBalloonStock(priced, -1);
-
-    // (l'usage du code promo a déjà été réservé atomiquement plus haut, avant
-    // la création de la commande)
     const populated = await order.populate(
       'client',
       'firstName lastName phone email',
@@ -323,9 +388,9 @@ export class OrdersService {
       .createForAdmins({
         type: 'NOUVELLE_COMMANDE',
         title: 'Nouvelle commande',
-        body: `${clientName} · ${orderNumber} · ${total.toLocaleString('fr-FR')} FCFA`,
+        body: `${clientName} · ${order.orderNumber} · ${total.toLocaleString('fr-FR')} FCFA`,
         link: '/admin/commandes',
-        data: { orderId: String(order._id), orderNumber },
+        data: { orderId: String(order._id), orderNumber: order.orderNumber },
         dedupeKey: `order-new:${String(order._id)}`,
       })
       .catch(() => {});
@@ -379,23 +444,53 @@ export class OrdersService {
     return order;
   }
 
-  async updateStatus(id: string, status: string, note?: string) {
-    const order = await this.orderModel.findById(id);
+  /**
+   * Numéro de commande lisible (LUN-AAAA-12345). Le 1er essai garde la forme
+   * historique (5 derniers chiffres de l'horodatage) ; en cas de collision avec
+   * un numéro existant (index unique), les essais suivants tirent au hasard.
+   */
+  private generateOrderNumber(attempt: number) {
+    const digits =
+      attempt === 0
+        ? String(Date.now()).slice(-5)
+        : String(randomInt(0, 100_000)).padStart(5, '0');
+    return `LUN-${new Date().getFullYear()}-${digits}`;
+  }
+
+  /**
+   * Lecture d'une commande DANS la transaction d'un service appelant
+   * (paiements). Non peuplée : `client` est l'ObjectId.
+   */
+  findByIdInTx(id: string, session: ClientSession | undefined) {
+    return this.loadOrder(id, session);
+  }
+
+  /** Charge une commande dans la session courante (id invalide → 404). */
+  private async loadOrder(id: string, session: ClientSession | undefined) {
+    if (!Types.ObjectId.isValid(id))
+      throw new NotFoundException('Commande introuvable');
+    const order = await this.orderModel.findById(id).session(session ?? null);
     if (!order) throw new NotFoundException('Commande introuvable');
+    return order;
+  }
 
-    // Annulation : on remet en stock ce qui avait été réservé à la commande
-    // (ballons par couleur/taille), une seule fois.
-    if (status === 'ANNULE' && !order.stockRestored) {
-      await this.adjustBalloonStock(order.items as any[], 1);
-      order.stockRestored = true;
-    }
-
+  /**
+   * Applique un changement de statut DANS la transaction en cours.
+   * Renvoie l'évènement temps réel à émettre une fois la transaction validée.
+   */
+  private async applyStatusInTx(
+    session: ClientSession | undefined,
+    order: OrderDocument,
+    status: string,
+    note?: string,
+  ): Promise<OrderStatusEvent> {
     // Pas de LIVRÉ sans paiement confirmé (cash encaissé OU en ligne validé).
     if (status === 'LIVRE') {
-      const paid = await this.paymentModel.exists({
-        order: order._id,
-        status: 'CONFIRME',
-      });
+      // refMatch : un paiement en ligne référence la commande en chaîne, un
+      // encaissement admin en ObjectId (champs Mixed) → on cherche les deux.
+      const paid = await this.paymentModel
+        .exists({ order: refMatch(order._id), status: 'CONFIRME' })
+        .session(session ?? null);
       if (!paid) {
         throw new BadRequestException(
           'Paiement non confirmé : encaissez le paiement (scan du QR en boutique pour les espèces) avant de marquer la commande livrée.',
@@ -403,36 +498,116 @@ export class OrdersService {
       }
     }
 
+    // Annulation : on remet en stock ce que la commande avait réservé, UNE
+    // SEULE FOIS. Le drapeau est « réclamé » par une mise à jour conditionnelle
+    // atomique : deux annulations simultanées ne peuvent plus restituer le
+    // stock deux fois (avant : lecture du drapeau puis écriture = course).
+    if (status === 'ANNULE') {
+      const claimed = await this.orderModel.updateOne(
+        { _id: order._id, stockRestored: { $ne: true } },
+        { $set: { stockRestored: true } },
+        { session },
+      );
+      if (claimed.modifiedCount > 0) {
+        await this.restoreBalloonStock(
+          order.items as Array<Record<string, unknown>>,
+          session,
+        );
+      }
+      order.stockRestored = true;
+    }
+
     order.status = status;
     order.statusHistory.push({ status, date: new Date(), note });
-    await order.save();
+    await order.save({ session });
 
-    // Suivi temps réel : prévenir le client propriétaire de la commande.
-    this.gateway.notifyOrderStatus(String(order.client), {
+    return {
+      clientId: String(order.client),
       orderId: String(order._id),
       status,
       orderNumber: order.orderNumber,
-    });
+    };
+  }
 
+  /** Suivi temps réel : prévient le client propriétaire (à appeler APRÈS commit). */
+  emitStatus(evt: OrderStatusEvent | null | undefined) {
+    if (!evt) return;
+    this.gateway.notifyOrderStatus(evt.clientId, {
+      orderId: evt.orderId,
+      status: evt.status,
+      orderNumber: evt.orderNumber,
+    });
+  }
+
+  async updateStatus(id: string, status: string, note?: string) {
+    const { order, evt } = await this.tx.run(async (session) => {
+      const order = await this.loadOrder(id, session);
+      const evt = await this.applyStatusInTx(session, order, status, note);
+      return { order, evt };
+    });
+    this.emitStatus(evt);
     return order;
   }
 
   async cancel(id: string, userId: string) {
-    const order = await this.orderModel.findById(id);
-    if (!order) throw new NotFoundException('Commande introuvable');
-    if (String(order.client) !== userId) throw new ForbiddenException();
-    if (!['EN_ATTENTE', 'CONFIRME'].includes(order.status))
-      throw new ForbiddenException(
-        "Impossible d'annuler une commande en cours de livraison",
+    // Contrôles ET annulation dans la même transaction : la commande ne peut
+    // pas changer de statut (paiement confirmé, expédition…) entre les deux.
+    const { order, evt } = await this.tx.run(async (session) => {
+      const order = await this.loadOrder(id, session);
+      if (String(order.client) !== userId) throw new ForbiddenException();
+      if (!['EN_ATTENTE', 'CONFIRME'].includes(order.status))
+        throw new ForbiddenException(
+          "Impossible d'annuler une commande en cours de livraison",
+        );
+      const evt = await this.applyStatusInTx(
+        session,
+        order,
+        'ANNULE',
+        'Annulée par le client',
       );
-    return this.updateStatus(id, 'ANNULE', 'Annulée par le client');
+      return { order, evt };
+    });
+    this.emitStatus(evt);
+    return order;
   }
 
-  async linkPayment(orderId: string, paymentId: string) {
-    return this.orderModel.findByIdAndUpdate(
-      orderId,
-      { payment: paymentId },
-      { new: true },
-    );
+  /**
+   * Rattache un paiement confirmé à sa commande et passe celle-ci à CONFIRME —
+   * DANS la transaction de confirmation du paiement (tout ou rien). Ne touche
+   * au statut que s'il est encore EN_ATTENTE : jamais d'écrasement d'un statut
+   * plus avancé ni de « résurrection » d'une commande annulée.
+   * Renvoie l'évènement temps réel à émettre après commit (ou null).
+   */
+  async markPaidInTx(
+    orderId: string,
+    paymentId: Types.ObjectId,
+    method: string,
+    session: ClientSession | undefined,
+  ): Promise<OrderStatusEvent | null> {
+    const order = await this.orderModel
+      .findById(orderId)
+      .session(session ?? null);
+    if (!order) return null;
+    order.payment = paymentId;
+    let evt: OrderStatusEvent | null = null;
+    if (order.status === 'EN_ATTENTE') {
+      order.status = 'CONFIRME';
+      order.statusHistory.push({
+        status: 'CONFIRME',
+        date: new Date(),
+        note:
+          method === 'CASH'
+            ? 'Paiement en espèces encaissé'
+            : 'Paiement en ligne confirmé',
+      });
+      evt = {
+        clientId: String(order.client),
+        orderId: String(order._id),
+        status: 'CONFIRME',
+        orderNumber: order.orderNumber,
+      };
+    }
+    await order.save({ session });
+    return evt;
   }
 }

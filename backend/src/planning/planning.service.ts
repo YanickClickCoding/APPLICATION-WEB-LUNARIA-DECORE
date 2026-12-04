@@ -12,6 +12,7 @@ import {
 } from '../common/schemas/planning.schema';
 import { User, UserDocument } from '../common/schemas/user.schema';
 import { Payment, PaymentDocument } from '../common/schemas/payment.schema';
+import { refMatch } from '../common/ref-match';
 import { NotificationsService } from '../notifications/notifications.service';
 import { MessagingGateway } from '../messaging/messaging.gateway';
 import { CreatePlanningDto } from './dto/create-planning.dto';
@@ -81,11 +82,11 @@ export class PlanningService {
     if (String(planning.client) !== userId) throw new ForbiddenException();
     if ((Number(planning.paidAmount) || 0) > 0)
       throw new BadRequestException(
-        "Un acompte a déjà été réglé : la demande est verrouillée. Utilisez la discussion pour tout ajustement.",
+        'Un acompte a déjà été réglé : la demande est verrouillée. Utilisez la discussion pour tout ajustement.',
       );
     if (['EN_COURS', 'TERMINE', 'ANNULE'].includes(planning.status))
       throw new BadRequestException(
-        "Cet événement ne peut plus être modifié à ce stade. Utilisez la discussion.",
+        'Cet événement ne peut plus être modifié à ce stade. Utilisez la discussion.',
       );
 
     // Un devis existait (envoyé/accepté/refusé) → il ne correspond plus à la
@@ -302,8 +303,10 @@ export class PlanningService {
 
     // Pas de TERMINÉ sans paiement confirmé (acompte cash encaissé OU en ligne).
     if (status === 'TERMINE') {
+      // refMatch : l'acompte payé en ligne référence le devis en chaîne,
+      // l'encaissement admin en ObjectId → on cherche les deux formes.
       const paid = await this.paymentModel.exists({
-        planning: planning._id,
+        planning: refMatch(planning._id),
         status: 'CONFIRME',
       });
       if (!paid) {

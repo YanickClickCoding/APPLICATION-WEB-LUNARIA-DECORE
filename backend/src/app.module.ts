@@ -28,6 +28,7 @@ import { StockModule } from './stock/stock.module';
 import { BlogModule } from './blog/blog.module';
 import { BalloonColorsModule } from './balloon-colors/balloon-colors.module';
 import { MailModule } from './mail/mail.module';
+import { TransactionModule } from './common/transaction/transaction.module';
 
 @Module({
   imports: [
@@ -38,6 +39,8 @@ import { MailModule } from './mail/mail.module';
         uri: config.get<string>('MONGODB_URI'),
       }),
     }),
+    // Transactions ACID (paiements, commandes, stock) — module global.
+    TransactionModule,
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
     ScheduleModule.forRoot(),
     MailModule,

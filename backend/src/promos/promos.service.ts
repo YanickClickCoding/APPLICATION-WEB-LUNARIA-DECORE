@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import type { ClientSession } from 'mongoose';
 import { PromoCode, PromoCodeDocument } from '../common/schemas/promo.schema';
 
 @Injectable()
@@ -48,8 +49,12 @@ export class PromosService {
    * quota avant que l'une n'incrémente le compteur (dernier usage consommé
    * deux fois, ou même client crédité deux fois). Ici, MongoDB n'applique la
    * mise à jour que si les conditions tiennent encore au moment de l'écriture.
+   *
+   * Appelée DANS la transaction de création de commande (`session`) : si la
+   * commande échoue ensuite (stock épuisé…), la réservation est annulée
+   * automatiquement par le rollback — plus besoin de « rendre » le code.
    */
-  async markUsed(code: string, userId: string) {
+  async markUsed(code: string, userId: string, session?: ClientSession) {
     const res = await this.promoModel.updateOne(
       {
         code: code.toUpperCase(),
@@ -63,22 +68,11 @@ export class PromosService {
         ],
       },
       { $inc: { usedCount: 1 }, $addToSet: { usedBy: userId } },
+      { session },
     );
     // 0 document modifié = la course a été perdue (quota épuisé entre-temps ou
     // code déjà consommé par ce client).
     return res.modifiedCount > 0;
-  }
-
-  /**
-   * Annule une réservation faite par `markUsed()` : rend l'usage au client et
-   * décrémente le compteur. Utilisé quand la commande n'a finalement pas pu
-   * être créée après la réservation du code.
-   */
-  async releaseUse(code: string, userId: string) {
-    await this.promoModel.updateOne(
-      { code: code.toUpperCase(), usedBy: userId },
-      { $inc: { usedCount: -1 }, $pull: { usedBy: userId } },
-    );
   }
 
   // Valider un code promo lors du checkout
