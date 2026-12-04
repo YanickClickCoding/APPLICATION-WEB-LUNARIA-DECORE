@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import api from '@/services/api'
+import Icon from '@/components/ui/Icon'
 
 interface RevenuePoint { date: string; total: number }
 
@@ -34,17 +35,25 @@ export default function RevenueTrendChart() {
   const total = points.reduce((sum, p) => sum + p.total, 0)
 
   return (
-    <div style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-lg)', padding: 24, marginBottom: 20 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4, flexWrap: 'wrap', gap: 8 }}>
-        <h3 className="serif" style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>Évolution du chiffre d'affaires</h3>
-        <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>30 derniers jours</span>
+    <section className="db-card db-chart">
+      <div className="db-card-head">
+        <h3 className="db-card-title">Évolution du chiffre d'affaires</h3>
+        <span className="db-card-note">30 derniers jours</span>
       </div>
-      <div className="display" style={{ fontSize: 30, margin: '4px 0 18px' }}>{fmtFull(total)} <span style={{ fontSize: 14, fontWeight: 400, color: 'var(--muted)' }}>sur la période</span></div>
+      {/* Chiffre principal de la vue : police sans, chiffres proportionnels. */}
+      <div className="db-hero">
+        <span className="db-hero-value">{fmtFull(total)}</span>
+        <span className="db-hero-note">encaissés sur la période</span>
+      </div>
 
       {isLoading ? (
-        <div style={{ height: 220, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--muted)', fontSize: 13.5 }}>Chargement…</div>
+        <div className="db-empty">Chargement…</div>
       ) : points.every((p) => p.total === 0) ? (
-        <div style={{ height: 220, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--muted)', fontSize: 13.5 }}>Aucun paiement confirmé sur cette période.</div>
+        <div className="db-empty">
+          <span className="db-empty-icon"><Icon name="card" size={20} /></span>
+          <strong>Aucun paiement confirmé sur cette période</strong>
+          <span>La courbe apparaîtra dès le premier encaissement (en ligne ou en espèces).</span>
+        </div>
       ) : (
         <ResponsiveContainer width="100%" height={220}>
           <AreaChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -84,6 +93,6 @@ export default function RevenueTrendChart() {
           </AreaChart>
         </ResponsiveContainer>
       )}
-    </div>
+    </section>
   )
 }

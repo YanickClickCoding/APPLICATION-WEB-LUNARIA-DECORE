@@ -1,0 +1,510 @@
+/* ==========================================================================
+   Tableau de bord admin — cartes de chiffres, graphique, activité, synthèse,
+   commandes récentes. Chiffres en sans (DM Sans) semi-gras, chiffres
+   proportionnels ; `tabular-nums` réservé aux colonnes alignées (tableau).
+   ========================================================================== */
+
+.db-card {
+  background: var(--paper);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-sm);
+}
+
+.db-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.db-card-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.db-card-note {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* --- Cartes de chiffres clés ------------------------------------------------ */
+.db-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.db-kpi {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 20px 18px;
+  overflow: hidden;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease), border-color 0.15s;
+}
+
+/* Filet de couleur en tête de carte : identité de l'indicateur. */
+.db-kpi::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--kpi, var(--coral));
+  opacity: 0.85;
+}
+
+.db-kpi:hover,
+.db-kpi:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: var(--sh-md);
+  border-color: var(--line);
+  outline: none;
+}
+
+.db-kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.db-kpi-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.db-kpi-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--kpi-soft, var(--coral-soft));
+  color: var(--kpi, var(--coral));
+}
+
+.db-kpi-value {
+  margin-top: 6px;
+  font-family: var(--sans);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.db-kpi-value.is-negative {
+  color: var(--coral-deep);
+}
+
+.db-kpi-sub {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.45;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.db-kpi-sub b {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.db-kpi-sub .is-up {
+  color: #1a7a43;
+}
+
+.db-kpi-sub .is-down {
+  color: var(--coral-deep);
+}
+
+/* --- Graphique du chiffre d'affaires ----------------------------------------- */
+.db-chart {
+  padding: 22px 24px 18px;
+  margin-bottom: 20px;
+}
+
+.db-hero {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 10px 0 16px;
+}
+
+.db-hero-value {
+  font-family: var(--sans);
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.db-hero-note {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.db-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 220px;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-md);
+  background: var(--ivory);
+  text-align: center;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.db-empty strong {
+  color: var(--ink);
+  font-size: 14.5px;
+}
+
+.db-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: var(--coral-soft);
+  color: var(--coral-deep);
+}
+
+/* --- Activité & synthèse ----------------------------------------------------- */
+.db-row {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.db-activity {
+  flex: 1.5 1 340px;
+  padding: 22px 24px 24px;
+}
+
+.db-summary {
+  flex: 1 1 280px;
+  padding: 22px 24px 14px;
+}
+
+.db-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.db-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: var(--ivory);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, transform 0.15s var(--ease);
+}
+
+.db-tile:hover,
+.db-tile:focus-visible {
+  border-color: var(--line);
+  background: var(--paper);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+/* Quelque chose attend une action : la tuile se signale. */
+.db-tile.is-active {
+  border-color: rgba(255, 45, 142, 0.22);
+  background: var(--coral-soft);
+}
+
+.db-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.db-tile-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--tile, var(--ink));
+  box-shadow: var(--sh-sm);
+}
+
+.db-tile-value {
+  font-family: var(--sans);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.db-tile-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.db-tile-label svg {
+  flex-shrink: 0;
+  opacity: 0.5;
+  transition: opacity 0.15s, transform 0.15s;
+}
+
+.db-tile:hover .db-tile-label svg {
+  opacity: 1;
+  transform: translateX(2px);
+}
+
+.db-summary-list {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.db-summary-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line-2);
+}
+
+.db-summary-item:last-child {
+  border-bottom: 0;
+}
+
+.db-summary-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-sm);
+  background: var(--ivory-2);
+  color: var(--muted);
+}
+
+.db-summary-label {
+  flex: 1;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.db-summary-value {
+  font-family: var(--sans);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* --- Commandes récentes ------------------------------------------------------ */
+.db-orders {
+  margin-top: 20px;
+  overflow: hidden;
+}
+
+.db-orders-head {
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--line-2);
+}
+
+.db-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--coral);
+  cursor: pointer;
+}
+
+.db-link:hover {
+  color: var(--coral-deep);
+}
+
+.db-orders-cols,
+.db-order {
+  display: grid;
+  grid-template-columns: 150px minmax(140px, 1fr) minmax(160px, 1.4fr) 120px 140px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 24px;
+}
+
+.db-orders-cols {
+  padding-top: 11px;
+  padding-bottom: 11px;
+  background: var(--ivory);
+  border-bottom: 1px solid var(--line-2);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.db-order {
+  padding-top: 13px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--line-2);
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.db-order:last-child {
+  border-bottom: 0;
+}
+
+.db-order:hover,
+.db-order:focus-visible {
+  background: var(--ivory);
+  outline: none;
+}
+
+.db-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.db-ref {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.db-client {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.db-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--night);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.db-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.db-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.db-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.db-orders-empty {
+  padding: 36px 24px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* --- Petits écrans ----------------------------------------------------------- */
+@media (max-width: 760px) {
+  .db-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .db-kpi {
+    padding: 14px 14px 14px;
+  }
+
+  .db-kpi-value {
+    font-size: 24px;
+  }
+
+  .db-kpi-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .db-hero-value {
+    font-size: 32px;
+  }
+
+  /* Tableau : référence + client + total + statut, sans la colonne articles. */
+  .db-orders-cols,
+  .db-order {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .db-orders-cols > :nth-child(1),
+  .db-orders-cols > :nth-child(3),
+  .db-order > :nth-child(1),
+  .db-order > :nth-child(3) {
+    display: none;
+  }
+}

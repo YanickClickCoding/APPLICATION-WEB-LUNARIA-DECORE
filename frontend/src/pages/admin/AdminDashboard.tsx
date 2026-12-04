@@ -1,10 +1,16 @@
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import type { CSSProperties, ReactNode } from 'react'
 import Icon from '@/components/ui/Icon'
 import api from '@/services/api'
 import type { Order } from '@/types'
 import { clickable } from '@/hooks/useClickable'
 import RevenueTrendChart from '@/components/admin/RevenueTrendChart'
+import { useChatStore } from '@/stores/useChatStore'
+import '@/styles/admin-dashboard.css'
+
+/** Montant complet (tableau) : « 21 000 F ». */
+const fmtFull = (n: number) => (n ?? 0).toLocaleString('fr-FR') + ' F'
 
 const fmt = (n: number) => {
   if (n >= 1_000_000) return (n / 1_000_000).toFixed(1).replace('.0', '') + ' M F'
@@ -47,6 +53,10 @@ const STATUS_LABELS: Record<string, string> = {
 
 export default function AdminDashboard() {
   const navigate = useNavigate()
+  // Messages non lus EN DIRECT : même compteur que la pastille « Messages » du
+  // menu (chargé par AdminLayout, incrémenté par le socket, remis à jour à la
+  // lecture) — les stats ne sont qu'un instantané au chargement de la page.
+  const unreadMessages = useChatStore((s) => s.unreadTotal)
 
   const { data: stats } = useQuery<AdminStats>({
     queryKey: ['admin-stats'],
@@ -62,18 +72,33 @@ export default function AdminDashboard() {
   const profitTotal = stats?.profit?.total
   const perte = (profitTotal?.profit ?? 0) < 0
 
-  const kpis: [string, string, string, string][] = [
-    ["Chiffre d'affaires", fmt(stats?.revenue.total ?? 0), `${fmt(stats?.revenue.today ?? 0)} aujourd'hui`, 'var(--coral)'],
+  type Kpi = { label: string; value: string; sub: ReactNode; icon: string; color: string; soft: string; to: string; negative?: boolean }
+  const kpis: Kpi[] = [
+    { label: "Chiffre d'affaires", value: fmt(stats?.revenue.total ?? 0), sub: <><b>{fmt(stats?.revenue.today ?? 0)}</b> aujourd'hui</>, icon: 'card', color: 'var(--coral)', soft: 'var(--coral-soft)', to: '/admin/paiements' },
     // Bénéfice réel : marge des ventes ENCAISSÉES, livraison exclue.
-    [
-      perte ? 'Perte' : 'Bénéfice',
-      fmt(profitTotal?.profit ?? 0),
-      `marge ${profitTotal?.margin ?? 0} % · ${fmt(stats?.profit?.today?.profit ?? 0)} aujourd'hui`,
-      perte ? 'var(--coral-deep)' : '#1a7a43',
-    ],
-    ['Commandes', String(stats?.orders.total ?? 0), `${stats?.orders.today ?? 0} aujourd'hui`, 'var(--gold)'],
-    ['Devis en attente', String(stats?.planning.pending ?? 0), `${stats?.planning.confirmed ?? 0} confirmés`, 'var(--night)'],
-    ['Clients', String(stats?.clients.total ?? 0), `+${stats?.clients.new ?? 0} cette semaine`, '#3ec47a'],
+    {
+      label: perte ? 'Perte' : 'Bénéfice',
+      value: fmt(profitTotal?.profit ?? 0),
+      sub: <><span className={perte ? 'is-down' : 'is-up'}>marge {profitTotal?.margin ?? 0} %</span> · {fmt(stats?.profit?.today?.profit ?? 0)} aujourd'hui</>,
+      icon: 'spark', color: perte ? 'var(--coral-deep)' : '#1a7a43', soft: perte ? 'var(--coral-soft)' : '#e7f5ec', to: '/admin/facturation',
+      negative: (profitTotal?.profit ?? 0) < 0,
+    },
+    { label: 'Commandes', value: String(stats?.orders.total ?? 0), sub: <><b>{stats?.orders.today ?? 0}</b> aujourd'hui</>, icon: 'box', color: 'var(--gold)', soft: 'var(--gold-soft)', to: '/admin/commandes' },
+    { label: 'Devis en attente', value: String(stats?.planning.pending ?? 0), sub: <><b>{stats?.planning.confirmed ?? 0}</b> confirmés</>, icon: 'cal', color: 'var(--surface-dark)', soft: 'var(--blush)', to: '/admin/planification' },
+    { label: 'Clients', value: String(stats?.clients.total ?? 0), sub: <><span className="is-up">+{stats?.clients.new ?? 0}</span> cette semaine</>, icon: 'user', color: '#2f6fb0', soft: '#e6eff8', to: '/admin/clients' },
+  ]
+
+  const activity: { label: string; value: number; icon: string; color: string; to: string }[] = [
+    { label: 'Commandes à traiter', value: stats?.orders.pending ?? 0, icon: 'box', color: 'var(--coral-deep)', to: '/admin/commandes' },
+    { label: 'Livraisons en route', value: stats?.deliveries.inProgress ?? 0, icon: 'truck', color: 'var(--gold)', to: '/admin/livraisons' },
+    { label: 'Messages non lus', value: unreadMessages, icon: 'chat', color: 'var(--night)', to: '/admin/messages' },
+  ]
+  const activityTotal = activity.reduce((n, a) => n + a.value, 0)
+
+  const summary: { label: string; value: number; icon: string }[] = [
+    { label: 'Total commandes', value: stats?.orders.total ?? 0, icon: 'box' },
+    { label: 'Clients inscrits', value: stats?.clients.total ?? 0, icon: 'user' },
+    { label: 'Devis confirmés', value: stats?.planning.confirmed ?? 0, icon: 'check' },
   ]
 
   return (
@@ -88,77 +113,90 @@ export default function AdminDashboard() {
         </button>
       </div>
 
-      {/* KPIs : 2 par ligne sur mobile (voir .lun-dash-kpis dans pages.css) */}
-      <div className="lun-dash-kpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 18, marginBottom: 24 }}>
-        {kpis.map(([l, v, d, c]) => (
-          <div key={l} style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-md)', padding: '20px 22px' }}>
-            <div style={{ fontSize: 13, color: 'var(--muted)' }}>{l}</div>
-            {/* Le montant d'une PERTE est coloré en rouge : un chiffre négatif
-                doit sauter aux yeux, pas se fondre dans les autres KPIs. */}
-            <div className="display" style={{ fontSize: 38, margin: '6px 0 2px', color: v.startsWith('-') || v.startsWith('−') ? 'var(--coral-deep)' : undefined }}>{v}</div>
-            <div style={{ fontSize: 12.5, fontWeight: 700, color: c }}>{d}</div>
+      {/* Chiffres clés : un clic ouvre la page détaillée correspondante. */}
+      <div className="db-kpis lun-dash-kpis">
+        {kpis.map((k) => (
+          <div key={k.label} {...clickable(() => navigate(k.to), `${k.label} : ${k.value}`)} className="db-card db-kpi"
+            style={{ '--kpi': k.color, '--kpi-soft': k.soft } as CSSProperties}>
+            <div className="db-kpi-top">
+              <span className="db-kpi-label">{k.label}</span>
+              <span className="db-kpi-icon"><Icon name={k.icon} size={17} /></span>
+            </div>
+            {/* Une PERTE est en rouge : un chiffre négatif doit sauter aux yeux. */}
+            <div className={k.negative ? 'db-kpi-value is-negative' : 'db-kpi-value'}>{k.value}</div>
+            <div className="db-kpi-sub">{k.sub}</div>
           </div>
         ))}
       </div>
 
       <RevenueTrendChart />
 
-      <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
-        {/* en cours */}
-        <div style={{ flex: '1.5 1 320px', background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-lg)', padding: 24 }}>
-          <h3 className="serif" style={{ fontSize: 20, fontWeight: 600, margin: '0 0 20px' }}>Activité en cours</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 16 }}>
-            {[
-              ['Commandes à traiter', stats?.orders.pending ?? 0, 'var(--coral)', '/admin/commandes'],
-              ['Livraisons en route', stats?.deliveries.inProgress ?? 0, 'var(--gold)', '/admin/livraisons'],
-              ['Messages non lus', stats?.messages.unread ?? 0, 'var(--night)', '/admin/messages'],
-            ].map(([l, v, c, to]) => (
-              <div key={l as string} {...clickable(() => navigate(to as string), l as string)}
-                style={{ background: 'var(--ivory)', borderRadius: 'var(--r-md)', padding: '18px 20px', cursor: 'pointer' }}>
-                <div className="display" style={{ fontSize: 34, color: c as string }}>{v as number}</div>
-                <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 2 }}>{l as string}</div>
+      <div className="db-row">
+        {/* Activité en cours : ce qui attend une action */}
+        <section className="db-card db-activity">
+          <div className="db-card-head">
+            <h3 className="db-card-title">Activité en cours</h3>
+            <span className="db-card-note">{activityTotal > 0 ? `${activityTotal} élément${activityTotal > 1 ? 's' : ''} à suivre` : 'Rien en attente'}</span>
+          </div>
+          <div className="db-tiles">
+            {activity.map((a) => (
+              <div key={a.label} {...clickable(() => navigate(a.to), `${a.label} : ${a.value}`)}
+                className={a.value > 0 ? 'db-tile is-active' : 'db-tile'} style={{ '--tile': a.color } as CSSProperties}>
+                <div className="db-tile-top">
+                  <span className="db-tile-icon"><Icon name={a.icon} size={16} /></span>
+                </div>
+                <div className="db-tile-value">{a.value}</div>
+                <div className="db-tile-label">{a.label}<Icon name="chevr" size={14} /></div>
               </div>
             ))}
           </div>
-        </div>
+        </section>
 
-        {/* répartition */}
-        <div style={{ flex: '1 1 280px', background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-lg)', padding: 24 }}>
-          <h3 className="serif" style={{ fontSize: 20, fontWeight: 600, margin: '0 0 18px' }}>Synthèse</h3>
-          {[
-            ['Total commandes', stats?.orders.total ?? 0],
-            ['Clients inscrits', stats?.clients.total ?? 0],
-            ['Devis confirmés', stats?.planning.confirmed ?? 0],
-          ].map(([n, v]) => (
-            <div key={n as string} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: '1px solid var(--line-2)' }}>
-              <span style={{ fontSize: 14, color: 'var(--muted)' }}>{n as string}</span>
-              <span className="display" style={{ fontSize: 24 }}>{v as number}</span>
-            </div>
-          ))}
-        </div>
+        {/* Synthèse */}
+        <section className="db-card db-summary">
+          <div className="db-card-head">
+            <h3 className="db-card-title">Synthèse</h3>
+            <span className="db-card-note">depuis l’ouverture</span>
+          </div>
+          <ul className="db-summary-list">
+            {summary.map((s) => (
+              <li key={s.label} className="db-summary-item">
+                <span className="db-summary-icon"><Icon name={s.icon} size={15} /></span>
+                <span className="db-summary-label">{s.label}</span>
+                <span className="db-summary-value">{s.value}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
 
-      {/* commandes récentes */}
-      <div className="lun-table" style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-lg)', marginTop: 20, overflow: 'hidden' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '18px 24px', borderBottom: '1px solid var(--line-2)' }}>
-          <h3 className="serif" style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>Commandes récentes</h3>
-          <span onClick={() => navigate('/admin/commandes')} style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--coral)', cursor: 'pointer' }}>Tout voir</span>
+      {/* Commandes récentes */}
+      <section className="db-card db-orders">
+        <div className="db-card-head db-orders-head">
+          <h3 className="db-card-title">Commandes récentes</h3>
+          <span className="db-link" {...clickable(() => navigate('/admin/commandes'), 'Voir toutes les commandes')}>Tout voir <Icon name="chevr" size={14} /></span>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '140px 1fr 1fr 120px 130px', padding: '12px 24px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--line-2)' }}>
-          <span>Réf.</span><span>Client</span><span>Articles</span><span>Total</span><span>Statut</span>
+        <div className="db-orders-cols">
+          <span>Réf.</span><span>Client</span><span>Articles</span><span className="db-num">Total</span><span>Statut</span>
         </div>
         {recentOrders.length === 0 ? (
-          <div style={{ padding: '32px 24px', textAlign: 'center', color: 'var(--muted)', fontSize: 14 }}>Aucune commande pour le moment.</div>
-        ) : recentOrders.map((o, i) => (
-          <div key={o._id} {...clickable(() => navigate(`/admin/commandes/${o._id}`), `Commande ${o.orderNumber}`)} style={{ display: 'grid', gridTemplateColumns: '140px 1fr 1fr 120px 130px', alignItems: 'center', padding: '14px 24px', borderBottom: i < recentOrders.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14, cursor: 'pointer' }}>
-            <span className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>{o.orderNumber}</span>
-            <span style={{ fontWeight: 600 }}>{o.client?.firstName} {o.client?.lastName?.[0]}.</span>
-            <span style={{ color: 'var(--muted)' }}>{o.items?.[0]?.name}{o.items?.length > 1 ? ` +${o.items.length - 1}` : ''}</span>
-            <span style={{ fontWeight: 700 }}>{fmt(o.total)}</span>
-            <span className="tag" style={{ background: 'var(--ivory-2)', color: STATUS_COLORS[o.status] ?? 'var(--muted)', fontWeight: 700, justifySelf: 'start' }}>● {STATUS_LABELS[o.status] ?? o.status}</span>
-          </div>
-        ))}
-      </div>
+          <div className="db-orders-empty">Aucune commande pour le moment.</div>
+        ) : recentOrders.map((o) => {
+          const color = STATUS_COLORS[o.status] ?? 'var(--muted)'
+          return (
+            <div key={o._id} {...clickable(() => navigate(`/admin/commandes/${o._id}`), `Commande ${o.orderNumber}`)} className="db-order">
+              <span className="db-ref">{o.orderNumber}</span>
+              <span className="db-client">
+                <span className="db-avatar" aria-hidden="true">{(o.client?.firstName?.[0] ?? '?').toUpperCase()}</span>
+                <span className="db-ellipsis">{o.client?.firstName} {o.client?.lastName?.[0]}.</span>
+              </span>
+              <span className="db-ellipsis" style={{ color: 'var(--muted)' }}>{o.items?.[0]?.name}{o.items?.length > 1 ? ` +${o.items.length - 1}` : ''}</span>
+              <span className="db-num" style={{ fontWeight: 700 }}>{fmtFull(o.total)}</span>
+              <span className="db-status" style={{ color, background: `color-mix(in srgb, ${color} 12%, transparent)` }}>{STATUS_LABELS[o.status] ?? o.status}</span>
+            </div>
+          )
+        })}
+      </section>
     </div>
   )
 }
