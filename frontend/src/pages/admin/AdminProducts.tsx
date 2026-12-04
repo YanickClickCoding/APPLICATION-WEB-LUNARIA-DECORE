@@ -277,7 +277,7 @@ export default function AdminProducts() {
     setUploadError(null)
     setEditing(p)
     setChoosingType(false) // à l'édition, le type est déjà connu → formulaire direct
-    setForm({
+    const initial: typeof form = {
       name: p.name,
       description: p.description ?? '',
       price: String(p.price ?? 0),
@@ -293,9 +293,40 @@ export default function AdminProducts() {
       productType: (p.productType as 'STANDARD' | 'BALLOON') ?? 'STANDARD',
       balloonColors: p.balloonColors ?? [],
       balloonSizes: (p.balloonSizes ?? []).map((s) => ({ name: s.name, price: s.price, stock: s.stock, description: s.description ?? '', stockByColor: { ...(s.stockByColor ?? {}) } })),
-    })
+    }
+    setForm(initial)
+    // Empreinte de l'état d'origine : « Enregistrer » reste grisé tant que le
+    // formulaire n'en diffère pas réellement (cf. isDirty).
+    initialSnapshot.current = formSnapshot(initial)
     setModalOpen(true)
   }
+
+  // Empreinte normalisée du formulaire : on ignore ce qui ne change rien à
+  // l'enregistrement (espaces autour des textes, ordre des familles, photos en
+  // double, « 45000 » vs « 45000.0 »…) pour ne pas activer le bouton à tort.
+  const initialSnapshot = useRef<string>('')
+  const formSnapshot = (f: typeof form) => {
+    const num = (v: string) => (v.trim() === '' ? '' : String(Number(v)))
+    return JSON.stringify({
+      name: f.name.trim(),
+      description: f.description.trim(),
+      price: num(f.price),
+      comparePrice: num(f.comparePrice),
+      costPrice: num(f.costPrice),
+      stock: num(f.stock),
+      category: f.category,
+      categories: [...new Set(f.categories)].sort(),
+      isAvailable: f.isAvailable,
+      isFeatured: f.isFeatured,
+      tags: f.tags.split(',').map((t) => t.trim()).filter(Boolean),
+      images: [...new Set(f.images.split(/[\n,]/).map((x) => x.trim()).filter(Boolean))],
+      productType: f.productType,
+      balloonColors: f.balloonColors.map((c) => c.trim()).filter(Boolean),
+      balloonSizes: f.balloonSizes,
+    })
+  }
+  // À la création tout est « nouveau » ; à l'édition, il faut un vrai changement.
+  const isDirty = !editing || formSnapshot(form) !== initialSnapshot.current
 
   const onSave = async () => {
     // Dédup finale : jamais deux fois la même image (couvre aussi le collage
@@ -971,11 +1002,15 @@ export default function AdminProducts() {
 
             {/* Pied fixe */}
             <div style={{ padding: '16px 24px', borderTop: '1px solid var(--line-2)', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 12, flexShrink: 0 }}>
-              {imageList.length === 0 && !uploading && (
+              {imageList.length === 0 && !uploading ? (
                 <span style={{ marginRight: 'auto', fontSize: 12.5, color: 'var(--muted)' }}>Ajoutez au moins une photo pour {editing ? 'enregistrer' : 'créer'}.</span>
-              )}
+              ) : !isDirty && !loading && !uploading ? (
+                <span style={{ marginRight: 'auto', fontSize: 12.5, color: 'var(--muted)' }}>Aucune modification à enregistrer.</span>
+              ) : null}
               <button className="btn btn-ghost" onClick={() => setModalOpen(false)}>Annuler</button>
-              <button className="btn btn-primary" onClick={onSave} disabled={loading || uploading || !form.name || !form.category || imageList.length === 0}>
+              <button className="btn btn-primary" onClick={onSave}
+                disabled={loading || uploading || !isDirty || !form.name || !form.category || imageList.length === 0}
+                title={!isDirty ? 'Aucune modification à enregistrer' : undefined}>
                 {loading ? 'En cours…' : uploading ? 'Téléversement…' : editing ? 'Enregistrer' : 'Créer'}
               </button>
             </div>
