@@ -54,16 +54,6 @@
   transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease), border-color 0.15s;
 }
 
-/* Filet de couleur en tête de carte : identité de l'indicateur. */
-.db-kpi::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 3px;
-  background: var(--kpi, var(--coral));
-  opacity: 0.85;
-}
-
 .db-kpi:hover,
 .db-kpi:focus-visible {
   transform: translateY(-2px);

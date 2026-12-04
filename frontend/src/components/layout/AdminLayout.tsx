@@ -8,6 +8,7 @@ import Icon from '@/components/ui/Icon'
 import Logo from '@/components/ui/Logo'
 import AdminGlobalSearch from '@/components/layout/AdminGlobalSearch'
 import NotificationBell from '@/components/notifications/NotificationBell'
+import AdminClock from '@/components/layout/AdminClock'
 import StockAlertModal from '@/components/admin/StockAlertModal'
 import { clickable } from '@/hooks/useClickable'
 
@@ -63,6 +64,9 @@ const navGroups: NavGroup[] = [
 
 export default function AdminLayout() {
   const { logout } = useAuthStore()
+  const me = useAuthStore((s) => s.user)
+  const fullName = [me?.firstName, me?.lastName].filter(Boolean).join(' ') || 'Admin'
+  const initials = ((me?.firstName?.[0] ?? '') + (me?.lastName?.[0] ?? '')).toUpperCase() || 'A'
   const { unreadTotal, setUnreadTotal } = useChatStore()
   const notifItems = useNotificationsStore((s) => s.items)
   const refreshNotifs = useNotificationsStore((s) => s.refresh)
@@ -268,10 +272,14 @@ export default function AdminLayout() {
 
           <AdminGlobalSearch />
           <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+            <AdminClock />
             <NotificationBell iconColor="var(--muted)" />
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div style={{ width: 34, height: 34, borderRadius: '50%', background: 'var(--coral-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--coral)', fontWeight: 700, fontSize: 14 }}>A</div>
-              <span className="lun-admin-username" style={{ fontSize: 13.5, fontWeight: 600 }}>Admin</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }} title={fullName}>
+              <div aria-hidden="true" style={{ width: 34, height: 34, borderRadius: '50%', background: 'var(--coral-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--coral)', fontWeight: 700, fontSize: 13 }}>{initials}</div>
+              <div className="lun-admin-username">
+                <span style={{ fontSize: 13.5, fontWeight: 600, whiteSpace: 'nowrap' }}>{fullName}</span>
+                <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>Administrateur</span>
+              </div>
             </div>
           </div>
         </div>

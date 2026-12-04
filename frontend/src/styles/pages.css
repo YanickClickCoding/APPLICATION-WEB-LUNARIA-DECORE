@@ -452,13 +452,14 @@
   white-space: nowrap;
   flex-shrink: 0;
 }
-/* Prix bien lisible : pastille contrastée plutôt qu'un gris discret. */
+/* Prix en doré (assorti au camion), dans une pastille or pâle pour rester
+   lisible : l'or feutré seul sur blanc manque de contraste. */
 .lun-zone-fee {
   margin-left: 4px;
   padding: 3px 10px;
   border-radius: var(--r-pill);
-  background: var(--coral-soft);
-  color: var(--coral-deep);
+  background: var(--gold-soft);
+  color: #9a7128;
   font-size: 15px;
   font-weight: 700;
 }
@@ -1351,10 +1352,26 @@ body.lun-menu-open .lun-roleswitch { display: none !important; }
   .lun-admin-burger { display: inline-flex; }
   .lun-admin-main { padding: 18px 16px; }
   .lun-admin-username { display: none; }
+  .lun-admin-clock-date { display: none; }
+  .lun-admin-clock { padding: 5px 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .lun-admin-side { transition: none; }
 }
+
+/* Horloge de la barre admin : chiffres à chasse fixe pour que les secondes
+   ne fassent pas « danser » le texte. */
+.lun-admin-clock {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 6px 14px; border-radius: var(--r-pill);
+  background: var(--ivory); border: 1px solid var(--line-2);
+  font-size: 13px; color: var(--muted); white-space: nowrap;
+}
+.lun-admin-username { display: flex; flex-direction: column; line-height: 1.2; }
+.lun-admin-clock-time { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+@media (max-width: 1100px) { .lun-admin-clock-date { display: none; } }
+/* Placé APRÈS la règle de base ci-dessus, sinon elle l'écraserait. */
+@media (max-width: 900px) { .lun-admin-username { display: none; } }
 
 /* ═══════════════════ TABLEAUX — scroll horizontal sur petit écran ═══════════════════ */
 /* Les tableaux admin ont des colonnes fixes : on autorise le défilement latéral
