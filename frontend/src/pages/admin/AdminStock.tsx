@@ -20,6 +20,26 @@ interface Movement {
 const TYPE_LABEL: Record<string, string> = { IN: 'Entrée', OUT: 'Sortie', ADJUST: 'Ajustement' }
 const TYPE_COLOR: Record<string, string> = { IN: '#3ec47a', OUT: 'var(--coral)', ADJUST: 'var(--gold)' }
 
+/**
+ * Tous les produits gérables en stock, via la route ADMIN.
+ * La route publique (`/products`) ne renvoie que les produits EN VENTE : un
+ * produit masqué ou épuisé disparaissait donc du tableau alors que les alertes
+ * (/stock/low) le comptaient → « 0 produit · 37 en alerte » et impossible de
+ * réapprovisionner ce qui en a justement besoin. On exclut seulement les
+ * archivés, exactement comme /stock/low, et on charge TOUTES les pages (l'API
+ * plafonne à 100 par page) pour que tableau et alertes restent cohérents.
+ */
+async function loadAllStockProducts(): Promise<Product[]> {
+  const all: Product[] = []
+  for (let page = 1; page <= 50; page++) {
+    const res = await productsService.getAllAdmin({ page, limit: 100, sort: 'recent' })
+    const batch = res.data?.data ?? []
+    all.push(...batch)
+    if (batch.length < 100 || page >= (res.data?.totalPages ?? 1)) break
+  }
+  return all.filter((p) => !p.isArchived)
+}
+
 export default function AdminStock() {
   const navigate = useNavigate()
   const [products, setProducts] = useState<Product[]>([])
@@ -37,12 +57,12 @@ export default function AdminStock() {
     setLoading(true)
     setError(null)
     try {
-      const [pRes, lowRes, movRes] = await Promise.all([
-        productsService.getAll({ page: 1, limit: 100 }),
+      const [allProducts, lowRes, movRes] = await Promise.all([
+        loadAllStockProducts(),
         api.get<Product[]>('/stock/low'),
         api.get<Movement[]>('/stock/movements'),
       ])
-      setProducts((pRes.data as any)?.data ?? [])
+      setProducts(allProducts)
       setLowStock(lowRes.data ?? [])
       setMovements(movRes.data ?? [])
     } catch (e: any) {

@@ -73,6 +73,8 @@ export interface Product {
   stock: number
   isAvailable: boolean
   isFeatured: boolean
+  /** Produit retiré du catalogue (renvoyé par les routes admin uniquement). */
+  isArchived?: boolean
   ratings: { average: number; count: number }
   /** 'STANDARD' (défaut) ou 'BALLOON' (vendu par douzaine, prix par taille). */
   productType?: 'STANDARD' | 'BALLOON'
