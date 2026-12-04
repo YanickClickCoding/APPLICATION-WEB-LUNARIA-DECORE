@@ -220,6 +220,10 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
                     <button type="submit" disabled={loading} className="btn btn-primary btn-lg" style={{ width: '100%', marginTop: 4 }}>
                       {loading ? 'Création…' : 'Créer mon compte'}
                     </button>
+                    <p style={{ margin: 0, textAlign: 'center', fontSize: 12.5, lineHeight: 1.5, color: 'var(--muted)' }}>
+                      En créant un compte, vous acceptez nos <Link to="/cgv" style={{ color: 'var(--night)', fontWeight: 600 }}>conditions générales de vente</Link> et
+                      notre <Link to="/confidentialite" style={{ color: 'var(--night)', fontWeight: 600 }}>politique de confidentialité</Link>.
+                    </p>
                   </form>
 
                   <p style={{ textAlign: 'center', fontSize: 14, color: 'var(--ink)', fontWeight: 500, marginTop: 16 }}>

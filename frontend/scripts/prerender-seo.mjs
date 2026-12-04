@@ -49,6 +49,12 @@ const STATIC_PAGES = [
     description: "LUNARIA, votre spécialiste de la décoration d'événements à Cotonou. Notre histoire, notre équipe et notre savoir-faire." },
   { path: '/faq', title: 'Questions fréquentes',
     description: "Réponses aux questions fréquentes sur les décorations, la livraison, l'installation et les paiements chez LUNARIA Cotonou." },
+  { path: '/mentions-legales', title: 'Mentions légales',
+    description: "Mentions légales du site LUNARIA Décoration : éditeur, hébergement, propriété intellectuelle et responsabilité." },
+  { path: '/confidentialite', title: 'Politique de confidentialité',
+    description: "Comment LUNARIA Décoration collecte, utilise et protège vos données personnelles, et comment exercer vos droits." },
+  { path: '/cgv', title: 'Conditions générales de vente',
+    description: "Conditions générales de vente de LUNARIA Décoration : commandes, prix, paiement, livraison, prestations d'événements et annulation." },
   { path: '/contact', title: 'Contact',
     description: "Contactez LUNARIA Décoration à Cotonou pour vos projets de décoration d'événements. Devis, questions et rendez-vous." },
 ]

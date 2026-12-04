@@ -445,10 +445,26 @@
   background: var(--paper);
   border: 1px solid var(--line-2);
   color: var(--ink);
+  font-size: 16px;
   font-weight: 600;
-  padding: 8px 14px;
+  gap: 8px;
+  padding: 11px 20px;
   white-space: nowrap;
   flex-shrink: 0;
+}
+/* Prix bien lisible : pastille contrastée plutôt qu'un gris discret. */
+.lun-zone-fee {
+  margin-left: 4px;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  background: var(--coral-soft);
+  color: var(--coral-deep);
+  font-size: 15px;
+  font-weight: 700;
+}
+@media (max-width: 600px) {
+  .lun-zone-chip { font-size: 15px; padding: 10px 16px; }
+  .lun-zone-fee { font-size: 14px; }
 }
 /* Accessibilité : pas d'animation si l'utilisateur la refuse (on laisse
    défiler très lentement plutôt que figer, pour garder l'esprit). */
@@ -1220,6 +1236,9 @@ body.lun-menu-open .lun-roleswitch { display: none !important; }
 .lun-footer-links { display: flex; flex-direction: column; }
 .lun-footer-rule { height: 1px; background: var(--line-dark); margin: 40px 0 22px; }
 .lun-footer-bottom { display: flex; justify-content: space-between; font-size: 12.5px; color: rgba(255,255,255,.45); flex-wrap: wrap; gap: 12px; }
+.lun-footer-legal { display: flex; flex-wrap: wrap; gap: 8px; }
+.lun-footer-legal a { color: inherit; text-decoration: none; transition: color .15s; }
+.lun-footer-legal a:hover { color: #fff; }
 /* Responsive : la grille passe à 2 colonnes sur tablette, 1 sur mobile. */
 @media (max-width: 900px) {
   .lun-footer { padding: 48px 20px 28px; }

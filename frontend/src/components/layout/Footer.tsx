@@ -81,7 +81,13 @@ export default function Footer() {
       <div className="lun-footer-rule" />
       <div className="lun-footer-bottom">
         <span>© {new Date().getFullYear()} LUNARIA Décoration · Cotonou, Bénin</span>
-        <span>Confidentialité · CGV</span>
+        <nav className="lun-footer-legal" aria-label="Informations légales">
+          <Link to="/mentions-legales">Mentions légales</Link>
+          <span aria-hidden="true">·</span>
+          <Link to="/confidentialite">Confidentialité</Link>
+          <span aria-hidden="true">·</span>
+          <Link to="/cgv">CGV</Link>
+        </nav>
       </div>
     </footer>
   )

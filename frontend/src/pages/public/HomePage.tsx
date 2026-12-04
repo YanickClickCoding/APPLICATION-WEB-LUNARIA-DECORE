@@ -380,8 +380,8 @@ export default function HomePage() {
                       <div className={`lun-zone-track ${dir === 'right' ? 'is-reverse' : ''}`}>
                         {[...items, ...items].map((z, i) => (
                           <span key={`${z._id}-${i}`} className="tag lun-zone-chip" aria-hidden={i >= items.length}>
-                            <Icon name="truck" size={14} color="var(--gold)" /> {z.name}
-                            <span style={{ color: 'var(--muted)', fontWeight: 500 }}> · {Number(z.fee).toLocaleString('fr-FR')} F</span>
+                            <Icon name="truck" size={18} color="var(--gold)" /> {z.name}
+                            <span className="lun-zone-fee">{Number(z.fee).toLocaleString('fr-FR')} F</span>
                           </span>
                         ))}
                       </div>
