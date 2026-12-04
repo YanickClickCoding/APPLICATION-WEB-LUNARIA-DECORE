@@ -8,11 +8,12 @@ require('dotenv').config();
 
 const URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/lunaria';
 
+const MAX_CATEGORIES = 21;
+
 const NAMES = [
   'Anniversaire',
   'Baby shower',
   'Bridal Shower',
-  'Romantic',
   'Noël',
   'Déco chambre',
   'Coffrets et surprises',
@@ -30,6 +31,7 @@ const NAMES = [
   'Accessoires',
   'Location',
   'Fleurs synthétiques',
+  'Évènement',
 ];
 
 function toSlug(name) {
@@ -68,6 +70,11 @@ async function main() {
     if (exists) {
       skipped++;
       console.log(`= déjà présent : ${name} (${slug})`);
+      continue;
+    }
+    // Même plafond que l'admin (21 catégories max, cf categories.service).
+    if ((await Category.countDocuments()) >= MAX_CATEGORIES) {
+      console.log(`! limite de ${MAX_CATEGORIES} catégories atteinte, ${name} non créée`);
       continue;
     }
     await Category.create({ name, slug, order: i, isActive: true });

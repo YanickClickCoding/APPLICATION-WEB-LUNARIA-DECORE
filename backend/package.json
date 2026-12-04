@@ -23,6 +23,7 @@
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "seed": "ts-node -r tsconfig-paths/register src/database/seed.ts",
     "seed:zones": "ts-node -r tsconfig-paths/register src/database/seed-delivery-zones.ts",
+    "promote:admin": "ts-node -r tsconfig-paths/register src/database/promote-admin.ts",
     "backfill:profit": "ts-node -r tsconfig-paths/register src/database/backfill-profit.ts"
   },
   "dependencies": {

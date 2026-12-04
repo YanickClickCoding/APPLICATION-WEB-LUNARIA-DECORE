@@ -9,7 +9,7 @@ import Pagination from '@/components/admin/Pagination'
 import type { Category } from '@/types'
 
 // Nombre maximal de catégories (doit rester aligné avec le garde-fou backend).
-const MAX_CATEGORIES = 20
+const MAX_CATEGORIES = 21
 
 export default function AdminCategories() {
   const [categories, setCategories] = useState<Category[]>([])

@@ -11,7 +11,7 @@ import { Category, CategoryDocument } from '../common/schemas/category.schema';
 @Injectable()
 export class CategoriesService {
   // Nombre maximal de catégories autorisées.
-  private static readonly MAX_CATEGORIES = 20;
+  private static readonly MAX_CATEGORIES = 21;
 
   constructor(
     @InjectModel(Category.name) private categoryModel: Model<CategoryDocument>,

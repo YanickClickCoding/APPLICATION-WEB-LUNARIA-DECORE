@@ -374,7 +374,7 @@ PRODUITS (/admin/produits)
 
 CATÉGORIES (/admin/categories)
   Gérer les catégories (nom, slug, image, ordre, statut actif/masqué).
-  LIMITE : 20 catégories maximum (bouton "Nouvelle catégorie" grisé au-delà,
+  LIMITE : 21 catégories maximum (bouton "Nouvelle catégorie" grisé au-delà,
   et refus côté serveur).
 
 STOCK (/admin/stock)
