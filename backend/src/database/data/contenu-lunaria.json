@@ -1,0 +1,298 @@
+{
+  "services": [
+    {
+      "name": "Décoration de chambre romantique",
+      "shortDescription": "Pétales, bougies, ballons et roses : nous transformons votre chambre en cocon romantique.",
+      "description": "Offrez à votre moitié une soirée dont elle se souviendra longtemps. Notre équipe se déplace chez vous, à l'hôtel ou dans le lieu de votre choix et transforme la chambre en un véritable cocon romantique : lit parsemé de pétales de rose, lumière douce des bougies, ballons en forme de cœur et touches florales.\n\nVous nous indiquez la date, l'heure et vos envies ; nous nous occupons de tout, de l'installation au moindre détail. Il ne vous reste plus qu'à profiter de la surprise.\n\nIdéal pour un anniversaire de couple, une Saint-Valentin, une lune de miel ou simplement pour dire je t'aime.",
+      "category": "romantique",
+      "basePrice": 25000,
+      "priceNote": "Tarif indicatif, ajusté selon la taille de la pièce et les options choisies.",
+      "images": [
+        "https://res.cloudinary.com/oomf7fof/image/upload/v1783608679/lunaria/rzqycqnrjqkenlajdcnc.jpg",
+        "https://res.cloudinary.com/oomf7fof/image/upload/v1784911431/lunaria/uqbpmbyobvenx4j8is3s.jpg",
+        "https://res.cloudinary.com/oomf7fof/image/upload/v1784911513/lunaria/m2cq5wq93l7cbirejmue.jpg"
+      ],
+      "includes": [
+        "Pétales de rose sur le lit et au sol",
+        "Bougies LED sans flamme",
+        "Ballons cœur",
+        "Touches de roses et de verdure",
+        "Installation complète sur place"
+      ],
+      "options": [
+        {
+          "name": "Bouquet de roses rouges",
+          "price": 15000
+        },
+        {
+          "name": "Coffret roses et chocolats",
+          "price": 30000
+        },
+        {
+          "name": "Grand ballon cœur sur pied",
+          "price": 5000
+        },
+        {
+          "name": "Ballon lettres Love",
+          "price": 2000
+        }
+      ],
+      "duration": "Installation sur place en 1 à 2 heures",
+      "isFeatured": true
+    },
+    {
+      "name": "Demande en mariage et surprise Saint-Valentin",
+      "shortDescription": "Une mise en scène sur mesure pour une demande en mariage ou une surprise qui fait dire oui.",
+      "description": "Le grand moment mérite un décor à sa hauteur. Pour une demande en mariage ou une surprise de Saint-Valentin, nous imaginons avec vous une mise en scène unique : cœur de bougies, chemin de pétales, arche de ballons, fleurs et message personnalisé.\n\nNous préparons tout en toute discrétion avant votre arrivée, pour que la surprise soit totale. Nous restons à votre écoute pour respecter vos souhaits et votre budget.\n\nIntérieur, terrasse, restaurant ou jardin : dites-nous où, nous nous chargeons du reste.",
+      "category": "saint-valentin",
+      "basePrice": 35000,
+      "priceNote": "Sur devis selon le lieu (intérieur ou extérieur) et l'ampleur de la mise en scène.",
+      "images": [
+        "https://res.cloudinary.com/oomf7fof/image/upload/v1784251527/lunaria/x60ncx8b41tzmyuna4oj.jpg",
+        "https://res.cloudinary.com/oomf7fof/image/upload/v1784908300/lunaria/toktmshvhdi1qaezmxu2.jpg",
+        "https://res.cloudinary.com/oomf7fof/image/upload/v1783187725/lunaria/uy3fb7zybpts2rzaf9pb.jpg"
+      ],
+      "includes": [
+        "Étude de votre projet et proposition de décor",
+        "Cœur ou chemin de bougies et de pétales",
+        "Ballons et éléments floraux",
+        "Installation discrète avant le moment J"
+      ],
+      "options": [
+        {
+          "name": "Ballon I Love You trois cœurs",
+          "price": 1500
+        },
+        {
+          "name": "Bouquet de roses avec sac cadeau",
+          "price": 15000
+        },
+        {
+          "name": "Boîte cadeau I Love You garnie",
+          "price": 10000
+        }
+      ],
+      "duration": "Préparation discrète avant votre arrivée",
+      "isFeatured": true
+    },
+    {
+      "name": "Décoration d'anniversaire en ballons",
+      "shortDescription": "Plafond de ballons, sol garni, lettres Happy Birthday : une décoration qui en met plein les yeux.",
+      "description": "Transformez une chambre, un salon ou une salle en décor d'anniversaire spectaculaire. Ballons au plafond et au sol, lettres « Happy Birthday », ballons cœur et touches personnalisées aux couleurs de votre choix.\n\nNous venons installer la décoration avant la fête, pour que l'effet de surprise soit complet à l'arrivée de la personne fêtée.\n\nUne formule idéale pour un anniversaire surprise, une fête entre amis ou une célébration en famille.",
+      "category": "anniversaire",
+      "basePrice": 30000,
+      "priceNote": "Tarif indicatif selon le nombre de ballons et la surface à décorer.",
+      "images": [
+        "https://res.cloudinary.com/oomf7fof/image/upload/v1784249475/lunaria/rvdcw9a4spxv14spi5fg.jpg",
+        "https://res.cloudinary.com/oomf7fof/image/upload/v1784683091/lunaria/ximbysser3z7izpvls7u.jpg"
+      ],
+      "includes": [
+        "Ballons latex aux couleurs choisies",
+        "Lettres Happy Birthday",
+        "Ballons cœur aluminium",
+        "Installation et mise en place sur site"
+      ],
+      "options": [
+        {
+          "name": "Ballons gonflés à l'hélium",
+          "price": 10000
+        },
+        {
+          "name": "Coin photo décoré",
+          "price": 15000
+        },
+        {
+          "name": "Chapeaux et serre-têtes pour les invités",
+          "price": 5000
+        }
+      ],
+      "duration": "Installation sur place en 2 à 3 heures",
+      "isFeatured": true
+    },
+    {
+      "name": "Anniversaire d'enfant clé en main",
+      "shortDescription": "Un thème, des couleurs, des ballons et des accessoires : la fête dont votre enfant rêve.",
+      "description": "Faites de l'anniversaire de votre enfant un souvenir magique. Nous concevons une décoration autour du thème qui lui plaît : couleurs, ballons, banderole « Joyeux anniversaire », table décorée et accessoires pour tous les petits invités.\n\nÀ la maison, dans la cour ou dans une salle, nous installons tout avant l'arrivée des invités, pour que vous profitiez pleinement de la fête.\n\nParlez-nous de votre enfant et de ses passions : nous vous proposons une décoration sur mesure.",
+      "category": "anniversaire",
+      "basePrice": 40000,
+      "priceNote": "Sur devis selon le thème, le nombre d'enfants et le lieu.",
+      "images": [
+        "https://res.cloudinary.com/oomf7fof/image/upload/v1783609320/lunaria/puuxcvnpljgg34turcqk.jpg"
+      ],
+      "includes": [
+        "Décoration selon le thème choisi",
+        "Ballons et banderole",
+        "Décoration de la table du gâteau",
+        "Chapeaux d'anniversaire pour les enfants",
+        "Installation sur place"
+      ],
+      "options": [
+        {
+          "name": "Arche de ballons",
+          "price": 20000
+        },
+        {
+          "name": "Diadème pour l'enfant fêté",
+          "price": 2500
+        },
+        {
+          "name": "Sacs cadeaux pour les invités",
+          "price": 500
+        }
+      ],
+      "duration": "Installation le jour de la fête",
+      "isFeatured": false
+    },
+    {
+      "name": "Décoration bridal shower et baby shower",
+      "shortDescription": "Un décor tendre et élégant pour célébrer la future mariée ou l'arrivée de bébé.",
+      "description": "Bridal shower pour la future mariée ou baby shower pour accueillir bébé : nous créons une ambiance douce et raffinée, avec fleurs, ballons et accessoires assortis à vos couleurs.\n\nTable décorée, coin photo, arche de ballons, compositions florales : nous adaptons chaque élément à votre thème et au nombre d'invités.\n\nNous installons tout avant la réception pour que vous n'ayez qu'à accueillir vos proches.",
+      "category": "bridal-shower",
+      "basePrice": 50000,
+      "priceNote": "Sur devis selon le nombre d'invités et la décoration souhaitée.",
+      "images": [
+        "https://res.cloudinary.com/oomf7fof/image/upload/v1783187725/lunaria/uy3fb7zybpts2rzaf9pb.jpg",
+        "https://res.cloudinary.com/oomf7fof/image/upload/v1784915006/lunaria/cmhorubg4jnzrucrqa90.jpg"
+      ],
+      "includes": [
+        "Décoration florale et ballons",
+        "Table principale décorée",
+        "Accessoires assortis au thème",
+        "Installation sur place"
+      ],
+      "options": [
+        {
+          "name": "Serre-tête Bride pour la future mariée",
+          "price": 2000
+        },
+        {
+          "name": "Coin photo décoré",
+          "price": 15000
+        },
+        {
+          "name": "Composition de roses blanches",
+          "price": 15000
+        }
+      ],
+      "duration": "Installation sur place avant la réception",
+      "isFeatured": false
+    },
+    {
+      "name": "Coffret surprise personnalisé livré",
+      "shortDescription": "Roses, chocolats et petite attention : nous composons et livrons votre coffret surprise.",
+      "description": "Vous voulez faire plaisir sans vous déplacer ? Nous composons pour vous un coffret surprise personnalisé : roses, chocolats, mot doux, bijou ou petit cadeau, dans un écrin élégant.\n\nVous choisissez le style et le budget, nous préparons le coffret avec soin et le faisons livrer à la personne de votre choix, à la date convenue.\n\nParfait pour un anniversaire, une fête des mères, une déclaration ou pour remercier quelqu'un qui compte.",
+      "category": "coffrets-et-surprises",
+      "basePrice": 20000,
+      "priceNote": "Le prix dépend du coffret et des douceurs choisies.",
+      "images": [
+        "https://res.cloudinary.com/oomf7fof/image/upload/v1783548668/lunaria/uuafephirwa6mh6w5ozg.jpg",
+        "https://res.cloudinary.com/oomf7fof/image/upload/v1784917659/lunaria/kd5me3kc83kquddo41ky.jpg",
+        "https://res.cloudinary.com/oomf7fof/image/upload/v1783188328/lunaria/idkdqxmvzz9pezjlnuti.jpg"
+      ],
+      "includes": [
+        "Choix du coffret et de sa composition",
+        "Préparation soignée",
+        "Carte avec votre message",
+        "Livraison à l'adresse indiquée"
+      ],
+      "options": [
+        {
+          "name": "Ballon cœur 18 pouces",
+          "price": 500
+        },
+        {
+          "name": "Bouquet de roses rouges",
+          "price": 15000
+        }
+      ],
+      "duration": "Préparation et livraison à la date de votre choix",
+      "isFeatured": false
+    }
+  ],
+  "promos": [
+    {
+      "code": "BIENVENUE10",
+      "description": "Bienvenue chez LUNARIA : 10 % sur votre première commande",
+      "type": "POURCENTAGE",
+      "value": 10,
+      "minOrderAmount": 5000
+    },
+    {
+      "code": "NOEL2026",
+      "description": "Noël 2026 : 10 % sur votre commande",
+      "type": "POURCENTAGE",
+      "value": 10,
+      "minOrderAmount": 10000,
+      "validFrom": "2026-12-01T00:00:00.000Z",
+      "validUntil": "2026-12-25T23:59:59.000Z"
+    },
+    {
+      "code": "STVALENTIN27",
+      "description": "Saint-Valentin 2027 : 15 % pour célébrer l'amour",
+      "type": "POURCENTAGE",
+      "value": 15,
+      "minOrderAmount": 10000,
+      "validFrom": "2027-02-01T00:00:00.000Z",
+      "validUntil": "2027-02-14T23:59:59.000Z"
+    },
+    {
+      "code": "MAMAN2027",
+      "description": "Fête des mères 2027 : 2 000 F offerts",
+      "type": "MONTANT_FIXE",
+      "value": 2000,
+      "minOrderAmount": 15000,
+      "validFrom": "2027-05-15T00:00:00.000Z",
+      "validUntil": "2027-05-30T23:59:59.000Z"
+    }
+  ],
+  "posts": [
+    {
+      "title": "5 idées pour une chambre romantique inoubliable",
+      "excerpt": "Pétales, lumière douce, ballons et petites attentions : nos conseils pour transformer une chambre en cocon romantique.",
+      "content": "Une chambre romantique, c'est avant tout une ambiance. Pas besoin de tout changer : quelques éléments bien choisis suffisent pour créer un moment inoubliable. Voici nos cinq idées préférées.\n\n1. Misez sur la lumière douce\nÉteignez les lumières principales et laissez place aux bougies. Les bougies LED sans flamme donnent le même effet chaleureux, sans risque pour les draps ni les rideaux. Disposez-les en cœur au sol ou sur une table de nuit.\n\n2. Le lit, pièce maîtresse du décor\nUn cœur dessiné en pétales de rose au centre du lit fait toujours son effet. Ajoutez quelques pétales sur le sol pour tracer un chemin depuis la porte.\n\n3. Les ballons, pour l'effet waouh\nUn grand ballon cœur sur pied, des ballons cœur rouges ou un ballon « Love » au-dessus du lit apportent immédiatement une touche festive et romantique.\n\n4. Des fleurs, même artificielles\nUn bouquet de roses rouges sur la table de nuit ou un coffret de roses donne du caractère à la pièce. Les roses artificielles en velours ont l'avantage de durer.\n\n5. Une attention personnelle\nUne carte avec un mot doux, un coffret de chocolats ou un petit cadeau caché : c'est souvent ce détail qui rend le moment unique.\n\nEnvie de faire la surprise sans vous soucier de rien ? Notre équipe se déplace pour installer toute la décoration à votre place. Il suffit de lancer votre planification depuis notre site.",
+      "coverImage": "https://res.cloudinary.com/oomf7fof/image/upload/v1783608679/lunaria/rzqycqnrjqkenlajdcnc.jpg",
+      "tags": [
+        "romantique",
+        "chambre",
+        "saint-valentin",
+        "conseils"
+      ]
+    },
+    {
+      "title": "Organiser un anniversaire réussi : notre check-list",
+      "excerpt": "Date, thème, décoration, accessoires : la liste pratique pour préparer un anniversaire sans stress.",
+      "content": "Un anniversaire réussi se prépare un peu à l'avance. Voici la check-list que nous suivons avec nos clients pour que tout soit prêt le jour J.\n\nTrois à quatre semaines avant\nFixez la date, le lieu et le nombre d'invités. Choisissez un thème ou deux à trois couleurs principales : c'est ce qui donnera de la cohérence à toute la décoration.\n\nDeux semaines avant\nPensez à la décoration : ballons, lettres « Happy Birthday », banderole, coin photo. Si vous souhaitez une décoration installée par des professionnels, réservez votre date dès maintenant, surtout en période de fêtes.\n\nUne semaine avant\nPréparez les accessoires pour les invités : chapeaux, serre-têtes, petits sacs cadeaux. Pour un anniversaire d'enfant, un diadème ou une couronne pour la star du jour fait toujours plaisir.\n\nLa veille ou le jour même\nGonflez les ballons au dernier moment, surtout s'ils sont à l'hélium, pour qu'ils restent bien en forme pendant toute la fête. Installez la table du gâteau en dernier.\n\nNotre conseil\nNe cherchez pas à tout faire seul : la décoration prend souvent plus de temps qu'on ne l'imagine. Chez LUNARIA, nous pouvons tout installer pour vous, du plafond de ballons à la table décorée, pour que vous profitiez pleinement de la fête.",
+      "coverImage": "https://res.cloudinary.com/oomf7fof/image/upload/v1784249475/lunaria/rvdcw9a4spxv14spi5fg.jpg",
+      "tags": [
+        "anniversaire",
+        "organisation",
+        "ballons",
+        "conseils"
+      ]
+    },
+    {
+      "title": "Bien choisir son coffret cadeau",
+      "excerpt": "Roses, chocolats, boîte à tiroir ou en forme de cœur : comment choisir le coffret qui fera vraiment plaisir.",
+      "content": "Le coffret cadeau est l'attention élégante par excellence. Encore faut-il choisir celui qui correspond à la personne et à l'occasion. Voici quelques repères.\n\nSelon l'occasion\nPour une déclaration ou une Saint-Valentin, les roses rouges restent incontournables, en cœur ou en bouquet. Pour une fête des mères, les tons roses, blancs ou lilas sont très appréciés. Pour un remerciement ou un anniversaire, un coffret gourmand avec chocolats fait toujours l'unanimité.\n\nSelon le format\nLes coffrets à tiroir permettent d'ajouter une seconde surprise : bijou, chocolats ou mot doux. Les boîtes en forme de cœur sont idéales pour un message romantique. Les boîtes transparentes mettent en valeur leur contenu dès le premier regard.\n\nLe détail qui change tout\nUne petite carte avec un message personnel transforme un joli cadeau en cadeau inoubliable. Pensez aussi à l'emballage : un sac cadeau assorti ou un nœud élégant complète parfaitement le coffret.\n\nPas le temps de vous déplacer ?\nNous composons votre coffret selon vos envies et votre budget, puis nous le livrons à la personne de votre choix. Découvrez nos coffrets dans la boutique ou contactez-nous pour une composition sur mesure.",
+      "coverImage": "https://res.cloudinary.com/oomf7fof/image/upload/v1783548668/lunaria/uuafephirwa6mh6w5ozg.jpg",
+      "tags": [
+        "coffret",
+        "cadeau",
+        "fête des mères",
+        "conseils"
+      ]
+    },
+    {
+      "title": "Ballons en aluminium ou en latex : lequel choisir ?",
+      "excerpt": "Formes, durée de vie, hélium, budget : les différences entre ballons aluminium et latex pour bien décorer.",
+      "content": "Les ballons sont la base de nombreuses décorations. Mais entre ballons en aluminium et ballons en latex, le choix n'est pas toujours évident. Voici ce qu'il faut savoir.\n\nLes ballons en latex\nCe sont les ballons classiques, disponibles dans une grande variété de couleurs. Économiques, ils sont parfaits pour les grandes quantités : plafonds de ballons, arches, guirlandes ou sol garni. Gonflés à l'air, ils tiennent bien pour une décoration au sol ou fixée ; gonflés à l'hélium, ils flottent mais moins longtemps.\n\nLes ballons en aluminium\nPlus brillants et plus résistants, ils existent dans toutes les formes : cœurs, lettres, chiffres, messages comme « I love you » ou « Happy Birthday ». Ils gardent leur forme plus longtemps et font un effet très photogénique. Certains modèles, comme nos grands ballons cœur sur pied, tiennent même debout seuls, sans hélium.\n\nNotre conseil : les associer\nLes plus belles décorations mélangent souvent les deux : une base de ballons latex pour le volume et la couleur, et quelques ballons aluminium pour le message et l'effet waouh.\n\nPensez aussi aux accessoires\nUne pompe à ballons facilite grandement la préparation, et des poids décoratifs permettent de maintenir les ballons à l'hélium au sol.\n\nVous hésitez ? Notre équipe vous conseille et peut installer toute la décoration à votre place.",
+      "coverImage": "https://res.cloudinary.com/oomf7fof/image/upload/v1784908300/lunaria/toktmshvhdi1qaezmxu2.jpg",
+      "tags": [
+        "ballons",
+        "décoration",
+        "conseils",
+        "anniversaire"
+      ]
+    }
+  ]
+}
