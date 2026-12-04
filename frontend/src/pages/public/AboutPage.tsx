@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import PlanCTA from '@/components/ui/PlanCTA'
-import { SERVICES } from '@/utils/images'
+import { BRAND } from '@/utils/images'
 import Seo from '@/components/seo/Seo'
 
 const VALUES: [string, string, string][] = [
@@ -43,7 +43,7 @@ export default function AboutPage() {
       {/* Notre histoire */}
       <div className="bg-ivory section">
         <div className="container lun-about-story">
-          <div className="lun-about-story-img"><img src={SERVICES.chambreRomantique} alt="Une réalisation LUNARIA" /></div>
+          <div className="lun-about-story-img"><img src={BRAND.chambreRomantique} alt="Une réalisation LUNARIA" /></div>
           <div className="lun-about-story-copy">
             <div className="eyebrow">Notre histoire</div>
             <h2 className="display sec-title">Née d’une passion pour la beauté des instants</h2>

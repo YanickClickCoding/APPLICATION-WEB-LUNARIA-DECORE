@@ -16,32 +16,11 @@ import { deliveryZonesService } from '@/services/deliveryZones.service'
 import api from '@/services/api'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useFavorites } from '@/hooks/useFavorites'
-import { CATEGORIES, GALLERY } from '@/utils/images'
+import { categoryFallback, BRAND_GALLERY } from '@/utils/images'
 import type { Product, Category, DecorationService, BlogPost } from '@/types'
 import Seo from '@/components/seo/Seo'
 
 gsap.registerPlugin(ScrollTrigger)
-
-// Image d'illustration par catégorie (slug). Fallback générique si absent.
-const CAT_IMAGE: Record<string, string> = {
-  romantique: CATEGORIES.romantique,
-  evenement: CATEGORIES.mariage,
-  anniversaire: CATEGORIES.anniversaire,
-  'baby-shower': CATEGORIES.bapteme,
-  'bridal-shower': CATEGORIES.ceremonie,
-  noel: CATEGORIES.valentine,
-  'deco-chambre': CATEGORIES.romantique,
-  'coffrets-et-surprises': CATEGORIES.anniversaire,
-  'gonflage-helium-bouquets': CATEGORIES.anniversaire,
-  'party-plates': CATEGORIES.anniversaire,
-  'sac-cadeaux': CATEGORIES.anniversaire,
-  accessoires: CATEGORIES.romantique,
-  location: CATEGORIES.ceremonie,
-  'fleurs-synthetiques': CATEGORIES.ceremonie,
-  'fete-des-meres': CATEGORIES.valentine,
-  'fete-des-peres': CATEGORIES.mariage,
-}
-const catImage = (slug: string) => CAT_IMAGE[slug] ?? CATEGORIES.romantique
 
 const STEPS: [string, string, string][] = [
   ['send', 'Décrivez votre projet', 'Date, lieu, budget, inspirations — en 2 minutes via notre formulaire de planification.'],
@@ -49,8 +28,8 @@ const STEPS: [string, string, string][] = [
   ['spark', 'On installe, vous profitez', 'Livraison et mise en scène complète par nos soins le jour J. Vous n’avez rien à porter.'],
 ]
 
-// Repli : images de stock si aucun produit n'a encore de photo en base.
-const BAND_GALLERY_FALLBACK = GALLERY.slice(0, 6).map((g) => g.src)
+// Repli : visuels de la marque si aucun service ni produit n'a encore de photo.
+const BAND_GALLERY_FALLBACK = BRAND_GALLERY
 
 /** Prénom + initiale du nom, pour signer un avis sans exposer le nom complet. */
 const reviewerName = (r: PublicReview) => {
@@ -96,9 +75,26 @@ export default function HomePage() {
       .filter((src): src is string => Boolean(src))
       .slice(0, 8)
     if (prodImgs.length >= 2) return prodImgs
-    // 3) repli final : images de stock
+    // 3) repli final : visuels de la marque
     return BAND_GALLERY_FALLBACK
   }, [bandServices, galleryProducts])
+
+  // Photo d'illustration de chaque catégorie : 1re photo d'un de SES produits
+  // (catégorie principale ou famille secondaire). Sert quand la catégorie n'a
+  // pas d'image propre, avant le visuel de repli de la marque.
+  const productImageByCategory = useMemo(() => {
+    const map = new Map<string, string>()
+    const list: Product[] = Array.isArray(galleryProducts?.data) ? galleryProducts.data : []
+    for (const p of list) {
+      const img = p.images?.[0]
+      if (!img) continue
+      for (const c of [p.category, ...(p.categories ?? [])]) {
+        const id = typeof c === 'string' ? c : c?._id
+        if (id && !map.has(id)) map.set(id, img)
+      }
+    }
+    return map
+  }, [galleryProducts])
 
   // VRAIS avis clients approuvés (modérés par l'admin). On n'invente rien : si
   // aucun avis n'est encore approuvé, la section ne s'affiche tout simplement pas.
@@ -266,7 +262,7 @@ export default function HomePage() {
           <div className="grid grid-3 lun-cat-grid">
             {occasions.map((c) => (
               <Link key={c._id} to={`/catalogue?category=${c._id}`} className="tile lun-cat-tile">
-                <img src={c.image || catImage(c.slug)} alt={c.name} loading="lazy" />
+                <img src={c.image || productImageByCategory.get(c._id) || categoryFallback(c.slug)} alt={c.name} loading="lazy" />
                 <div className="tile-overlay"><span className="tile-label">{c.name}</span></div>
               </Link>
             ))}

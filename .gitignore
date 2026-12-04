@@ -43,3 +43,9 @@ envoi-email-cout.txt
 
 .vercel
 .env*
+
+# Identifiants MongoDB Atlas (generes par Atlas) - ne jamais commiter
+atlas-credentials*
+
+# Archives d images telechargees depuis Cloudinary (lourdes, pas du code)
+Cloudinary_Archive_*

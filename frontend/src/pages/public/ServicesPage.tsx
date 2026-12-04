@@ -5,7 +5,7 @@ import PlanCTA from '@/components/ui/PlanCTA'
 import Stars from '@/components/ui/Stars'
 import api from '@/services/api'
 import type { DecorationService } from '@/types'
-import { SERVICES as SERVICE_IMG } from '@/utils/images'
+import { BRAND_GALLERY } from '@/utils/images'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import Seo from '@/components/seo/Seo'
 import { clickable } from '@/hooks/useClickable'
@@ -67,8 +67,7 @@ export default function ServicesPage() {
               {services.map((s, i) => (
                 <div key={s._id} {...clickable(() => navigate(`/service/${s.slug}`), s.name)} className="card" style={{ overflow: 'hidden', boxShadow: 'var(--sh-sm)', cursor: 'pointer' }}>
                   <div style={{ height: 240, background: 'var(--ivory-2)', position: 'relative' }}>
-                    {(s.images?.[0] ?? Object.values(SERVICE_IMG)[i]) &&
-                      <img src={s.images?.[0] ?? Object.values(SERVICE_IMG)[i % 10]} alt={s.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+                    <img src={s.images?.[0] || BRAND_GALLERY[i % BRAND_GALLERY.length]} alt={s.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     {s.isFeatured && <span style={{ position: 'absolute', top: 14, left: 14, background: 'var(--gold)', color: 'var(--night)', padding: '5px 12px', borderRadius: 'var(--r-pill)', fontSize: 11, fontWeight: 700 }}>Populaire</span>}
                   </div>
                   <div style={{ padding: '20px 22px 24px' }}>

@@ -1,0 +1,850 @@
+[
+  {
+    "name": "Coffret cœur de roses roses avec tiroir",
+    "shortDescription": "Un cœur de roses roses dans un écrin transparent à tiroir, noué d'un ruban.",
+    "description": "Un coffret élégant qui fait son effet dès le premier regard : un cœur garni de roses roses, présenté dans une boîte transparente fermée par un ruban satiné. Le tiroir intégré permet de glisser une petite surprise : bijou, mot doux ou chocolats.\n\nUn cadeau raffiné qui se conserve longtemps et sublime une déclaration, un anniversaire ou une fête des mères.",
+    "price": 25000,
+    "categories": [
+      "coffrets-et-surprises",
+      "saint-valentin",
+      "fete-des-meres",
+      "romantique"
+    ],
+    "tags": [
+      "coffret",
+      "roses",
+      "cœur",
+      "tiroir",
+      "cadeau",
+      "saint-valentin",
+      "rose"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1783188328/lunaria/idkdqxmvzz9pezjlnuti.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784561255/lunaria/mv9oucfvlezgywesbwax.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784914687/lunaria/yeff9dofmjzbtb8ncjs1.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Coffret cœur de roses rouges et chocolats",
+    "shortDescription": "Roses rouges, roses blanches et chocolats pralinés dans un coffret à tiroir.",
+    "description": "Le coffret gourmand et romantique par excellence : un cœur de roses rouges rehaussé de roses blanches, de gypsophile et de chocolats pralinés, posé sur un écrin à tiroir lui aussi garni de chocolats.\n\nParfait pour une demande, un anniversaire de couple ou la Saint-Valentin : il allie l'émotion des fleurs au plaisir de la dégustation.",
+    "price": 30000,
+    "categories": [
+      "coffrets-et-surprises",
+      "saint-valentin",
+      "romantique"
+    ],
+    "tags": [
+      "coffret",
+      "roses rouges",
+      "chocolats",
+      "cœur",
+      "tiroir",
+      "saint-valentin"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1783548668/lunaria/uuafephirwa6mh6w5ozg.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Coffret long roses rouges et chocolats",
+    "shortDescription": "Une rangée de roses rouges et de chocolats pralinés dans un coffret noir.",
+    "description": "Un coffret allongé au style chic et sobre : une rangée de roses rouges accompagnée d'une ligne de chocolats pralinés, sous un couvercle en forme de cœur noué d'un ruban.\n\nUne attention élégante pour dire je t'aime, féliciter ou remercier.",
+    "price": 20000,
+    "categories": [
+      "coffrets-et-surprises",
+      "saint-valentin",
+      "romantique"
+    ],
+    "tags": [
+      "coffret",
+      "roses rouges",
+      "chocolats",
+      "noir",
+      "cadeau"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784561215/lunaria/mvlumpua3q7lsubythqq.jpg"
+    ],
+    "productType": "STANDARD",
+    "note": "La photo montre un logo de marque sur la boîte : à remplacer de préférence par une photo sans marque."
+  },
+  {
+    "name": "Coffret Love What You Do noir, roses et chocolats",
+    "shortDescription": "Coffret noir à ouverture centrale : cœur de roses rouges et tiroir de chocolats.",
+    "description": "Un coffret spectaculaire qui s'ouvre comme un écrin : au centre, un cœur de roses rouges ; en dessous, un tiroir garni de chocolats pralinés et de douceurs. Les volets portent les inscriptions « Love what you do » et « Do what you love ».\n\nLe cadeau surprise idéal pour marquer un grand moment.",
+    "price": 35000,
+    "categories": [
+      "coffrets-et-surprises",
+      "saint-valentin",
+      "romantique"
+    ],
+    "tags": [
+      "coffret",
+      "roses rouges",
+      "chocolats",
+      "noir",
+      "surprise",
+      "tiroir"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784917659/lunaria/kd5me3kc83kquddo41ky.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Coffret Love What You Do lilas, roses blanches",
+    "shortDescription": "Coffret lilas à volets : cœur de roses blanches et tiroir surprise.",
+    "description": "Un coffret tout en douceur aux tons lilas : en l'ouvrant, on découvre un cœur de roses blanches, avec un tiroir pour glisser une surprise. L'inscription « Love what you do » orne les volets.\n\nTrès apprécié pour une fête des mères, un anniversaire ou une demande en mariage.",
+    "price": 25000,
+    "categories": [
+      "coffrets-et-surprises",
+      "fete-des-meres",
+      "fiancailles"
+    ],
+    "tags": [
+      "coffret",
+      "roses blanches",
+      "lilas",
+      "tiroir",
+      "surprise",
+      "cadeau"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784685294/lunaria/q4mljy8c73pn8lvraps6.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784917661/lunaria/wdxz715gb54w1ylfwmlq.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Boîte cœur blanche de roses rouges Just For You",
+    "shortDescription": "Boîte en forme de cœur, blanche et dorée, remplie de roses rouges.",
+    "description": "Une boîte en forme de cœur, blanche liserée d'or et portant l'inscription « Just for you », garnie de roses rouges et fermée d'un ruban.\n\nUn cadeau simple et chic pour une déclaration, un anniversaire ou pour remercier une personne chère.",
+    "price": 20000,
+    "categories": [
+      "coffrets-et-surprises",
+      "saint-valentin",
+      "fete-des-meres"
+    ],
+    "tags": [
+      "boîte cœur",
+      "roses rouges",
+      "blanc",
+      "cadeau",
+      "just for you"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784917676/lunaria/jgc1tfau0xlarqntqybg.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Composition de roses blanches en boîte ronde",
+    "shortDescription": "Bouquet de roses blanches et fleurs des champs dans une boîte ronde rose.",
+    "description": "Une composition fraîche et lumineuse : roses blanches et petites fleurs assorties, disposées dans une boîte ronde rose poudré.\n\nIdéale pour décorer une table, offrir à une maman ou accompagner une naissance ou un baptême.",
+    "price": 15000,
+    "categories": [
+      "fleurs-synthetiques",
+      "fete-des-meres",
+      "bapteme"
+    ],
+    "tags": [
+      "composition florale",
+      "roses blanches",
+      "boîte ronde",
+      "fleurs",
+      "rose poudré"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784915006/lunaria/cmhorubg4jnzrucrqa90.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784924455/lunaria/xonhhoo7vywvdbqsueex.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Bouquet de roses rouges avec sac cadeau",
+    "shortDescription": "Bouquet de roses rouges emballé, livré dans son sac cadeau à fenêtre.",
+    "description": "Un bouquet de roses rouges soigneusement emballé et noué d'un ruban, présenté dans un sac cadeau à fenêtre qui facilite le transport et met les fleurs en valeur.\n\nDisponible en emballage noir ou blanc selon l'envie. Le classique incontournable pour dire je t'aime.",
+    "price": 15000,
+    "categories": [
+      "fleurs-synthetiques",
+      "saint-valentin",
+      "romantique"
+    ],
+    "tags": [
+      "bouquet",
+      "roses rouges",
+      "sac cadeau",
+      "saint-valentin",
+      "fleurs"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784912664/lunaria/fb1enhzbj43rbftrc57o.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784912669/lunaria/cpslcyt95rdgtbqbbzq2.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Roses rouges artificielles en velours",
+    "shortDescription": "Roses rouges au toucher velours, longue tige et feuillage, vendues à la tige.",
+    "description": "Des roses rouges artificielles au rendu très réaliste, avec une corolle veloutée, une longue tige et un feuillage vert.\n\nElles ne fanent pas : parfaites pour composer vos bouquets, décorer une chambre romantique, une table de mariage ou un coin photo.",
+    "price": 1000,
+    "categories": [
+      "fleurs-synthetiques",
+      "romantique",
+      "mariage"
+    ],
+    "tags": [
+      "roses",
+      "roses rouges",
+      "fleurs artificielles",
+      "velours",
+      "déco"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1783188328/lunaria/aeq8rqkozpaoz5b0cjco.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1783188328/lunaria/mh7kzy5bjplcxddtyqui.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Pétales de rose artificiels",
+    "shortDescription": "Sachets de pétales rouges pour lits, tables et chemins romantiques.",
+    "description": "Des pétales de rose artificiels rouges, prêts à éparpiller sur un lit, une table ou le long d'un chemin pour créer une ambiance romantique en quelques secondes.\n\nIls se ramassent et se réutilisent facilement.",
+    "price": 1000,
+    "categories": [
+      "deco-chambre",
+      "romantique",
+      "saint-valentin"
+    ],
+    "tags": [
+      "pétales",
+      "pétales de rose",
+      "rouge",
+      "déco chambre",
+      "romantique"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784915293/lunaria/fu0dqk5bdua9orasjkrm.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Bougies chauffe-plat en forme de cœur",
+    "shortDescription": "Boîte de petites bougies roses en forme de cœur.",
+    "description": "Une boîte de petites bougies chauffe-plat roses en forme de cœur, dans leur coupelle métallique.\n\nDisposées en cercle, en cœur ou le long d'une table, elles créent instantanément une lumière douce et intime pour un dîner, une demande ou une chambre décorée.",
+    "price": 5000,
+    "categories": [
+      "deco-chambre",
+      "romantique",
+      "saint-valentin"
+    ],
+    "tags": [
+      "bougies",
+      "chauffe-plat",
+      "cœur",
+      "rose",
+      "romantique",
+      "ambiance"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784250272/lunaria/jon8spzp9ot5gtg87xok.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784911368/lunaria/p2nqr8wakg93pdoedrke.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Bougies LED sans flamme",
+    "shortDescription": "Bougies électriques à lumière chaude, sans flamme ni fumée.",
+    "description": "Des bougies LED à la lumière chaude et vacillante, qui imitent la flamme sans aucun risque : pas de cire qui coule, pas de fumée, aucun danger pour les tissus.\n\nIdéales pour dessiner un cœur de lumière avec des pétales de rose, décorer une chambre ou une table en toute sécurité.",
+    "price": 500,
+    "categories": [
+      "deco-chambre",
+      "romantique",
+      "accessoires"
+    ],
+    "tags": [
+      "bougies LED",
+      "sans flamme",
+      "lumière",
+      "ambiance",
+      "romantique"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784911513/lunaria/m2cq5wq93l7cbirejmue.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784911529/lunaria/udqphrqsq1rmepqe4trk.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Ballon cœur sur pied 113 × 96 cm",
+    "shortDescription": "Grand ballon aluminium double cœur sur socle, 113 × 96 cm.",
+    "description": "Un grand ballon en aluminium rouge en forme de double cœur : un cœur suspendu au centre d'un grand cœur, posé sur son propre socle. Il tient debout seul, sans hélium.\n\nDimensions : 113 × 96 cm.\n\nParfait pour une entrée, un coin photo, une demande en mariage ou une chambre décorée pour la Saint-Valentin.",
+    "price": 5000,
+    "categories": [
+      "gonflage-a-l-helium-et-bouquets",
+      "saint-valentin",
+      "romantique"
+    ],
+    "tags": [
+      "ballon",
+      "ballon cœur",
+      "sur pied",
+      "aluminium",
+      "rouge",
+      "saint-valentin"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784908395/lunaria/gbyjpbizbwaes7drsjdh.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784908300/lunaria/toktmshvhdi1qaezmxu2.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784908315/lunaria/gma5xfqfc6aiq9fcntty.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Ballon I Love You trois cœurs",
+    "shortDescription": "Ballon aluminium rouge en trois cœurs superposés « I love you ».",
+    "description": "Un ballon en aluminium composé de trois cœurs rouges superposés qui forment le message « I love you ».\n\nUne déclaration qui ne passe pas inaperçue, seule ou dans un bouquet de ballons.",
+    "price": 1500,
+    "categories": [
+      "gonflage-a-l-helium-et-bouquets",
+      "saint-valentin",
+      "romantique"
+    ],
+    "tags": [
+      "ballon",
+      "i love you",
+      "cœur",
+      "aluminium",
+      "rouge",
+      "saint-valentin"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784908805/lunaria/pfjfbk3a8ytb7chjh44g.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784908804/lunaria/uiimjnwfbz4x5uvfbwdn.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Ballon cœur aluminium 18 pouces",
+    "shortDescription": "Ballon cœur en aluminium, rouge uni ou à message.",
+    "description": "Un ballon en aluminium en forme de cœur, au format 18 pouces, disponible en rouge uni ou avec un message (« You are loved », « I love you », « Happy Valentine's Day »…).\n\nÀ offrir seul ou à assembler en bouquet pour une déclaration, un anniversaire ou une décoration de chambre.",
+    "price": 500,
+    "categories": [
+      "gonflage-a-l-helium-et-bouquets",
+      "saint-valentin",
+      "anniversaire"
+    ],
+    "tags": [
+      "ballon",
+      "ballon cœur",
+      "aluminium",
+      "18 pouces",
+      "rouge",
+      "message"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784908533/lunaria/dqllmkwrnpuztgm1yvdz.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784685326/lunaria/j8ltjpyaenutwnzt7tc3.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784908533/lunaria/qdlmncsrmk905oimwmzl.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Ballon lettres Love",
+    "shortDescription": "Ballon aluminium rouge en lettres attachées « Love ».",
+    "description": "Un ballon en aluminium rouge qui forme le mot « Love » en lettres attachées.\n\nTrès photogénique au-dessus d'un lit, sur un mur ou en fond de coin photo pour une soirée romantique ou une demande.",
+    "price": 2000,
+    "categories": [
+      "gonflage-a-l-helium-et-bouquets",
+      "saint-valentin",
+      "romantique"
+    ],
+    "tags": [
+      "ballon",
+      "love",
+      "lettres",
+      "aluminium",
+      "rouge"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784251566/lunaria/oranma4jjlmkriafzj1f.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784909698/lunaria/e8deiiumrovhkmbezian.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Ballons lettres Happy Birthday",
+    "shortDescription": "Guirlande de ballons aluminium « Happy Birthday » aux tons nude.",
+    "description": "Un kit de ballons lettres en aluminium formant « Happy Birthday », dans des tons nude et caramel très tendance.\n\nÀ accrocher au mur ou au-dessus de la table du gâteau pour une décoration d'anniversaire élégante.",
+    "price": 3000,
+    "categories": [
+      "anniversaire",
+      "gonflage-a-l-helium-et-bouquets"
+    ],
+    "tags": [
+      "ballons",
+      "happy birthday",
+      "lettres",
+      "anniversaire",
+      "nude"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784917303/lunaria/zwth9b1ua3qqblgjrwlb.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Ballons cœur en latex rouge",
+    "shortDescription": "Ballons latex rouges en forme de cœur.",
+    "description": "Des ballons en latex rouge en forme de cœur, à gonfler à l'air ou à l'hélium.\n\nParfaits pour remplir une chambre, composer des grappes ou compléter une décoration de Saint-Valentin.",
+    "price": 200,
+    "categories": [
+      "gonflage-a-l-helium-et-bouquets",
+      "saint-valentin",
+      "deco-chambre"
+    ],
+    "tags": [
+      "ballons",
+      "cœur",
+      "latex",
+      "rouge",
+      "saint-valentin"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784917903/lunaria/qgk5eeoqqmpiph3fkk4u.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Ballons latex unis",
+    "shortDescription": "Ballons en latex unis, vendus à la douzaine, couleurs au choix.",
+    "description": "Des ballons en latex de couleur unie, vendus à la douzaine : vous choisissez la répartition des couleurs.\n\nLa base de toute décoration : arches, guirlandes, plafonds de ballons, anniversaires, baby showers et mariages.",
+    "price": 1500,
+    "categories": [
+      "gonflage-a-l-helium-et-bouquets",
+      "anniversaire",
+      "baby-shower"
+    ],
+    "tags": [
+      "ballons",
+      "latex",
+      "unis",
+      "couleurs",
+      "douzaine",
+      "arche"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784849163/lunaria/cwqveosa2lvpbgfikhz6.jpg"
+    ],
+    "productType": "BALLOON",
+    "balloonColors": [
+      "Rouge",
+      "Rose",
+      "Vert sauge",
+      "Jaune",
+      "Bleu ciel",
+      "Vert",
+      "Violet",
+      "Vieux rose",
+      "Vert anis",
+      "Turquoise",
+      "Orange",
+      "Blanc",
+      "Jaune pâle",
+      "Lilas",
+      "Vert menthe"
+    ],
+    "note": "Produit Ballon : vérifier les couleurs et ajouter le stock par couleur dans l'admin."
+  },
+  {
+    "name": "Poids pour ballons métallisés",
+    "shortDescription": "Lest décoratif métallisé pour maintenir les ballons à l'hélium.",
+    "description": "Un poids décoratif à franges métallisées qui maintient au sol vos ballons gonflés à l'hélium et habille joliment le pied d'un bouquet.\n\nPlusieurs coloris disponibles (bleu, or, rouge…).",
+    "price": 1000,
+    "categories": [
+      "gonflage-a-l-helium-et-bouquets",
+      "accessoires"
+    ],
+    "tags": [
+      "poids ballon",
+      "lest",
+      "hélium",
+      "métallisé",
+      "accessoire"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784918272/lunaria/prrjxiemopbsx4qbwc3o.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Pompe à ballons manuelle",
+    "shortDescription": "Pompe à main double action pour gonfler les ballons sans effort.",
+    "description": "Une pompe à main pratique pour gonfler rapidement les ballons en latex, sans s'essouffler.\n\nIndispensable pour préparer une décoration d'anniversaire, une arche ou une guirlande de ballons.",
+    "price": 2000,
+    "categories": [
+      "accessoires",
+      "anniversaire"
+    ],
+    "tags": [
+      "pompe",
+      "ballons",
+      "gonfleur",
+      "accessoire"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784250156/lunaria/akqxopgk8a1zul09xlea.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784915385/lunaria/jk4mdjlxziexx8yz3bdj.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Boîte cadeau transparente à ruban",
+    "shortDescription": "Boîte carrée à faces transparentes et ruban satiné, plusieurs coloris.",
+    "description": "Une boîte cadeau carrée aux faces transparentes, fermée par un large ruban satiné. Elle met en valeur son contenu : fleurs, peluche, coffret ou douceurs.\n\nDisponible en noir, rose et argent.",
+    "price": 7000,
+    "categories": [
+      "coffrets-et-surprises",
+      "accessoires"
+    ],
+    "tags": [
+      "boîte cadeau",
+      "transparente",
+      "ruban",
+      "emballage",
+      "coffret"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784250170/lunaria/qw63s8haunkosq4bbead.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784561876/lunaria/q3pitxajch9xwgw7honq.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Boîte cadeau I Love You",
+    "shortDescription": "Boîte à fenêtres en forme de lettres « I ♥ U » à garnir.",
+    "description": "Une boîte cadeau originale dont les fenêtres dessinent le message « I ♥ U ». On la garnit de roses, de chocolats ou de petites surprises pour une déclaration inoubliable.\n\nDisponible en noir, blanc ou rose.",
+    "price": 10000,
+    "categories": [
+      "coffrets-et-surprises",
+      "saint-valentin"
+    ],
+    "tags": [
+      "boîte cadeau",
+      "i love you",
+      "fenêtre",
+      "saint-valentin",
+      "coffret"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784561296/lunaria/z5ayqmvnqcvh2ftaxxax.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784913141/lunaria/jcgow2xamjcgzdgud2dp.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Boîte cadeau rose à fenêtre Love",
+    "shortDescription": "Boîte rose à fenêtre et compartiments, fermée par un nœud.",
+    "description": "Une boîte cadeau rose poudré avec une fenêtre transparente, l'inscription « Love » et des compartiments intérieurs, fermée par un joli nœud.\n\nIdéale pour présenter un bijou, un parfum ou de petites douceurs.",
+    "price": 5000,
+    "categories": [
+      "coffrets-et-surprises",
+      "accessoires"
+    ],
+    "tags": [
+      "boîte cadeau",
+      "rose",
+      "fenêtre",
+      "love",
+      "emballage"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784917667/lunaria/icornza90nuopyxccfsu.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Boîtes à fleurs en forme de cœur",
+    "shortDescription": "Boîtes cœur rose poudré, en plusieurs tailles, pour compositions florales.",
+    "description": "Des boîtes rigides en forme de cœur, rose poudré liseré d'or, proposées en plusieurs tailles qui s'emboîtent.\n\nParfaites pour réaliser vos compositions de fleurs, présenter des chocolats ou offrir un cadeau personnalisé.",
+    "price": 8000,
+    "categories": [
+      "coffrets-et-surprises",
+      "accessoires"
+    ],
+    "tags": [
+      "boîte cœur",
+      "boîte à fleurs",
+      "rose poudré",
+      "emballage"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784913017/lunaria/lhutxsozvhc72qq3uvym.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784913023/lunaria/hxyoh6afrp5vpafj9qbo.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Boîtes à fleurs rondes",
+    "shortDescription": "Boîtes rondes rose poudré, en plusieurs tailles.",
+    "description": "Des boîtes rondes rigides rose poudré liserées d'or, déclinées en plusieurs tailles.\n\nElles servent d'écrin à vos compositions florales, à vos coffrets gourmands ou à vos cadeaux.",
+    "price": 8000,
+    "categories": [
+      "coffrets-et-surprises",
+      "accessoires"
+    ],
+    "tags": [
+      "boîte ronde",
+      "boîte à fleurs",
+      "rose poudré",
+      "emballage"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784913163/lunaria/fi22o3ttnouh2esx53yl.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Sacs cadeaux kraft colorés",
+    "shortDescription": "Sacs cadeaux unis à poignées, avec papier de soie assorti.",
+    "description": "Des sacs cadeaux en papier à poignées, aux couleurs vives (rouge, orange, jaune, vert, bleu, violet), accompagnés de papier de soie.\n\nPratiques pour emballer rapidement un cadeau ou préparer des sacs de remerciement pour les invités.",
+    "price": 500,
+    "categories": [
+      "sac-cadeaux",
+      "anniversaire"
+    ],
+    "tags": [
+      "sac cadeau",
+      "kraft",
+      "couleurs",
+      "papier de soie",
+      "emballage"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784250234/lunaria/hqkv02dddvfrnbbe9nv1.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784251179/lunaria/cdm6zhs4e1iaw5aafhpt.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Sacs cadeaux Love",
+    "shortDescription": "Sacs cadeaux décorés de cœurs et de roses, thème amour.",
+    "description": "Des sacs cadeaux illustrés de cœurs, de roses et du mot « Love », pour emballer avec élégance vos présents de Saint-Valentin ou d'anniversaire de couple.\n\nPlusieurs motifs disponibles.",
+    "price": 1500,
+    "categories": [
+      "sac-cadeaux",
+      "saint-valentin"
+    ],
+    "tags": [
+      "sac cadeau",
+      "love",
+      "cœur",
+      "saint-valentin",
+      "emballage"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784917425/lunaria/dqcbhxojonrqgxpvzehw.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784917607/lunaria/tgwykhkrr0ww2t3qzvcf.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Papier fleuriste motif cœurs",
+    "shortDescription": "Feuilles d'emballage pour bouquets, motifs cœurs et bordure dorée.",
+    "description": "Du papier d'emballage pour fleuristes, imperméable, décoré de cœurs et de messages d'amour avec une bordure dorée.\n\nIdéal pour emballer un bouquet de roses et lui donner une finition professionnelle. Plusieurs coloris disponibles.",
+    "price": 500,
+    "categories": [
+      "accessoires",
+      "saint-valentin"
+    ],
+    "tags": [
+      "papier fleuriste",
+      "emballage bouquet",
+      "cœurs",
+      "papier",
+      "fleurs"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784251037/lunaria/jpwwd50u2kcoxubolk8f.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784918376/lunaria/pjtestcj6d0bulklejwo.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Papier fleuriste motif nœuds",
+    "shortDescription": "Feuilles d'emballage pour bouquets à motif de petits nœuds.",
+    "description": "Du papier d'emballage pour bouquets au motif délicat de petits nœuds, en plusieurs coloris (blanc, rose, rouge, lilas, noir).\n\nUne finition chic et moderne pour vos bouquets et compositions.",
+    "price": 500,
+    "categories": [
+      "accessoires",
+      "fleurs-synthetiques"
+    ],
+    "tags": [
+      "papier fleuriste",
+      "emballage bouquet",
+      "nœuds",
+      "papier"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784251070/lunaria/msyj8oqshvoo8fqfivgo.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784918499/lunaria/at97nrymechyuljppsbc.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Nœuds automatiques pour cadeaux",
+    "shortDescription": "Nœuds à tirer en un geste, plusieurs couleurs, pour paquets et bouquets.",
+    "description": "Des nœuds décoratifs qui se forment en tirant simplement sur les rubans. Ils apportent une finition soignée à vos paquets, coffrets et bouquets.\n\nPlusieurs couleurs disponibles : bleu, blanc, jaune, rouge, rose, argent…",
+    "price": 300,
+    "categories": [
+      "accessoires",
+      "sac-cadeaux"
+    ],
+    "tags": [
+      "nœud",
+      "ruban",
+      "emballage",
+      "cadeau",
+      "décoration"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1783611090/lunaria/hbuiihdtz3xbfrc2bsew.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784917765/lunaria/kdkj1gugdxk0nb6zvtjj.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Mini cartes de vœux",
+    "shortDescription": "Petites cartes avec enveloppe : merci, bonne chance, je t'aime…",
+    "description": "De petites cartes élégantes avec leur enveloppe, aux messages variés : « Happy birthday », « Thank you », « Good luck », « I love you », « Smile », « Best wishes ».\n\nLe complément idéal d'un bouquet ou d'un coffret pour y glisser un mot personnel.",
+    "price": 300,
+    "categories": [
+      "accessoires",
+      "anniversaire"
+    ],
+    "tags": [
+      "carte",
+      "carte de vœux",
+      "message",
+      "enveloppe",
+      "cadeau"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784251369/lunaria/ykojnaxsw082gidykinh.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784912797/lunaria/rrwmsjn40fsjjvqpshwa.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Chapeaux pointus d'anniversaire",
+    "shortDescription": "Chapeaux en carton colorés : arc-en-ciel, princesse, gâteau.",
+    "description": "Des chapeaux pointus en carton aux motifs festifs (arc-en-ciel, princesse, gâteau d'anniversaire), avec élastique de maintien.\n\nPour des photos réussies et une ambiance joyeuse aux anniversaires des petits comme des grands.",
+    "price": 500,
+    "categories": [
+      "anniversaire",
+      "party-plates"
+    ],
+    "tags": [
+      "chapeau",
+      "anniversaire",
+      "fête",
+      "enfant",
+      "carton"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784912903/lunaria/nrkpn2rhf2w09o4xvjtq.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784912914/lunaria/qq3jqqu3p1e4i6npyeyi.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Chapeaux d'anniversaire à pompon",
+    "shortDescription": "Chapeaux Happy Birthday bordés de fourrure et surmontés d'un pompon.",
+    "description": "Des chapeaux d'anniversaire « Happy Birthday » joliment bordés de fourrure colorée et surmontés d'un pompon.\n\nUn accessoire festif qui plaît beaucoup aux enfants pour souffler les bougies.",
+    "price": 700,
+    "categories": [
+      "anniversaire",
+      "party-plates"
+    ],
+    "tags": [
+      "chapeau",
+      "happy birthday",
+      "pompon",
+      "anniversaire",
+      "enfant"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784912921/lunaria/wbml4akpczwlybdemes7.jpg",
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784912909/lunaria/rh71i8qgv9ty8lj3zx7e.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Serre-tête Happy Birthday",
+    "shortDescription": "Serre-tête léger avec l'inscription « Happy Birthday », plusieurs couleurs.",
+    "description": "Un serre-tête léger orné de l'inscription « Happy Birthday », disponible en plusieurs couleurs pastel.\n\nPour que la star de la fête se distingue sur toutes les photos.",
+    "price": 1000,
+    "categories": [
+      "anniversaire",
+      "accessoires"
+    ],
+    "tags": [
+      "serre-tête",
+      "happy birthday",
+      "anniversaire",
+      "accessoire"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784917179/lunaria/y2vzgeodgybprq2rvn71.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Serre-tête Bride doré ou argenté",
+    "shortDescription": "Serre-tête « Bride » pour la future mariée, doré ou argenté.",
+    "description": "Un serre-tête « Bride » en finition dorée ou argentée, l'accessoire incontournable de la future mariée pour son enterrement de vie de jeune fille ou sa bridal shower.",
+    "price": 2000,
+    "categories": [
+      "bridal-shower",
+      "mariage",
+      "accessoires"
+    ],
+    "tags": [
+      "serre-tête",
+      "bride",
+      "mariée",
+      "bridal shower",
+      "evjf"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784917194/lunaria/jez3wdcnqjvfcic85wgn.jpg"
+    ],
+    "productType": "STANDARD"
+  },
+  {
+    "name": "Diadème en strass",
+    "shortDescription": "Diadème scintillant pour princesse, mariée ou reine de la fête.",
+    "description": "Un diadème orné de strass scintillants, proposé en plusieurs modèles.\n\nPour une petite princesse le jour de son anniversaire, une future mariée ou la reine de la soirée.",
+    "price": 2500,
+    "categories": [
+      "accessoires",
+      "anniversaire",
+      "mariage"
+    ],
+    "tags": [
+      "diadème",
+      "tiare",
+      "strass",
+      "princesse",
+      "mariée"
+    ],
+    "images": [
+      "https://res.cloudinary.com/oomf7fof/image/upload/v1784924461/lunaria/ma1jo2hryepagxuzai2j.jpg"
+    ],
+    "productType": "STANDARD"
+  }
+]
