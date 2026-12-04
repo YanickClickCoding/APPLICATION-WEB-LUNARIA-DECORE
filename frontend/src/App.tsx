@@ -10,6 +10,7 @@ import ProtectedRoute from '@/components/layout/ProtectedRoute'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import ToastContainer from '@/components/ui/ToastContainer'
 import ChatListener from '@/components/chat/ChatListener'
+import PullToRefresh from '@/components/ui/PullToRefresh'
 import RoleSwitcher from '@/components/layout/RoleSwitcher'
 import TwoFactorReminder from '@/components/layout/TwoFactorReminder'
 import ScrollToTop from '@/components/layout/ScrollToTop'
@@ -24,6 +25,7 @@ const GaleriePage    = lazy(() => import('@/pages/public/GaleriePage'))
 const AboutPage      = lazy(() => import('@/pages/public/AboutPage'))
 const ContactPage    = lazy(() => import('@/pages/public/ContactPage'))
 const FaqPage        = lazy(() => import('@/pages/public/FaqPage'))
+const LegalPage      = lazy(() => import('@/pages/public/LegalPage'))
 const BlogPage       = lazy(() => import('@/pages/public/BlogPage'))
 const BlogPostPage   = lazy(() => import('@/pages/public/BlogPostPage'))
 const AuthPage       = lazy(() => import('@/pages/public/AuthPage'))
@@ -96,6 +98,7 @@ export default function App() {
     <ScrollToTop />
     <ToastContainer />
     <ChatListener />
+    <PullToRefresh />
     <RoleSwitcher />
     <TwoFactorReminder />
     <Suspense fallback={<LoadingSpinner fullScreen />}>
@@ -111,6 +114,9 @@ export default function App() {
           <Route path="/a-propos"       element={<AboutPage />} />
           <Route path="/contact"        element={<ContactPage />} />
           <Route path="/faq"            element={<FaqPage />} />
+          <Route path="/mentions-legales" element={<LegalPage doc="mentions" />} />
+          <Route path="/confidentialite"  element={<LegalPage doc="confidentialite" />} />
+          <Route path="/cgv"              element={<LegalPage doc="cgv" />} />
           <Route path="/blog"           element={<BlogPage />} />
           <Route path="/blog/:slug"     element={<BlogPostPage />} />
           <Route path="/connexion"      element={<AuthPage initialMode="login" />} />

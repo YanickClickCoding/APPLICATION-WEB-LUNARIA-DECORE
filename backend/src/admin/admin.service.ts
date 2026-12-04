@@ -81,12 +81,13 @@ export class AdminService {
       }),
       this.planningModel.countDocuments({ status: 'EN_ATTENTE' }),
       this.planningModel.countDocuments({ status: 'CONFIRME' }),
+      // Messages clients non lus par l'admin : même source que la pastille du
+      // menu (GET /conversations/unread). L'ancien champ `unreadCount` n'est
+      // plus alimenté par la messagerie → la tuile affichait toujours 0.
       this.convModel
-        .aggregate([
-          { $project: { unread: { $objectToArray: '$unreadCount' } } },
-          { $unwind: '$unread' },
-          { $match: { 'unread.v': { $gt: 0 } } },
-          { $count: 'total' },
+        .aggregate<{ total: number }>([
+          { $match: { isArchived: false } },
+          { $group: { _id: null, total: { $sum: '$adminUnread' } } },
         ])
         .then((r) => r[0]?.total ?? 0),
       this.deliveryModel.countDocuments({

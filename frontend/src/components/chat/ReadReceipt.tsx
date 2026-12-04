@@ -1,7 +1,11 @@
 // Accusé de lecture façon WhatsApp, affiché sous les messages qu'ON envoie :
 //   • 'sending'   → petite horloge grise (le message part, pas encore d'ID serveur)
-//   • 'sent'      → double coche GRISE (le serveur l'a, pas encore lu par l'autre)
-//   • 'read'      → double coche BLEUE (le destinataire l'a lu → readBy le contient)
+//   • 'sent'      → UNE coche (le serveur l'a, pas encore lu par l'autre)
+//   • 'read'      → DEUX coches, bleues / blanc plein (le destinataire a ouvert
+//                   la conversation → readBy le contient)
+// Le nombre de coches porte l'information : sur une bulle colorée, une simple
+// différence d'opacité (ancienne version : deux coches dans les deux cas) ne se
+// voyait pas et le client croyait son message lu alors qu'il ne l'était pas.
 // Les coches sont dessinées en SVG (rendu net et identique partout, contrairement
 // aux caractères Unicode ✓✓ qui varient selon la police/plateforme).
 
@@ -15,6 +19,14 @@ function DoubleCheck({ color }: { color: string }) {
     <svg width="16" height="11" viewBox="0 0 18 12" fill="none" aria-hidden="true" style={{ display: 'block' }}>
       <path d="M1 6.5 L4.2 9.7 L9.6 3" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M6.4 6.5 L9.6 9.7 L15 3" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function SingleCheck({ color }: { color: string }) {
+  return (
+    <svg width="16" height="11" viewBox="0 0 18 12" fill="none" aria-hidden="true" style={{ display: 'block' }}>
+      <path d="M4 6.5 L7.2 9.7 L12.6 3" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }
@@ -40,7 +52,7 @@ export default function ReadReceipt({ status, onColor = false }: { status: Statu
     : (status === 'read' ? BLUE : 'var(--muted-2)')
   return (
     <span role="img" aria-label={label} title={label} style={{ display: 'inline-flex', alignItems: 'center' }}>
-      {status === 'sending' ? <Clock color={color} /> : <DoubleCheck color={color} />}
+      {status === 'sending' ? <Clock color={color} /> : status === 'read' ? <DoubleCheck color={color} /> : <SingleCheck color={color} />}
     </span>
   )
 }
