@@ -8,16 +8,19 @@ import '@/styles/legal.css'
  * Pages légales : mentions légales, politique de confidentialité, CGV.
  * Cadre : loi n° 2017-20 portant Code du numérique en République du Bénin.
  *
- * Informations d'immatriculation : à renseigner ici dès qu'elles sont connues.
- * Une valeur vide masque simplement la ligne (rien de « à compléter » n'est
- * jamais affiché au public).
+ * Informations d'immatriculation : issues de l'extrait RCCM et de l'attestation
+ * IFU (seules les données publiques de l'entreprise ; jamais les données
+ * personnelles de l'exploitante). Une valeur vide masque simplement la ligne.
  */
 const LEGAL = {
   tradeName: CONTACT.name,
-  legalForm: '',        // ex. « Entreprise individuelle »
-  publisher: '',        // responsable de la publication (nom et prénom)
-  rccm: '',             // n° RCCM
-  ifu: '',              // n° IFU
+  legalForm: 'Entreprise individuelle (nom commercial LUNARIA)',
+  owner: 'Jeanie TCHANDO',
+  publisher: 'Jeanie TCHANDO',
+  rccm: 'RB/COT/21 A 68670 (Greffe du Tribunal de commerce de Cotonou)',
+  ifu: '0202112657651',
+  // Adresse de l'établissement principal telle que déclarée au RCCM / IFU.
+  seat: 'Ilôt 641, Parcelle C, Maison Isaac Agbodjogbe, Gbégamey Ahito, 11e arrondissement, Cotonou, Bénin',
   updated: '5 décembre 2026',
 }
 
@@ -53,7 +56,9 @@ function Mentions() {
       <dl className="lg-facts">
         <Row label="Nom commercial" value={LEGAL.tradeName} />
         <Row label="Forme" value={LEGAL.legalForm} />
-        <Row label="Adresse" value={CONTACT.address} />
+        <Row label="Exploitante" value={LEGAL.owner} />
+        <Row label="Établissement principal" value={LEGAL.seat} />
+        <Row label="Boutique" value={CONTACT.address} />
         <Row label="Téléphone" value={CONTACT.phones.join(' / ')} />
         <Row label="Email" value={<Mail />} />
         <Row label="RCCM" value={LEGAL.rccm} />
