@@ -53,8 +53,8 @@ const STATIC_PAGES = [
     description: "Mentions légales du site LUNARIA Décoration : éditeur, hébergement, propriété intellectuelle et responsabilité." },
   { path: '/confidentialite', title: 'Politique de confidentialité',
     description: "Comment LUNARIA Décoration collecte, utilise et protège vos données personnelles, et comment exercer vos droits." },
-  { path: '/cgv', title: 'Conditions générales de vente',
-    description: "Conditions générales de vente de LUNARIA Décoration : commandes, prix, paiement, livraison, prestations d'événements et annulation." },
+  { path: '/cgv', title: "Conditions générales d'utilisation et de vente",
+    description: "Conditions d'utilisation du site et conditions de vente de LUNARIA Décoration : compte, commandes, prix, paiement, livraison, prestations d'événements, annulation et réclamations." },
   { path: '/contact', title: 'Contact',
     description: "Contactez LUNARIA Décoration à Cotonou pour vos projets de décoration d'événements. Devis, questions et rendez-vous." },
 ]
