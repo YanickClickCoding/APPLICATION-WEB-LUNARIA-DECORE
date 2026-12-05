@@ -10,6 +10,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import { clickable } from '@/hooks/useClickable'
 import { useDebounce } from '@/hooks/useDebounce'
 import Pagination from '@/components/admin/Pagination'
+import { adminName } from '@/utils/displayName'
 
 // Part minimale versée pour réserver (doit rester alignée avec le backend).
 const DEPOSIT_RATE = 0.3
@@ -303,7 +304,7 @@ export default function AdminPlanning() {
         ) : rows.map((p, i) => (
           <div key={p._id} {...clickable(() => navigate(`/admin/planification/${p._id}`), `Planning ${p.planningNumber}`)} style={{ display: 'grid', gridTemplateColumns: '135px 1fr 150px 150px 190px 130px 32px', alignItems: 'center', padding: '15px 24px', borderBottom: i < rows.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14, cursor: 'pointer' }}>
             <span className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>{p.planningNumber}</span>
-            <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.client?.firstName} {p.client?.lastName?.[0]}.</span>
+            <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{adminName(p.client)}</span>
             <span style={{ color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.eventType}</span>
             <span style={{ fontSize: 13, lineHeight: 1.35 }}>
               {fmtDate(p.eventDate)}

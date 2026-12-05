@@ -10,6 +10,7 @@ import type { Order, OrderStatus } from '@/types'
 import { clickable } from '@/hooks/useClickable'
 import { useDebounce } from '@/hooks/useDebounce'
 import Pagination from '@/components/admin/Pagination'
+import { adminName } from '@/utils/displayName'
 
 const fmt = (n: number) => (n ?? 0).toLocaleString('fr-FR') + ' F'
 
@@ -282,7 +283,7 @@ export default function AdminOrders() {
           <div key={o._id} {...clickable(() => navigate(`/admin/commandes/${o._id}`), `Commande ${o.orderNumber}`)} style={{ display: 'grid', gridTemplateColumns: '140px 130px 160px minmax(200px, 1fr) 120px 130px', alignItems: 'center', padding: '14px 24px', borderBottom: i < orders.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 14, cursor: 'pointer' }}>
             <span className="mono" style={{ fontSize: 12.5, color: 'var(--muted)' }}>{o.orderNumber}</span>
             <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>{fmtDate(o.createdAt)}</span>
-            <span style={{ fontWeight: 600 }}>{o.client?.firstName} {o.client?.lastName?.[0]}.</span>
+            <span style={{ fontWeight: 600 }}>{adminName(o.client)}</span>
             <span style={{ color: 'var(--muted)' }}>{o.items?.[0]?.name}{o.items?.length > 1 ? ` +${o.items.length - 1}` : ''}</span>
             <span style={{ fontWeight: 700 }}>{fmt(o.total)}</span>
             <span className="tag" style={{ background: 'var(--ivory-2)', color: STATUS_COLORS[o.status] ?? 'var(--muted)', fontWeight: 700, justifySelf: 'start' }}>● {STATUS_LABELS[o.status] ?? o.status}</span>

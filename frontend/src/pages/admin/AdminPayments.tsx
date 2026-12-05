@@ -6,6 +6,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import { useToastStore } from '@/stores/useToastStore'
 import Pagination from '@/components/admin/Pagination'
 import type { Payment, User } from '@/types'
+import { adminName } from '@/utils/displayName'
 
 const fmt = (n: number) => {
   if (n >= 1_000_000) return (n / 1_000_000).toFixed(1).replace('.0', '') + ' M F'
@@ -133,7 +134,7 @@ export default function AdminPayments() {
           <div key={p._id} style={{ display: 'grid', gridTemplateColumns: '90px 150px 160px 110px 90px 130px 120px 150px', alignItems: 'center', padding: '14px 24px', borderBottom: i < rows.length - 1 ? '1px solid var(--line-2)' : 'none', fontSize: 13.5 }}>
             <span style={{ color: 'var(--muted)' }}>{fmtDate(p.createdAt)}</span>
             <span className="mono" style={{ fontSize: 12.5, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.order?.orderNumber ?? '—'}</span>
-            <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.client ? `${p.client.firstName} ${p.client.lastName?.[0] ?? ''}.` : '—'}</span>
+            <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{adminName(p.client)}</span>
             <span>
               {p.method === 'CASH' ? (
                 <span className="tag" style={{ background: '#fff4e0', color: '#8a5a10', fontWeight: 700 }}>Espèces</span>

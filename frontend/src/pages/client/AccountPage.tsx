@@ -9,6 +9,7 @@ import api from '@/services/api'
 import type { Order } from '@/types'
 import GuestAccountCard from '@/components/account/GuestAccountCard'
 import { useGuardedLogout } from '@/hooks/useGuardedLogout'
+import { shortName } from '@/utils/displayName'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
 
@@ -51,7 +52,7 @@ export function AccountSidebar() {
           {user?.firstName?.[0]?.toUpperCase() ?? 'C'}
         </div>
         <div>
-          <div className="serif" style={{ fontSize: 20, fontWeight: 600 }}>{user?.firstName} {user?.lastName?.[0]}.</div>
+          <div className="serif" style={{ fontSize: 20, fontWeight: 600 }}>{shortName(user)}</div>
           <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{user?.phone}</div>
         </div>
       </div>

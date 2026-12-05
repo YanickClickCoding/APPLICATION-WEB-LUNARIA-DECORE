@@ -8,6 +8,7 @@ import { clickable } from '@/hooks/useClickable'
 import RevenueTrendChart from '@/components/admin/RevenueTrendChart'
 import { useChatStore } from '@/stores/useChatStore'
 import '@/styles/admin-dashboard.css'
+import { adminName } from '@/utils/displayName'
 
 /** Montant complet (tableau) : « 21 000 F ». */
 const fmtFull = (n: number) => (n ?? 0).toLocaleString('fr-FR') + ' F'
@@ -188,7 +189,7 @@ export default function AdminDashboard() {
               <span className="db-ref">{o.orderNumber}</span>
               <span className="db-client">
                 <span className="db-avatar" aria-hidden="true">{(o.client?.firstName?.[0] ?? '?').toUpperCase()}</span>
-                <span className="db-ellipsis">{o.client?.firstName} {o.client?.lastName?.[0]}.</span>
+                <span className="db-ellipsis">{adminName(o.client)}</span>
               </span>
               <span className="db-ellipsis" style={{ color: 'var(--muted)' }}>{o.items?.[0]?.name}{o.items?.length > 1 ? ` +${o.items.length - 1}` : ''}</span>
               <span className="db-num" style={{ fontWeight: 700 }}>{fmtFull(o.total)}</span>

@@ -6,6 +6,7 @@ import Pagination from '@/components/admin/Pagination'
 import Receipt from '@/components/receipt/Receipt'
 import { billingService } from '@/services/billing.service'
 import type { Order } from '@/types'
+import { adminName } from '@/utils/displayName'
 
 const fmt = (n: number) => (Math.round(n) || 0).toLocaleString('fr-FR') + ' F'
 const fmtDate = (d?: string) =>
@@ -132,7 +133,7 @@ export default function AdminBilling() {
               <span style={{ color: 'var(--muted)' }}>{fmtDate(o.createdAt)}</span>
               <span className="mono" style={{ fontSize: 12.5, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.orderNumber}</span>
               <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {o.client ? `${o.client.firstName} ${o.client.lastName?.[0] ?? ''}.` : '—'}
+                {adminName(o.client)}
               </span>
               <span style={{ whiteSpace: 'nowrap' }}>{fmt(revenue)}</span>
               <span style={{ color: 'var(--muted)', whiteSpace: 'nowrap' }}>{fmt(o.totalCost ?? 0)}</span>
