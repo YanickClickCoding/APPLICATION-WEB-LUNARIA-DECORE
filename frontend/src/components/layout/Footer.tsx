@@ -26,6 +26,12 @@ const HELP_LINKS: { label: string; to: string }[] = [
   { label: 'Contact', to: '/contact' },
 ]
 
+const LEGAL_LINKS: { label: string; to: string }[] = [
+  { label: 'Mentions légales', to: '/mentions-legales' },
+  { label: 'Confidentialité', to: '/confidentialite' },
+  { label: 'Conditions générales', to: '/cgv' },
+]
+
 export default function Footer() {
   return (
     <footer className="lun-footer">
@@ -91,7 +97,12 @@ export default function Footer() {
 
       <div className="lun-footer-rule" />
       <div className="lun-footer-bottom">
-        <span>© {new Date().getFullYear()} LUNARIA Décoration · Cotonou, Bénin</span>
+        <div className="lun-footer-legal">
+          <span>© {new Date().getFullYear()} LUNARIA Décoration · Cotonou, Bénin</span>
+          <nav className="lun-footer-legal-links" aria-label="Informations légales">
+            {LEGAL_LINKS.map((l) => <Link key={l.to} to={l.to}>{l.label}</Link>)}
+          </nav>
+        </div>
         <span className="lun-footer-secure">
           <Icon name="shield" size={14} /> Paiement sécurisé · MTN MoMo, Moov Money, Celtiis Cash
         </span>
