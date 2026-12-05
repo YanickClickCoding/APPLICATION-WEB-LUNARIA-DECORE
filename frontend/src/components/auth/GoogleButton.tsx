@@ -87,28 +87,38 @@ export default function GoogleButton({ mode = 'login', text = 'continue_with', o
   }
   useEffect(() => { submitRef.current = submit })
 
+  // 1) Récupérer l'ID client (le conteneur n'est rendu qu'une fois connu).
   useEffect(() => {
     let alive = true
-    getClientId().then((id) => {
-      if (!alive || !id) return
-      setClientId(id)
-      loadGsi().then(() => {
-        const gid = window.google?.accounts?.id
-        if (!alive || !gid || !holder.current) return
-        gid.initialize({
-          client_id: id,
-          callback: (r) => { if (r.credential) submitRef.current(r.credential) },
-          context: mode === 'link' ? 'use' : 'signin',
-        })
-        const width = Math.min(400, Math.max(220, holder.current.offsetWidth || 320))
-        gid.renderButton(holder.current, {
-          type: 'standard', theme: 'outline', size: 'large', shape: 'pill',
-          text, logo_alignment: 'center', width, locale: 'fr',
-        })
-      }).catch(() => {})
-    })
+    getClientId().then((id) => { if (alive && id) setClientId(id) })
     return () => { alive = false }
-  }, [mode, text])
+  }, [])
+
+  // 2) Dessiner le bouton APRÈS le rendu du conteneur. Ne pas le faire dans
+  //    l'étape 1 : quand le script Google est déjà chargé (navigation interne,
+  //    2e visite), loadGsi() se résout avant que React ait affiché le
+  //    conteneur, holder.current est null et le bouton n'apparaît jamais.
+  useEffect(() => {
+    if (!clientId) return
+    let alive = true
+    loadGsi().then(() => {
+      const gid = window.google?.accounts?.id
+      const el = holder.current
+      if (!alive || !gid || !el) return
+      gid.initialize({
+        client_id: clientId,
+        callback: (r) => { if (r.credential) submitRef.current(r.credential) },
+        context: mode === 'link' ? 'use' : 'signin',
+      })
+      el.replaceChildren()
+      const width = Math.min(400, Math.max(220, el.offsetWidth || 320))
+      gid.renderButton(el, {
+        type: 'standard', theme: 'outline', size: 'large', shape: 'pill',
+        text, logo_alignment: 'center', width, locale: 'fr',
+      })
+    }).catch(() => {})
+    return () => { alive = false }
+  }, [clientId, mode, text])
 
   if (!clientId) return null
 
