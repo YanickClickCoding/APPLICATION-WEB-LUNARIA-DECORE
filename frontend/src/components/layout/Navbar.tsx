@@ -9,6 +9,7 @@ import { useChatStore } from '@/stores/useChatStore'
 import { useNotificationsStore } from '@/stores/useNotificationsStore'
 import NotificationBell from '@/components/notifications/NotificationBell'
 import api from '@/services/api'
+import { useGuardedLogout } from '@/hooks/useGuardedLogout'
 
 interface NavChild { label: string; to: string }
 interface NavItem { label: string; to?: string; children?: NavChild[] }
@@ -53,7 +54,9 @@ export default function Navbar({ dark = false }: NavbarProps) {
   const [openMenu, setOpenMenu] = useState<string | null>(null)
   // Section repliée ouverte dans le tiroir mobile (Services / À propos), façon admin.
   const [openMobileGroup, setOpenMobileGroup] = useState<string | null>(null)
-  const { isAuthenticated, user, logout } = useAuthStore()
+  const { isAuthenticated, user } = useAuthStore()
+  // Déconnexion : un invité est averti qu'il perdra l'accès à ses commandes.
+  const { requestLogout, logoutDialog } = useGuardedLogout()
   const { itemCount, openCart } = useCartStore()
   const { unreadTotal, setUnreadTotal } = useChatStore()
   const notifUnread = useNotificationsStore((s) => s.unread)
@@ -323,7 +326,7 @@ export default function Navbar({ dark = false }: NavbarProps) {
               ) : user?.role === 'ADMIN' ? (
                 <button onClick={() => { setMenuOpen(false); navigate('/admin') }} className="btn btn-dark" style={{ width: '100%' }}>Admin</button>
               ) : (
-                <button onClick={() => { setMenuOpen(false); logout(); navigate('/') }}
+                <button onClick={() => { setMenuOpen(false); requestLogout() }}
                   className="btn btn-ghost" style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, color: 'var(--coral-deep)' }}>
                   <Icon name="logout" size={17} color="var(--coral-deep)" /> Déconnexion
                 </button>
@@ -333,6 +336,7 @@ export default function Navbar({ dark = false }: NavbarProps) {
         </>,
         document.body,
       )}
+      {logoutDialog}
     </header>
   )
 }

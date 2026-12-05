@@ -13,6 +13,8 @@ export interface User {
   favorites: string[]
   createdAt: string
   twoFactorEnabled?: boolean
+  /** Compte créé à la commande sans inscription (pas d'email ni de mot de passe). */
+  isGuest?: boolean
 }
 
 export interface Address {

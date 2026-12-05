@@ -6,6 +6,7 @@ import PaymentMethods from '@/components/ui/PaymentMethods'
 import { paymentsService } from '@/services/payments.service'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { loadKkiapay, type KkiapaySuccessResponse } from '@/lib/kkiapay'
+import GuestAccountCard from '@/components/account/GuestAccountCard'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
 type UI = 'processing' | 'widget' | 'verifying' | 'success' | 'failed'
@@ -151,6 +152,8 @@ export default function PaymentPage() {
               ) : (
                 <Link to="/compte/commandes" className="btn btn-primary btn-lg" style={{ width: '100%', marginTop: 20 }}>Voir mes commandes</Link>
               )}
+              {/* Commande sans compte : le moment idéal pour le finaliser. */}
+              <GuestAccountCard compact style={{ marginTop: 20 }} />
             </div>
           )}
           {status === 'failed' && (

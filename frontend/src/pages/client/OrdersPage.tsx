@@ -5,6 +5,7 @@ import Icon from '@/components/ui/Icon'
 import { ordersService } from '@/services/orders.service'
 import { reviewsService } from '@/services/reviews.service'
 import { AccountSidebar } from './AccountPage'
+import GuestAccountCard from '@/components/account/GuestAccountCard'
 import type { Order } from '@/types'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import { paginationRange } from '@/utils/pagination'
@@ -65,6 +66,8 @@ export default function OrdersPage() {
             <Icon name="cart" size={16} color="#fff" /> Aller en boutique
           </button>
         </div>
+        {/* Commande sans compte : invitation à finaliser (rien pour un compte complet). */}
+        <GuestAccountCard style={{ marginBottom: 24 }} />
         {isLoading ? <LoadingSpinner /> : orders.length === 0 ? (
           <div className="card" style={{ padding: 48, textAlign: 'center' }}>
             <p style={{ color: 'var(--muted)', marginBottom: 16 }}>Aucune commande.</p>

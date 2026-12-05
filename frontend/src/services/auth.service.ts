@@ -12,6 +12,15 @@ export const authService = {
 
   me: () => api.get<User>('/auth/me'),
 
+  // ── Commande sans compte ───────────────────────────────────────────────
+  // Crée un compte invité (nom + téléphone) et ouvre sa session.
+  guest: (dto: { firstName: string; lastName: string; phone: string }) =>
+    api.post<{ user: User; tokens: AuthTokens }>('/auth/guest', dto),
+
+  // Invité → compte complet (email + mot de passe), commandes conservées.
+  completeGuest: (dto: { email: string; password: string }) =>
+    api.post<{ user: User }>('/auth/guest/complete', dto),
+
   logout: () => api.post('/auth/logout'),
 
   // ── Double authentification (Google Authenticator / TOTP) ──────────────

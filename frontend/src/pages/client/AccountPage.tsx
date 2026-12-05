@@ -7,6 +7,8 @@ import { useChatStore } from '@/stores/useChatStore'
 import { ordersService } from '@/services/orders.service'
 import api from '@/services/api'
 import type { Order } from '@/types'
+import GuestAccountCard from '@/components/account/GuestAccountCard'
+import { useGuardedLogout } from '@/hooks/useGuardedLogout'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
 
@@ -28,9 +30,9 @@ const MENU: [string, string, string][] = [
 ]
 
 export function AccountSidebar() {
-  const { user, logout } = useAuthStore()
+  const { user } = useAuthStore()
   const { pathname } = useLocation()
-  const navigate = useNavigate()
+  const { requestLogout, logoutDialog } = useGuardedLogout()
   const { unreadTotal, setUnreadTotal } = useChatStore()
 
   // Recharge le total de messages non lus (pastille sur « Messages »).
@@ -68,12 +70,13 @@ export function AccountSidebar() {
           </Link>
         )
       })}
-      <button onClick={() => { logout(); navigate('/') }}
+      <button onClick={requestLogout}
         style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', padding: '12px 16px', borderRadius: 'var(--r-sm)',
           background: 'transparent', border: '1px solid transparent', cursor: 'pointer',
           fontSize: 14.5, fontWeight: 500, color: 'var(--muted)', marginTop: 12 }}>
         <Icon name="logout" size={18} color="var(--muted)" /> Déconnexion
       </button>
+      {logoutDialog}
     </div>
   )
 }
@@ -99,6 +102,9 @@ export default function AccountPage() {
             <Icon name="cart" size={16} color="#fff" /> Aller en boutique
           </button>
         </div>
+
+        {/* Commande passée sans compte : invitation à le finaliser. */}
+        <GuestAccountCard style={{ marginBottom: 24 }} />
 
         {recent.length === 0 ? (
           <div className="card" style={{ padding: 48, textAlign: 'center' }}>

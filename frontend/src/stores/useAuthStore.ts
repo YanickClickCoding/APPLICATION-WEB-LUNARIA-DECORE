@@ -10,7 +10,12 @@ interface AuthState {
   accessToken: string | null
   refreshToken: string | null
   isAuthenticated: boolean
-  setAuth: (user: User, accessToken: string, refreshToken: string) => void
+  /**
+   * `mergeCart: false` : n'envoie pas le panier local au serveur (commande
+   * invitée : le panier est commandé dans la foulée puis vidé — une fusion
+   * asynchrone risquerait de le faire réapparaître après la commande).
+   */
+  setAuth: (user: User, accessToken: string, refreshToken: string, opts?: { mergeCart?: boolean }) => void
   setUser: (user: User) => void
   /** Re-synchronise le profil depuis le serveur (avatar, nom… modifiés ailleurs). */
   refreshUser: () => Promise<void>
@@ -25,12 +30,13 @@ export const useAuthStore = create<AuthState>()(
       refreshToken: null,
       isAuthenticated: false,
 
-      setAuth: (user, accessToken, refreshToken) => {
+      setAuth: (user, accessToken, refreshToken, opts) => {
         localStorage.setItem('accessToken', accessToken)
         localStorage.setItem('refreshToken', refreshToken)
         // Capture le panier invité avant de basculer en mode connecté
         const guestItems = useCartStore.getState().items
         set({ user, accessToken, refreshToken, isAuthenticated: true })
+        if (opts?.mergeCart === false) return
         // Fusionne le panier invité dans celui du compte, puis réhydrate depuis le serveur.
         // (le token est déjà en localStorage : l'intercepteur API l'enverra)
         cartService

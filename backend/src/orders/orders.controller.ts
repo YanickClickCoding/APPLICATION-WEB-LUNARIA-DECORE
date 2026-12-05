@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Param,
   Patch,
@@ -9,6 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { OrdersService } from './orders.service';
+import { GUEST_PROMO_MESSAGE } from '../promos/promos.controller';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -23,6 +25,8 @@ export class OrdersController {
 
   @Post()
   create(@CurrentUser() user: UserDocument, @Body() dto: CreateOrderDto) {
+    if (user.isGuest && dto.promoCode)
+      throw new ForbiddenException(GUEST_PROMO_MESSAGE);
     return this.ordersService.create(String(user._id), dto);
   }
 

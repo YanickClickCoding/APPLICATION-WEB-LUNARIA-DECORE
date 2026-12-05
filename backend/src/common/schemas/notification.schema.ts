@@ -18,6 +18,8 @@ export class Notification {
       'PLANNING_CONFIRME',
       'NOUVEAU_MESSAGE',
       'LIVRAISON_EN_ROUTE',
+      // Commande en ligne non payée sous 2 h, annulée automatiquement.
+      'COMMANDE_EXPIREE',
       // ── Événements destinés à l'ADMIN ──
       'NOUVELLE_COMMANDE',
       'NOUVEAU_PAIEMENT',
@@ -28,6 +30,14 @@ export class Notification {
       // Bénéfice/perte réalisé sur une vente encaissée (renvoie vers la
       // facture de la commande dans Ventes → Facturation).
       'BENEFICE_VENTE',
+      // Espèces à encaisser, demande d'événement modifiée par le client :
+      // déjà émis par le code mais absents de cette liste → la validation
+      // Mongoose les rejetait et la notification était perdue en silence.
+      'PAIEMENT_CASH_A_ENCAISSER',
+      'PLANIFICATION_MAJ',
+      // Paiement reçu sur une commande annulée faute de paiement, sans stock
+      // suffisant pour la réactiver : à servir autrement ou à rembourser.
+      'PAIEMENT_COMMANDE_ANNULEE',
     ],
   })
   type: string;

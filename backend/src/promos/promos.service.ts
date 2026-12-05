@@ -4,7 +4,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import type { ClientSession } from 'mongoose';
 import { PromoCode, PromoCodeDocument } from '../common/schemas/promo.schema';
 
@@ -73,6 +73,24 @@ export class PromosService {
     // 0 document modifié = la course a été perdue (quota épuisé entre-temps ou
     // code déjà consommé par ce client).
     return res.modifiedCount > 0;
+  }
+
+  /**
+   * Rend l'usage d'un code quand la commande qui l'avait consommé est annulée
+   * (par le client, l'admin ou l'expiration automatique d'une commande non
+   * payée) : le client peut le réutiliser et le quota retrouve une place.
+   * Le filtre sur `usedBy` garantit qu'on ne décrémente qu'une seule fois.
+   */
+  async release(code: string, userId: string, session?: ClientSession) {
+    const ids = [
+      userId,
+      ...(Types.ObjectId.isValid(userId) ? [new Types.ObjectId(userId)] : []),
+    ];
+    await this.promoModel.updateOne(
+      { code: code.toUpperCase(), usedBy: { $in: ids }, usedCount: { $gt: 0 } },
+      { $inc: { usedCount: -1 }, $pull: { usedBy: { $in: ids } } },
+      { session },
+    );
   }
 
   // Valider un code promo lors du checkout

@@ -18,11 +18,13 @@ export default function TwoFactorReminder() {
   const navigate = useNavigate()
   const [dismissed, setDismissed] = useState(false)
 
-  // Uniquement pour un client connecté sans 2FA. Jamais pour l'admin.
+  // Uniquement pour un client connecté sans 2FA. Jamais pour l'admin, ni pour
+  // un invité (pas de mot de passe : il doit d'abord finaliser son compte).
   const show =
     isAuthenticated &&
     !!user &&
     user.role !== 'ADMIN' &&
+    !user.isGuest &&
     !user.twoFactorEnabled &&
     !dismissed
 

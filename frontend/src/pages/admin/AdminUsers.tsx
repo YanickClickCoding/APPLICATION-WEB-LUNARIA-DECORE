@@ -141,7 +141,10 @@ export default function AdminUsers() {
                 </div>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 600 }}>{u.firstName} {u.lastName}</div>
-                  {u.isVerified && <div style={{ fontSize: 11.5, color: '#2c9c5e' }}>✓ Vérifié</div>}
+                  {/* Client ayant commandé sans créer de compte (pas d'email ni de mot de passe). */}
+                  {u.isGuest
+                    ? <div style={{ fontSize: 11.5, color: 'var(--muted)', fontWeight: 600 }}>Sans compte</div>
+                    : u.isVerified && <div style={{ fontSize: 11.5, color: '#2c9c5e' }}>✓ Vérifié</div>}
                 </div>
               </div>
               <div style={{ minWidth: 0 }}>

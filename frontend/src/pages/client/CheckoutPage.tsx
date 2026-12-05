@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import PhoneInput from '@/components/ui/PhoneInput'
 import DeliveryZonePicker from '@/components/checkout/DeliveryZonePicker'
@@ -10,6 +10,7 @@ import { useToastStore } from '@/stores/useToastStore'
 import { ordersService } from '@/services/orders.service'
 import { isItemUnavailable } from '@/utils/cartAvailability'
 import { paymentsService } from '@/services/payments.service'
+import { authService } from '@/services/auth.service'
 import { promosService, type PromoValidation } from '@/services/promos.service'
 // QR d'encaissement espèces — DÉSACTIVÉ (à réactiver plus tard).
 // import CashQRModal from '@/components/payment/CashQRModal'
@@ -35,9 +36,16 @@ const STEPS = ['Livraison', 'Moyen de paiement', 'Récapitulatif']
 
 export default function CheckoutPage() {
   const { items, total, clear } = useCartStore()
-  const { user } = useAuthStore()
+  const { user, isAuthenticated, setAuth } = useAuthStore()
   const toast = useToastStore()
   const navigate = useNavigate()
+  // Commande SANS compte : visiteur non connecté (le compte invité sera créé à
+  // la validation) ou invité déjà créé lors d'une commande précédente. Dans ce
+  // cas : paiement en ligne uniquement et pas de code promo (règles serveur).
+  const anonymous = !isAuthenticated
+  const guestFlow = anonymous || !!user?.isGuest
+  const [ident, setIdent] = useState({ firstName: '', lastName: '' })
+  const [identError, setIdentError] = useState<string | null>(null)
 
   const [step, setStep] = useState(0)
   const [deliveryType, setDeliveryType] = useState('DOMICILE')
@@ -150,7 +158,24 @@ export default function CheckoutPage() {
   }
 
   // Étape 0 → 1 : bloque si une zone est requise mais non choisie.
+  // Coordonnées d'un visiteur sans compte : prénom, nom et téléphone valides.
+  const cleanPhone = phone.replace(/\s/g, '')
+  const identValid = () => {
+    if (!anonymous) return true
+    if (!ident.firstName.trim() || !ident.lastName.trim()) {
+      setIdentError('Indiquez votre prénom et votre nom.')
+      return false
+    }
+    if (!/^\+?[0-9]{8,15}$/.test(cleanPhone)) {
+      setIdentError('Indiquez un numéro de téléphone valide (pour la livraison et le suivi).')
+      return false
+    }
+    setIdentError(null)
+    return true
+  }
+
   const goToPayment = () => {
+    if (!identValid()) return
     if (needsZone && !zone) {
       setZoneError('Veuillez sélectionner votre zone de livraison.')
       return
@@ -160,6 +185,7 @@ export default function CheckoutPage() {
   }
 
   const placeOrder = async () => {
+    if (!identValid()) { setStep(0); return }
     if (needsZone && !zone) {
       setStep(0)
       setZoneError('Veuillez sélectionner votre zone de livraison.')
@@ -167,8 +193,33 @@ export default function CheckoutPage() {
     }
     setLoading(true)
     try {
+      // Sans compte : on crée d'abord le compte invité (prénom, nom, téléphone)
+      // et on ouvre sa session ; la commande et le paiement suivent ensuite le
+      // parcours normal. Le panier local n'est PAS fusionné côté serveur : il
+      // est commandé juste après puis vidé.
+      if (anonymous) {
+        try {
+          const { data } = await authService.guest({
+            firstName: ident.firstName.trim(),
+            lastName: ident.lastName.trim(),
+            phone: cleanPhone,
+          })
+          setAuth(data.user, data.tokens.accessToken, data.tokens.refreshToken, { mergeCart: false })
+        } catch (err) {
+          const status = (err as { response?: { status?: number } })?.response?.status
+          const msg = (err as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message
+          setStep(0)
+          setIdentError(
+            status === 409
+              ? 'Un compte existe déjà avec ce numéro : connectez-vous pour commander (votre panier est conservé).'
+              : (Array.isArray(msg) ? msg[0] : msg) || 'Impossible d’enregistrer vos coordonnées. Réessayez.',
+          )
+          return
+        }
+      }
+      const fullName = anonymous ? `${ident.firstName.trim()} ${ident.lastName.trim()}` : addr.fullName
       const { data: order } = await ordersService.create({
-        deliveryAddress: { ...addr, quartier: zone?.name ?? '', phone },
+        deliveryAddress: { ...addr, fullName, quartier: zone?.name ?? '', phone },
         deliveryType,
         deliveryZoneId: zone?._id,
         // On n'envoie QUE l'identifiant + la quantité : le backend re-résout
@@ -190,7 +241,7 @@ export default function CheckoutPage() {
       clear()
       // On repart du montant renvoyé par le backend (source de vérité).
       const amount = order.total ?? grand
-      if (payMode === 'CASH') {
+      if (payMode === 'CASH' && !guestFlow) {
         // Paiement en espèces : trace CASH en attente ; l'admin confirmera
         // l'encaissement via « Marquer encaissé » (/admin/paiements). La commande
         // reste « à régler » et ne peut passer à LIVRÉ qu'après confirmation.
@@ -237,6 +288,23 @@ export default function CheckoutPage() {
         <div style={{ flex: 1.5 }}>
           {step === 0 && (
             <>
+              {anonymous && (
+                <div className="card" style={{ padding: 22, border: '1px solid var(--line-2)', marginBottom: 28 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap', marginBottom: 6 }}>
+                    <h2 className="serif" style={{ fontSize: 24, fontWeight: 600, margin: 0 }}>Vos coordonnées</h2>
+                    <Link to="/connexion?next=%2Fcommande" style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--coral-deep)' }}>Déjà client ? Se connecter</Link>
+                  </div>
+                  <p style={{ fontSize: 13, color: 'var(--muted)', margin: '0 0 16px', lineHeight: 1.5 }}>
+                    Pas besoin de créer un compte pour commander. Vous pourrez le finaliser après le paiement pour suivre vos commandes partout.
+                  </p>
+                  <div className="lun-co-ident" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                    <div><label style={lbl} htmlFor="co-first">Prénom</label><input id="co-first" className="field" autoComplete="given-name" spellCheck={false} value={ident.firstName} onChange={(e) => { setIdent((v) => ({ ...v, firstName: e.target.value })); setIdentError(null) }} /></div>
+                    <div><label style={lbl} htmlFor="co-last">Nom</label><input id="co-last" className="field" autoComplete="family-name" spellCheck={false} value={ident.lastName} onChange={(e) => { setIdent((v) => ({ ...v, lastName: e.target.value })); setIdentError(null) }} /></div>
+                    <div style={{ gridColumn: '1 / -1' }}><label style={lbl}>Téléphone (MTN / Moov)</label><PhoneInput value={phone} onChange={(v) => { setPhone(v); setIdentError(null) }} required /></div>
+                  </div>
+                  {identError && <p role="alert" style={{ margin: '12px 0 0', fontSize: 13, color: 'var(--coral-deep)' }}>{identError}</p>}
+                </div>
+              )}
               <h2 className="serif" style={{ fontSize: 28, fontWeight: 600, margin: '0 0 18px' }}>Mode de livraison</h2>
               <div className="lun-co-modes" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 14, marginBottom: 32 }}>
                 {DELIVERY_TYPES.map(([ic, t, val, p]) => {
@@ -253,10 +321,13 @@ export default function CheckoutPage() {
               {needsZone && (
                 <>
                   <h2 className="serif" style={{ fontSize: 28, fontWeight: 600, margin: '0 0 18px' }}>Adresse de livraison</h2>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
-                    <div><label style={lbl}>Nom complet</label><input className="field" spellCheck={false} autoComplete="name" value={addr.fullName} onChange={(e) => set('fullName', e.target.value)} /></div>
-                    <div><label style={lbl}>Téléphone</label><PhoneInput value={phone} onChange={setPhone} /></div>
-                  </div>
+                  {/* Sans compte, nom et téléphone viennent de « Vos coordonnées ». */}
+                  {!anonymous && (
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
+                      <div><label style={lbl}>Nom complet</label><input className="field" spellCheck={false} autoComplete="name" value={addr.fullName} onChange={(e) => set('fullName', e.target.value)} /></div>
+                      <div><label style={lbl}>Téléphone</label><PhoneInput value={phone} onChange={setPhone} /></div>
+                    </div>
+                  )}
                   <div style={{ marginBottom: 16 }}>
                     <label style={lbl}>Zone de livraison</label>
                     <DeliveryZonePicker value={zone} onChange={(z) => { setZone(z); if (z) setZoneError(null) }} error={zoneError} />
@@ -313,10 +384,10 @@ export default function CheckoutPage() {
             <>
               <h2 className="serif" style={{ fontSize: 28, fontWeight: 600, margin: '0 0 18px' }}>Récapitulatif</h2>
               <div className="card" style={{ padding: 24 }}>
-                {addr.fullName && (
+                {(anonymous ? `${ident.firstName} ${ident.lastName}`.trim() : addr.fullName) && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 12 }}>
                     <span style={{ color: 'var(--muted)' }}>Nom</span>
-                    <span style={{ fontWeight: 600 }}>{addr.fullName}</span>
+                    <span style={{ fontWeight: 600 }}>{anonymous ? `${ident.firstName} ${ident.lastName}`.trim() : addr.fullName}</span>
                   </div>
                 )}
                 {phone && (
@@ -348,7 +419,7 @@ export default function CheckoutPage() {
                     {([
                       ['ONLINE', 'card', 'Payer en ligne', 'Mobile Money ou carte · immédiat et sécurisé'],
                       ['CASH', 'truck', 'Payer en espèces', 'À la livraison ou à la boutique'],
-                    ] as const).map(([mode, ic, title, sub]) => {
+                    ] as const).filter(([mode]) => !(guestFlow && mode === 'CASH')).map(([mode, ic, title, sub]) => {
                       const on = payMode === mode
                       return (
                         <button key={mode} type="button" onClick={() => setPayMode(mode)}
@@ -368,7 +439,12 @@ export default function CheckoutPage() {
                   </div>
                 </div>
 
-                {payMode === 'ONLINE' && (
+                {guestFlow && (
+                  <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: '10px 0 0', lineHeight: 1.5 }}>
+                    Le paiement en espèces est réservé aux clients ayant un compte. <Link to="/connexion?next=%2Fcommande" style={{ color: 'var(--coral-deep)', fontWeight: 600 }}>Se connecter</Link>
+                  </p>
+                )}
+                {(payMode === 'ONLINE' || guestFlow) && (
                   <div style={{ borderTop: '1px solid var(--line)', marginTop: 14, paddingTop: 14 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700, color: '#1a7a43', marginBottom: 10 }}>
                       <Icon name="shield" size={15} color="#3ec47a" /> Paiement sécurisé
@@ -378,14 +454,14 @@ export default function CheckoutPage() {
                 )}
               </div>
               <p style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 12, lineHeight: 1.5 }}>
-                {payMode === 'ONLINE'
+                {payMode === 'ONLINE' || guestFlow
                   ? <>En cliquant sur « Payer », une fenêtre sécurisée s'ouvrira pour régler votre commande. Elle reste <strong>en attente</strong> tant que le paiement n'est pas confirmé.</>
                   : <>Votre commande sera enregistrée et réglée <strong>en espèces</strong> à la livraison ou en boutique. Elle reste <strong>en attente</strong> jusqu'à l'encaissement.</>}
               </p>
               <div className="lun-co-actions" style={{ display: 'flex', gap: 12, marginTop: 16 }}>
                 <button onClick={() => setStep(1)} className="btn btn-ghost btn-lg">Retour</button>
                 <button onClick={placeOrder} disabled={loading} className="btn btn-primary btn-lg" style={{ flex: 1 }}>
-                  {loading ? 'Enregistrement…' : payMode === 'ONLINE' ? `Payer ${fmt(grand)}` : `Commander (${fmt(grand)} en espèces)`}
+                  {loading ? 'Enregistrement…' : payMode === 'ONLINE' || guestFlow ? `Payer ${fmt(grand)}` : `Commander (${fmt(grand)} en espèces)`}
                 </button>
               </div>
             </>
@@ -407,7 +483,13 @@ export default function CheckoutPage() {
 
           {/* ─── Code promo ─── */}
           <div style={{ borderTop: '1px solid var(--line-2)', marginTop: 14, paddingTop: 14 }}>
-            {promo ? (
+            {guestFlow ? (
+              // Codes promo : un usage par COMPTE (règle serveur) — sans compte,
+              // la limite serait contournable.
+              <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)', lineHeight: 1.5 }}>
+                Un code promo ? <Link to="/connexion?next=%2Fcommande" style={{ color: 'var(--coral-deep)', fontWeight: 600 }}>Connectez-vous</Link> ou <Link to="/inscription?next=%2Fcommande" style={{ color: 'var(--coral-deep)', fontWeight: 600 }}>créez un compte</Link> pour l'utiliser.
+              </p>
+            ) : promo ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 'var(--r-md)', background: '#e9f9f0', border: '1px solid #b7e6cb' }}>
                 <Icon name="check" size={16} color="#1a7a43" />
                 <div style={{ flex: 1, minWidth: 0 }}>
@@ -480,6 +562,7 @@ export default function CheckoutPage() {
         .lun-co-actions { flex-direction: column-reverse !important; }
         .lun-co-actions .btn { width: 100% !important; }
         .lun-co-modes { grid-template-columns: 1fr !important; }
+        .lun-co-ident { grid-template-columns: 1fr !important; }
         .lun-co-recap { width: 100%; }
       }`}</style>
 

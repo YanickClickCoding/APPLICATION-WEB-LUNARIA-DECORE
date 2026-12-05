@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   NotFoundException,
   ForbiddenException,
   BadRequestException,
@@ -8,6 +9,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import type { ClientSession } from 'mongoose';
 import { randomInt } from 'crypto';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import {
   TransactionService,
   isDuplicateKeyError,
@@ -29,6 +31,14 @@ import { CreateOrderDto, OrderItemDto } from './dto/create-order.dto';
 /** Supplément forfaitaire de la prestation d'installation (montage sur site). */
 export const INSTALLATION_SURCHARGE = 7000;
 
+/**
+ * Délai laissé pour payer EN LIGNE une commande avant son annulation
+ * automatique (le stock réservé et le code promo sont alors libérés).
+ */
+export const UNPAID_ORDER_TTL_MS = 2 * 60 * 60 * 1000;
+/** Un paiement en ligne touché depuis moins de 30 min est peut-être en cours. */
+const PAYMENT_IN_PROGRESS_MS = 30 * 60 * 1000;
+
 /** Évènement « statut de commande » à émettre en temps réel APRÈS commit. */
 export interface OrderStatusEvent {
   clientId: string;
@@ -39,6 +49,8 @@ export interface OrderStatusEvent {
 
 @Injectable()
 export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+
   constructor(
     @InjectModel(Order.name) private orderModel: Model<OrderDocument>,
     @InjectModel(Product.name) private productModel: Model<ProductDocument>,
@@ -214,6 +226,122 @@ export class OrdersService {
         { session },
       );
     }
+  }
+
+  /**
+   * Lecture seule : le stock permet-il encore de réserver ces ballons ? (somme
+   * des lignes par produit/taille/couleur). Sert avant une réservation qu'on ne
+   * veut pas voir échouer au milieu d'une transaction de paiement.
+   */
+  private async canReserveBalloonStock(
+    items: Array<Record<string, unknown>>,
+    session: ClientSession | undefined,
+  ) {
+    const need = new Map<string, number>();
+    for (const item of items) {
+      const b = OrdersService.balloonLines(item);
+      if (!b) continue;
+      for (const [color, n] of b.lines) {
+        const key = `${String(b.product)}|${b.size}|${color}`;
+        need.set(key, (need.get(key) ?? 0) + n);
+      }
+    }
+    for (const [key, n] of need) {
+      const [productId, size, color] = key.split('|');
+      const p = await this.productModel
+        .findById(productId)
+        .select('balloonSizes')
+        .session(session ?? null)
+        .lean();
+      const sizes = p?.balloonSizes as
+        | Array<{ name?: string; stockByColor?: Record<string, number> }>
+        | undefined;
+      const sz = sizes?.find((x) => x.name === size);
+      if (!sz || (Number(sz.stockByColor?.[color]) || 0) < n) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Commandes EN LIGNE non payées : annulées automatiquement après
+   * UNPAID_ORDER_TTL_MS (2 h). Sans cela, une commande abandonnée sur la page
+   * de paiement gardait pour toujours le stock de ballons réservé et l'usage
+   * du code promo. Ne sont PAS concernées :
+   *  - les commandes à régler en espèces (trace de paiement CASH) : elles
+   *    attendent normalement l'encaissement à la livraison / en boutique ;
+   *  - une commande dont un paiement en ligne a bougé depuis moins de 30 min
+   *    (fenêtre de paiement peut-être ouverte).
+   * Chaque annulation passe par le chemin standard (transaction, remise en
+   * stock et code promo une seule fois), puis prévient le client et l'admin.
+   */
+  @Cron(CronExpression.EVERY_10_MINUTES)
+  async expireUnpaidOrders(): Promise<number> {
+    const cutoff = new Date(Date.now() - UNPAID_ORDER_TTL_MS);
+    const candidates = await this.orderModel
+      .find({ status: 'EN_ATTENTE', createdAt: { $lt: cutoff } })
+      .select('_id')
+      .limit(200)
+      .lean();
+    let expired = 0;
+    for (const { _id } of candidates) {
+      try {
+        const evt = await this.tx.run(async (session) => {
+          const order = await this.loadOrder(String(_id), session);
+          if (order.status !== 'EN_ATTENTE') return null;
+          const payments = await this.paymentModel
+            .find({ order: refMatch(order._id) })
+            .select('method status updatedAt')
+            .session(session ?? null)
+            .lean();
+          const recent = Date.now() - PAYMENT_IN_PROGRESS_MS;
+          const keep = payments.some(
+            (p) =>
+              p.status === 'CONFIRME' ||
+              (p.method === 'CASH' && p.status !== 'ECHOUE') ||
+              new Date((p as { updatedAt?: Date }).updatedAt ?? 0).getTime() >
+                recent,
+          );
+          if (keep) return null;
+          order.expiredUnpaid = true;
+          return this.applyStatusInTx(
+            session,
+            order,
+            'ANNULE',
+            'Annulée automatiquement : paiement non reçu sous 2 h',
+          );
+        });
+        if (!evt) continue;
+        expired++;
+        this.emitStatus(evt);
+        this.notifications
+          .createForUser(evt.clientId, {
+            type: 'COMMANDE_EXPIREE',
+            title: 'Commande annulée',
+            body: `Votre commande ${evt.orderNumber} a été annulée car le paiement n'a pas été reçu. Vous pouvez la repasser à tout moment.`,
+            link: `/compte/commandes/${evt.orderId}`,
+            data: { orderId: evt.orderId, orderNumber: evt.orderNumber },
+            dedupeKey: `order-expired:${evt.orderId}`,
+          })
+          .catch(() => {});
+        this.notifications
+          .createForAdmins({
+            type: 'COMMANDE_EXPIREE',
+            title: 'Commande non payée annulée',
+            body: `${evt.orderNumber} : aucun paiement sous 2 h, stock et code promo libérés. Vous pouvez relancer le client.`,
+            link: `/admin/commandes/${evt.orderId}`,
+            data: { orderId: evt.orderId, orderNumber: evt.orderNumber },
+            dedupeKey: `order-expired-admin:${evt.orderId}`,
+          })
+          .catch(() => {});
+      } catch (err) {
+        this.logger.error(
+          `Expiration commande ${String(_id)} échouée : ${(err as Error).message}`,
+        );
+      }
+    }
+    if (expired)
+      this.logger.log(`${expired} commande(s) non payée(s) annulée(s).`);
+    return expired;
   }
 
   private async priceItems(items: OrderItemDto[]) {
@@ -513,6 +641,14 @@ export class OrdersService {
           order.items as Array<Record<string, unknown>>,
           session,
         );
+        // Le code promo consommé par cette commande redevient utilisable
+        // (même garantie « une seule fois » que la remise en stock).
+        if (order.promoCode)
+          await this.promos.release(
+            order.promoCode,
+            String(order.client),
+            session,
+          );
       }
       order.stockRestored = true;
     }
@@ -590,6 +726,41 @@ export class OrdersService {
     if (!order) return null;
     order.payment = paymentId;
     let evt: OrderStatusEvent | null = null;
+
+    // Paiement arrivé APRÈS l'annulation automatique (client parti puis revenu
+    // payer, ou confirmation KKiaPay tardive) : l'argent est encaissé, on
+    // réactive la commande si le stock le permet encore, sinon l'admin doit
+    // décider (servir autrement ou rembourser). Le stock est vérifié AVANT la
+    // réservation : une erreur ici annulerait la confirmation du paiement.
+    if (order.status === 'ANNULE' && order.expiredUnpaid) {
+      const items = order.items as Array<Record<string, unknown>>;
+      if (await this.canReserveBalloonStock(items, session)) {
+        await this.reserveBalloonStock(items, session);
+        order.stockRestored = false;
+        order.expiredUnpaid = false;
+        order.status = 'EN_ATTENTE'; // passe à CONFIRME juste en dessous
+        order.statusHistory.push({
+          status: 'EN_ATTENTE',
+          date: new Date(),
+          note: 'Réactivée : paiement reçu après l’annulation automatique',
+        });
+      } else {
+        this.notifications
+          .createForAdmins({
+            type: 'PAIEMENT_COMMANDE_ANNULEE',
+            title: 'Paiement sur une commande annulée',
+            body: `${order.orderNumber} : payée après son annulation automatique, mais le stock n'est plus disponible. À servir autrement ou à rembourser.`,
+            link: `/admin/commandes/${String(order._id)}`,
+            data: {
+              orderId: String(order._id),
+              orderNumber: order.orderNumber,
+            },
+            dedupeKey: `order-paid-after-expiry:${String(order._id)}`,
+          })
+          .catch(() => {});
+      }
+    }
+
     if (order.status === 'EN_ATTENTE') {
       order.status = 'CONFIRME';
       order.statusHistory.push({

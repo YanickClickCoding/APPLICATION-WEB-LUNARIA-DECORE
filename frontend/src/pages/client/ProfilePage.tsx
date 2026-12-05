@@ -4,6 +4,7 @@ import Icon from '@/components/ui/Icon'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { AccountSidebar } from './AccountPage'
+import GuestAccountCard from '@/components/account/GuestAccountCard'
 import { authService } from '@/services/auth.service'
 import api from '@/services/api'
 
@@ -152,7 +153,10 @@ export default function ProfilePage() {
                 <div><label style={lbl}>Prénom</label><input className="field" value={form.firstName} onChange={(e) => set('firstName', e.target.value)} /></div>
                 <div><label style={lbl}>Nom</label><input className="field" value={form.lastName} onChange={(e) => set('lastName', e.target.value)} /></div>
               </div>
-              <div style={{ marginBottom: 14 }}><label style={lbl}>Email</label><input type="email" className="field" value={form.email} onChange={(e) => set('email', e.target.value)} placeholder="votre@email.com" /></div>
+              {/* Invité : l'email s'ajoute avec le mot de passe (carte « Finalisez votre compte »). */}
+              {!user?.isGuest && (
+                <div style={{ marginBottom: 14 }}><label style={lbl}>Email</label><input type="email" className="field" value={form.email} onChange={(e) => set('email', e.target.value)} placeholder="votre@email.com" /></div>
+              )}
               <div><label style={lbl}>Téléphone</label><input className="field" value={user?.phone ?? ''} disabled style={{ opacity: .5 }} /><p style={{ fontSize: 12, color: 'var(--muted-2)', marginTop: 6 }}>Le numéro ne peut pas être modifié.</p></div>
             </div>
             <div className="card" style={{ padding: 24 }}>
@@ -170,6 +174,8 @@ export default function ProfilePage() {
           </button>
         </form>
 
+        {/* Invité : pas de mot de passe, donc pas de 2FA — il finalise d'abord son compte. */}
+        {user?.isGuest ? <GuestAccountCard style={{ marginTop: 20 }} /> : (
         <div className="card" style={{ padding: 24, marginTop: 20 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}><Icon name="shield" size={16} color="var(--coral)" /><h2 className="serif" style={{ fontSize: 20, fontWeight: 600 }}>Sécurité</h2></div>
 
@@ -257,6 +263,7 @@ export default function ProfilePage() {
             </div>
           )}
         </div>
+        )}
       </div>
     </div>
   )

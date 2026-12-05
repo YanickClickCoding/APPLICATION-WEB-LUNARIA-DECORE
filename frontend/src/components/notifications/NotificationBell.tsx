@@ -23,6 +23,8 @@ const TYPE_META: Record<string, { icon: string; color: string }> = {
   PLANIFICATION_MAJ: { icon: 'cal', color: '#7b61ff' },
   NOUVEAU_MESSAGE: { icon: 'chat', color: '#ff2d8e' },
   BENEFICE_VENTE: { icon: 'box', color: '#1a7a43' },
+  COMMANDE_EXPIREE: { icon: 'cart', color: '#c0392b' },
+  PAIEMENT_COMMANDE_ANNULEE: { icon: 'card', color: '#c0392b' },
 }
 
 // Destinations ADMIN par type d'événement (page de liste par défaut).
@@ -37,6 +39,8 @@ const ADMIN_DEST: Record<string, string> = {
   NOUVEAU_MESSAGE: '/admin/messages',
   PANIER_ABANDONNE: '/admin/clients',
   BENEFICE_VENTE: '/admin/facturation',
+  COMMANDE_EXPIREE: '/admin/commandes',
+  PAIEMENT_COMMANDE_ANNULEE: '/admin/commandes',
 }
 
 /**
@@ -49,7 +53,7 @@ function adminDeepLink(n: AppNotification): string | null {
   const d = (n.data ?? {}) as Record<string, string | undefined>
   const orderId = d.orderId
   const planningId = d.planningId
-  if (orderId && ['NOUVELLE_COMMANDE'].includes(n.type)) return `/admin/commandes/${orderId}`
+  if (orderId && ['NOUVELLE_COMMANDE', 'COMMANDE_EXPIREE', 'PAIEMENT_COMMANDE_ANNULEE'].includes(n.type)) return `/admin/commandes/${orderId}`
   if (planningId && ['NOUVELLE_PLANIFICATION', 'PLANIFICATION_MAJ'].includes(n.type)) return `/admin/planification/${planningId}`
   // Paiement rattaché à une commande/événement → on ouvre la ressource (l'encaissement s'y fait).
   if (orderId && ['NOUVEAU_PAIEMENT', 'PAIEMENT_CASH_A_ENCAISSER'].includes(n.type)) return `/admin/commandes/${orderId}`
@@ -67,6 +71,7 @@ function adminDeepLink(n: AppNotification): string | null {
 // Destinations CLIENT par type d'événement.
 const CLIENT_DEST: Record<string, string> = {
   PAIEMENT_CONFIRME: '/compte/commandes',
+  COMMANDE_EXPIREE: '/compte/commandes',
   PAIEMENT_ECHOUE: '/compte/commandes',
   COMMANDE_CONFIRMEE: '/compte/commandes',
   COMMANDE_LIVREE: '/compte/commandes',

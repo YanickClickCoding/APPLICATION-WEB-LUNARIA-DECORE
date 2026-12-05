@@ -14,6 +14,7 @@ import * as QRCode from 'qrcode';
 import { User, UserDocument } from '../common/schemas/user.schema';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { GuestCheckoutDto, CompleteGuestDto } from './dto/guest.dto';
 import { AdminEventsService } from '../notifications/admin-events.service';
 import { MailService } from '../mail/mail.service';
 
@@ -45,8 +46,13 @@ export class AuthService {
 
   async register(dto: RegisterDto) {
     const email = this.normalizeEmail(dto.email);
+    // Les comptes invités ne réservent pas leur numéro : un client qui a
+    // commandé sans compte peut ensuite s'inscrire avec le même téléphone.
     const exists = await this.userModel.findOne({
-      $or: [...(email ? [{ email }] : []), { phone: dto.phone }],
+      $or: [
+        ...(email ? [{ email }] : []),
+        { phone: dto.phone, isGuest: { $ne: true } },
+      ],
     });
     if (exists) throw new ConflictException('Email ou téléphone déjà utilisé');
 
@@ -81,12 +87,19 @@ export class AuthService {
 
   async login(dto: LoginDto) {
     const email = this.normalizeEmail(dto.email);
-    const filter = email ? { email } : { phone: dto.phone };
+    // Connexion par téléphone : uniquement parmi les comptes complets (un
+    // invité n'a pas de mot de passe, et plusieurs peuvent partager un numéro).
+    const filter = email
+      ? { email }
+      : { phone: dto.phone, isGuest: { $ne: true } };
     const user = await this.userModel.findOne(filter);
 
     // On compare TOUJOURS un mot de passe (contre un hash factice si le compte
     // n'existe pas) : temps de réponse constant → pas d'énumération par timing.
-    const valid = await bcrypt.compare(dto.password, user?.password ?? DUMMY_HASH);
+    const valid = await bcrypt.compare(
+      dto.password,
+      user?.password ?? DUMMY_HASH,
+    );
 
     // Message identique « compte inexistant » et « mauvais mot de passe » : un
     // attaquant sans le bon mot de passe ne peut pas distinguer les deux cas.
@@ -101,11 +114,103 @@ export class AuthService {
       if (!dto.twoFactorCode) {
         return { requiresTwoFactor: true };
       }
-      const validCode = authenticator.check(dto.twoFactorCode, user.twoFactorSecret);
-      if (!validCode) throw new UnauthorizedException('Code d\'authentification invalide');
+      const validCode = authenticator.check(
+        dto.twoFactorCode,
+        user.twoFactorSecret,
+      );
+      if (!validCode)
+        throw new UnauthorizedException("Code d'authentification invalide");
     }
 
     return this.buildResponse(user);
+  }
+
+  /**
+   * Commande sans compte : crée un compte INVITÉ (nom + téléphone) et ouvre sa
+   * session, pour que tout le parcours existant (commande, paiement, suivi,
+   * webhook) fonctionne sans changement, avec les mêmes contrôles de propriété.
+   *
+   * Sécurité : on ne « reconnecte » JAMAIS à un compte existant sur la seule
+   * base d'un numéro (non vérifié) — sinon n'importe qui tapant le numéro d'un
+   * client verrait ses commandes et son adresse. Si un compte complet porte ce
+   * numéro, on demande de se connecter ; sinon on crée un NOUVEL invité.
+   */
+  async guestCheckout(dto: GuestCheckoutDto) {
+    const phone = dto.phone.trim();
+    const account = await this.userModel.exists({
+      phone,
+      isGuest: { $ne: true },
+    });
+    if (account)
+      throw new ConflictException(
+        'Un compte existe déjà avec ce numéro. Connectez-vous pour commander.',
+      );
+
+    const user = await this.userModel.create({
+      firstName: dto.firstName.trim(),
+      lastName: dto.lastName.trim(),
+      phone,
+      isGuest: true,
+      isVerified: false,
+    });
+
+    this.adminEvents
+      .notifyAdmins({
+        type: 'NOUVEAU_CLIENT',
+        title: 'Nouveau client (sans compte)',
+        body: `${user.firstName} ${user.lastName} commande sans créer de compte.`,
+        link: '/admin/clients',
+        data: { userId: String(user._id) },
+      })
+      .catch(() => {});
+
+    return this.buildResponse(user);
+  }
+
+  /**
+   * Finalise un compte invité : email + mot de passe → compte complet, qui
+   * garde toutes ses commandes (même identifiant) et peut désormais se
+   * connecter depuis n'importe quel appareil.
+   */
+  async completeGuest(userId: string, dto: CompleteGuestDto) {
+    const user = await this.userModel.findById(userId);
+    if (!user) throw new UnauthorizedException();
+    if (!user.isGuest)
+      throw new BadRequestException('Votre compte est déjà finalisé.');
+
+    const email = this.normalizeEmail(dto.email)!;
+    if (await this.userModel.exists({ email, _id: { $ne: user._id } }))
+      throw new ConflictException(
+        'Cet email est déjà utilisé par un autre compte. Connectez-vous avec ce compte, ou utilisez un autre email.',
+      );
+    if (
+      await this.userModel.exists({
+        phone: user.phone,
+        isGuest: { $ne: true },
+        _id: { $ne: user._id },
+      })
+    )
+      throw new ConflictException(
+        'Ce numéro de téléphone est déjà utilisé par un autre compte. Modifiez-le dans votre profil avant de finaliser.',
+      );
+
+    user.email = email;
+    user.password = await bcrypt.hash(dto.password, 10);
+    user.isGuest = false;
+    user.isVerified = true;
+    try {
+      await user.save();
+    } catch (err) {
+      if ((err as { code?: number }).code === 11000)
+        throw new ConflictException('Email ou téléphone déjà utilisé.');
+      throw err;
+    }
+
+    this.mail.sendWelcome(email, user.firstName).catch(() => {});
+    const userObj = user.toObject() as unknown as Record<string, unknown>;
+    delete userObj.password;
+    delete userObj.twoFactorSecret;
+    return { user: userObj };
   }
 
   /** Étape 1 : génère un secret TOTP (pas encore activé) et son QR code à scanner. */
@@ -113,7 +218,9 @@ export class AuthService {
     const user = await this.userModel.findById(userId);
     if (!user) throw new UnauthorizedException();
     if (user.twoFactorEnabled)
-      throw new BadRequestException('La double authentification est déjà activée');
+      throw new BadRequestException(
+        'La double authentification est déjà activée',
+      );
 
     const secret = authenticator.generateSecret();
     user.twoFactorSecret = secret;
@@ -129,7 +236,9 @@ export class AuthService {
   async confirmTwoFactor(userId: string, code: string) {
     const user = await this.userModel.findById(userId);
     if (!user || !user.twoFactorSecret)
-      throw new BadRequestException('Aucune configuration en cours — relancez l\'activation');
+      throw new BadRequestException(
+        "Aucune configuration en cours — relancez l'activation",
+      );
     if (!authenticator.check(code, user.twoFactorSecret))
       throw new BadRequestException('Code invalide');
 
@@ -192,7 +301,9 @@ export class AuthService {
         secret: this.config.get('JWT_SECRET'),
       });
     } catch {
-      throw new UnauthorizedException('Lien de réinitialisation expiré ou invalide.');
+      throw new UnauthorizedException(
+        'Lien de réinitialisation expiré ou invalide.',
+      );
     }
     if (payload.purpose !== 'pwd-reset' || !payload.sub) {
       throw new UnauthorizedException('Jeton de réinitialisation invalide.');
@@ -202,7 +313,9 @@ export class AuthService {
 
     user.password = await bcrypt.hash(newPassword, 10);
     await user.save();
-    return { message: 'Mot de passe réinitialisé. Vous pouvez vous connecter.' };
+    return {
+      message: 'Mot de passe réinitialisé. Vous pouvez vous connecter.',
+    };
   }
 
   async refresh(refreshToken: string) {
@@ -235,7 +348,12 @@ export class AuthService {
         secret: this.config.get('JWT_REFRESH_SECRET'),
         // 24h : l'utilisateur reste connecté tant qu'il revient dans la journée
         // (le refresh renouvelle l'accès) ; sinon reconnexion après 24h d'inactivité.
-        expiresIn: this.config.get('JWT_REFRESH_EXPIRES_IN', '24h'),
+        // Exception : un INVITÉ ne peut pas se reconnecter (pas de mot de passe) ;
+        // sa session, limitée à l'appareil de la commande, dure 30 jours pour
+        // qu'il puisse suivre sa livraison et finaliser son compte.
+        expiresIn: user.isGuest
+          ? '30d'
+          : this.config.get('JWT_REFRESH_EXPIRES_IN', '24h'),
       },
     );
   }

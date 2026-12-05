@@ -69,8 +69,13 @@ export class Order {
   // Vrai une fois que le stock a été remis suite à une annulation : évite une
   // double restauration si la commande est ré-annulée / re-sauvegardée.
   @Prop({ default: false }) stockRestored: boolean;
+  // Annulée automatiquement faute de paiement en ligne dans le délai (cf.
+  // OrdersService.expireUnpaidOrders). Si le paiement arrive malgré tout
+  // ensuite, la commande est réactivée (stock disponible) ou signalée à l'admin.
+  @Prop({ default: false }) expiredUnpaid: boolean;
 }
 
 export const OrderSchema = SchemaFactory.createForClass(Order);
 OrderSchema.index({ client: 1, createdAt: -1 });
 OrderSchema.index({ status: 1 });
+OrderSchema.index({ status: 1, createdAt: 1 });

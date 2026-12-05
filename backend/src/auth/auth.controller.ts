@@ -3,6 +3,7 @@ import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { GuestCheckoutDto, CompleteGuestDto } from './dto/guest.dto';
 import { TwoFactorCodeDto } from './dto/two-factor.dto';
 import {
   ForgotPasswordVerifyDto,
@@ -29,6 +30,25 @@ export class AuthController {
   @Post('login')
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
+  }
+
+  // Commande sans compte : crée un compte invité et ouvre sa session.
+  // Même limite que l'inscription (anti-création massive de comptes).
+  @Throttle(AUTH_THROTTLE)
+  @Post('guest')
+  guest(@Body() dto: GuestCheckoutDto) {
+    return this.authService.guestCheckout(dto);
+  }
+
+  // Invité → compte complet (email + mot de passe), commandes conservées.
+  @Throttle(AUTH_THROTTLE)
+  @UseGuards(JwtAuthGuard)
+  @Post('guest/complete')
+  completeGuest(
+    @CurrentUser() user: UserDocument,
+    @Body() dto: CompleteGuestDto,
+  ) {
+    return this.authService.completeGuest(String(user._id), dto);
   }
 
   @Post('refresh')
@@ -64,13 +84,19 @@ export class AuthController {
 
   @UseGuards(JwtAuthGuard)
   @Post('2fa/confirm')
-  confirmTwoFactor(@CurrentUser() user: UserDocument, @Body() dto: TwoFactorCodeDto) {
+  confirmTwoFactor(
+    @CurrentUser() user: UserDocument,
+    @Body() dto: TwoFactorCodeDto,
+  ) {
     return this.authService.confirmTwoFactor(String(user._id), dto.code);
   }
 
   @UseGuards(JwtAuthGuard)
   @Post('2fa/disable')
-  disableTwoFactor(@CurrentUser() user: UserDocument, @Body() dto: TwoFactorCodeDto) {
+  disableTwoFactor(
+    @CurrentUser() user: UserDocument,
+    @Body() dto: TwoFactorCodeDto,
+  ) {
     return this.authService.disableTwoFactor(String(user._id), dto.code);
   }
 }

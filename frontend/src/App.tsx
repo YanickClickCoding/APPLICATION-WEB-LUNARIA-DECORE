@@ -7,6 +7,7 @@ import PublicLayout from '@/components/layout/PublicLayout'
 import ClientLayout from '@/components/layout/ClientLayout'
 import AdminLayout from '@/components/layout/AdminLayout'
 import ProtectedRoute from '@/components/layout/ProtectedRoute'
+import ShopRoute from '@/components/layout/ShopRoute'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import ToastContainer from '@/components/ui/ToastContainer'
 import ChatListener from '@/components/chat/ChatListener'
@@ -124,11 +125,19 @@ export default function App() {
           <Route path="/mot-de-passe-oublie" element={<ForgotPasswordPage />} />
         </Route>
 
-        {/* ── Achat : strictement client (l'admin est redirigé vers /admin) ── */}
-        <Route element={<ProtectedRoute role="CLIENT" clientOnly />}>
+        {/* ── Panier + commande : ouverts SANS compte (commande invitée : le
+            compte invité est créé à la validation). Admin → /admin. ── */}
+        <Route element={<ShopRoute />}>
           <Route element={<ClientLayout />}>
             <Route path="/panier"                     element={<CartPage />} />
             <Route path="/commande"                   element={<CheckoutPage />} />
+          </Route>
+        </Route>
+
+        {/* ── Paiement + favoris : session requise (un invité en a une dès sa
+            commande). L'admin est redirigé vers /admin. ── */}
+        <Route element={<ProtectedRoute role="CLIENT" clientOnly />}>
+          <Route element={<ClientLayout />}>
             <Route path="/paiement/:paymentId"        element={<PaymentPage />} />
             <Route path="/compte/favoris"             element={<FavoritesPage />} />
           </Route>

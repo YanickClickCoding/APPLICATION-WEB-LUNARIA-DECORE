@@ -117,7 +117,7 @@ function Confidentialite() {
 
       <h2>1. Données collectées</h2>
       <ul>
-        <li><strong>Compte</strong> : nom, prénom, email, téléphone, mot de passe (enregistré chiffré, jamais lisible, y compris par nous).</li>
+        <li><strong>Compte</strong> : nom, prénom, email, téléphone, mot de passe (enregistré chiffré, jamais lisible, y compris par nous). Pour une commande sans compte : uniquement nom, prénom et téléphone.</li>
         <li><strong>Commandes</strong> : articles, adresse et quartier de livraison, mode de retrait, historique.</li>
         <li><strong>Événements</strong> : type, date, lieu, budget et détails de vos demandes de devis.</li>
         <li><strong>Échanges</strong> : messages envoyés via la messagerie du site, avis déposés.</li>
@@ -143,8 +143,10 @@ function Confidentialite() {
 
       <h2>4. Durée de conservation</h2>
       <p>
-        Vos données sont conservées tant que votre compte est actif. Les informations liées aux ventes
-        sont conservées le temps imposé par les obligations comptables, puis supprimées.
+        Vos données sont conservées tant que votre compte est actif. Un compte provisoire (commande sans
+        compte) qui n'a mené à aucune commande est supprimé automatiquement après 30 jours. Les
+        informations liées aux ventes sont conservées le temps imposé par les obligations comptables,
+        puis supprimées.
       </p>
 
       <h2>5. Stockage local et cookies</h2>
@@ -184,8 +186,12 @@ function Cgv() {
 
       <h2>1. Compte client</h2>
       <p>
-        La navigation est libre. Un compte est nécessaire pour commander, payer, demander un devis ou
-        utiliser la messagerie. Vous êtes responsable de la confidentialité de vos identifiants.
+        La navigation est libre. Vous pouvez commander sans créer de compte : vos nom, prénom et
+        téléphone suffisent, et un compte provisoire est ouvert sur l'appareil utilisé pour suivre
+        votre commande. Vous pouvez le finaliser à tout moment avec un email et un mot de passe pour
+        retrouver vos commandes depuis n'importe quel appareil. Le paiement en espèces et les codes promo
+        nécessitent un compte complet (créé à l'inscription ou finalisé). Vous êtes
+        responsable de la confidentialité de vos identifiants.
       </p>
 
       <h2>2. Produits et prix</h2>
@@ -199,13 +205,15 @@ function Cgv() {
       <h2>3. Commande</h2>
       <p>
         La commande est enregistrée après validation du panier et choix du mode de retrait. Vous en
-        suivez l'état en temps réel depuis « Mes commandes ».
+        suivez l'état en temps réel depuis « Mes commandes ». Une commande à payer en ligne qui n'est
+        pas réglée dans les 2 heures est annulée automatiquement : les articles réservés sont remis en
+        vente et le code promo éventuel redevient utilisable. Vous pouvez la repasser à tout moment.
       </p>
 
       <h2>4. Paiement</h2>
       <ul>
         <li><strong>En ligne</strong> : via notre prestataire sécurisé KKiaPay (MTN MoMo, Moov Money, carte bancaire et autres moyens proposés au moment du paiement). La commande est confirmée dès le paiement validé.</li>
-        <li><strong>En espèces</strong> : au retrait en boutique ou à la livraison. La commande est considérée comme payée dès l'encaissement confirmé par notre équipe.</li>
+        <li><strong>En espèces</strong> (clients disposant d'un compte) : au retrait en boutique ou à la livraison. La commande est considérée comme payée dès l'encaissement confirmé par notre équipe.</li>
       </ul>
 
       <h2>5. Livraison et retrait</h2>

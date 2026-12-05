@@ -8,7 +8,10 @@ export class User {
   @Prop({ required: true }) firstName: string;
   @Prop({ required: true }) lastName: string;
   @Prop({ unique: true, sparse: true }) email: string;
-  @Prop({ required: true, unique: true }) phone: string;
+  // Unicité du téléphone : assurée par l'index partiel `uniq_phone_account`
+  // (comptes complets uniquement), pas ici — un client invité peut repasser
+  // commande avec le même numéro sans prendre la place d'un vrai compte.
+  @Prop({ required: true }) phone: string;
   @Prop() password: string;
   @Prop({ enum: ['CLIENT', 'ADMIN', 'LIVREUR'], default: 'CLIENT' })
   role: string;
@@ -31,6 +34,13 @@ export class User {
   @Prop({ default: true }) isActive: boolean;
   @Prop([String]) favorites: string[];
 
+  // Compte INVITÉ : créé automatiquement quand un client commande sans
+  // s'inscrire (nom + téléphone, ni email ni mot de passe). Il devient un
+  // compte complet quand le client définit son email et son mot de passe
+  // (POST /auth/guest/complete). Un invité ne peut pas se connecter : sa
+  // session est celle ouverte au moment de la commande.
+  @Prop({ default: false, index: true }) isGuest: boolean;
+
   // 2FA par application d'authentification (Google Authenticator, TOTP — RFC 6238).
   // twoFactorSecret n'est posé qu'après confirmation (scan + code validé) ; sinon activation incomplète.
   @Prop({ default: false }) twoFactorEnabled: boolean;
@@ -38,3 +48,16 @@ export class User {
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);
+
+// Un numéro = un seul compte COMPLET. Les comptes invités sont exclus de la
+// contrainte (filtre partiel) : sinon un client qui recommande sans compte,
+// ou qui s'inscrit après avoir commandé en invité, serait bloqué. Les comptes
+// créés avant ce champ reçoivent isGuest=false au démarrage (UsersService).
+UserSchema.index(
+  { phone: 1 },
+  {
+    unique: true,
+    name: 'uniq_phone_account',
+    partialFilterExpression: { isGuest: false },
+  },
+);

@@ -24,7 +24,7 @@ export class UsersController {
   // ─── Profil du client connecté ───────────────────────────────
   @Patch('me')
   updateMe(@CurrentUser() user: UserDocument, @Body() dto: UpdateProfileDto) {
-    return this.usersService.update(String(user._id), dto);
+    return this.usersService.updateProfile(user, dto);
   }
 
   @Get('me/favorites')

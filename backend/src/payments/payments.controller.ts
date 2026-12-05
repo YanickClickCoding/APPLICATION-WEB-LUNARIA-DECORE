@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Param,
   Patch,
@@ -39,6 +40,12 @@ export class PaymentsController {
     @CurrentUser() user: UserDocument,
     @Body() dto: InitiatePaymentDto,
   ) {
+    // Sans compte, paiement en ligne uniquement : les espèces à la livraison
+    // ouvriraient la porte aux fausses commandes (aucun engagement du client).
+    if (user.isGuest)
+      throw new ForbiddenException(
+        'Le paiement en espèces est réservé aux clients ayant un compte. Payez en ligne, ou créez votre compte.',
+      );
     return this.paymentsService.initiateCash(String(user._id), dto);
   }
 

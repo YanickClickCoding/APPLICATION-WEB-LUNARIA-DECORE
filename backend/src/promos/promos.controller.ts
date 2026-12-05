@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   Patch,
@@ -15,6 +16,13 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { UserDocument } from '../common/schemas/user.schema';
 
+/**
+ * Les codes promo sont limités à un usage par compte : un invité pourrait
+ * contourner la limite en recommandant sous un nouveau compte invité.
+ */
+export const GUEST_PROMO_MESSAGE =
+  'Les codes promo sont réservés aux clients ayant un compte. Créez votre compte pour en profiter.';
+
 @Controller('promos')
 export class PromosController {
   constructor(private promosService: PromosService) {}
@@ -25,6 +33,7 @@ export class PromosController {
     @CurrentUser() user: UserDocument,
     @Body() body: { code: string; orderAmount: number },
   ) {
+    if (user.isGuest) throw new ForbiddenException(GUEST_PROMO_MESSAGE);
     return this.promosService.validate(
       body.code,
       body.orderAmount,
