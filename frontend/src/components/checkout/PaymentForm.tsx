@@ -24,6 +24,8 @@ interface Props {
   /** Espèces proposées (comptes clients uniquement, Bénin). */
   allowCash?: boolean
   initialPhone?: string
+  /** Moyen présélectionné (id : mtn, moov, celtiis…), ex. lors d'une reprise. */
+  initialMethod?: string
   loading?: boolean
   error?: string | null
   onPay: (choice: PayChoice) => void
@@ -33,13 +35,13 @@ interface Props {
 
 /**
  * Formulaire de paiement : pays, moyen de paiement, numéro, puis « Payer ».
- * Le paiement lui-même se fait dans la fenêtre KKiaPay, pré-remplie avec ces
- * choix (numéro, Mobile Money ou carte) : le client n'a plus qu'à confirmer.
+ * La demande de paiement part ensuite directement sur le téléphone choisi
+ * (SasPay) : le client n'a plus qu'à la valider avec son code secret.
  */
-export default function PaymentForm({ title, subtitle, thumb, lines, total, allowCash = false, initialPhone, loading, error, onPay, children }: Props) {
+export default function PaymentForm({ title, subtitle, thumb, lines, total, allowCash = false, initialPhone, initialMethod, loading, error, onPay, children }: Props) {
   const [country, setCountry] = useState<CountryCode>(DEFAULT_COUNTRY)
   const methods = methodsFor(country, allowCash)
-  const [methodId, setMethodId] = useState(methods[0].id)
+  const [methodId, setMethodId] = useState(() => methods.find((m) => m.id === initialMethod)?.id ?? methods[0].id)
   const [phone, setPhone] = useState(() => nationalPart(initialPhone, DEFAULT_COUNTRY))
   const [phoneError, setPhoneError] = useState<string | null>(null)
   const dial = payCountries().find((c) => c.code === country)?.dial ?? ''
@@ -133,7 +135,7 @@ export default function PaymentForm({ title, subtitle, thumb, lines, total, allo
 
       <div className="lun-pay-secure">
         <Icon name="shield" size={14} color="var(--muted-2)" />
-        {method.kind === 'cash' ? 'Réglé à la livraison ou en boutique' : 'Paiement sécurisé par KKiaPay'}
+        {method.kind === 'cash' ? 'Réglé à la livraison ou en boutique' : 'Paiement sécurisé par SasPay'}
       </div>
       {children}
     </form>

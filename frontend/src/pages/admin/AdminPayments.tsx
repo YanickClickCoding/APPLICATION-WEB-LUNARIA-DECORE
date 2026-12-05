@@ -7,6 +7,7 @@ import { useToastStore } from '@/stores/useToastStore'
 import Pagination from '@/components/admin/Pagination'
 import type { Payment, User } from '@/types'
 import { adminName } from '@/utils/displayName'
+import { paymentMethodLabel } from '@/utils/paymentLabel'
 
 const fmt = (n: number) => {
   if (n >= 1_000_000) return (n / 1_000_000).toFixed(1).replace('.0', '') + ' M F'
@@ -92,7 +93,7 @@ export default function AdminPayments() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 22, gap: 14, flexWrap: 'wrap' }}>
         <div>
           <h1 className="display" style={{ fontSize: 36, margin: '0 0 6px' }}>Paiements</h1>
-          <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>Via KKiaPay · MTN MoMo, Moov Money & Celtiis Cash</div>
+          <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>Via SasPay · MTN MoMo, Moov Money & Celtiis Cash</div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-end' }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -140,7 +141,7 @@ export default function AdminPayments() {
                 <span className="tag" style={{ background: '#fff4e0', color: '#8a5a10', fontWeight: 700 }}>Espèces</span>
               ) : (
                 <span className="tag" style={{ background: '#eef4ff', color: '#3a5bbf', fontWeight: 700 }}>
-                  {p.method === 'MTN_MOMO' ? 'MTN MoMo' : p.method === 'MOOV_MONEY' ? 'Moov Money' : 'En ligne'}
+                  {paymentMethodLabel(p)}
                 </span>
               )}
             </span>

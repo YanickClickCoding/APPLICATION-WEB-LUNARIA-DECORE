@@ -1,8 +1,9 @@
 import type { PayKind } from './payCountries'
+import type { SaspayNetwork } from '@/services/payments.service'
 
 /**
- * Choix du formulaire de paiement (numéro, Mobile Money ou carte) transmis à
- * la page de paiement pour pré-remplir la fenêtre KKiaPay. Conservé dans
+ * Choix du formulaire de paiement (opérateur et numéro) transmis à la page de
+ * paiement, qui envoie aussitôt la demande sur le téléphone. Conservé dans
  * sessionStorage (onglet courant) plutôt que dans l'URL : le numéro ne finit
  * ni dans l'historique ni dans les journaux.
  */
@@ -11,7 +12,8 @@ export interface PayPref {
   phone: string // +229…
   country: string // ISO (BJ, TG…)
   kind: PayKind
-  label: string // « MTN MoMo », « Carte bancaire »…
+  network?: SaspayNetwork // réseau SasPay (mtn_bj…)
+  label: string // « MTN MoMo », « Moov Money »…
 }
 
 const KEY = 'lunaria-pay-pref'

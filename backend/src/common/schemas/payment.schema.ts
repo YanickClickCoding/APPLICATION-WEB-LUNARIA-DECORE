@@ -13,10 +13,14 @@ export class Payment {
   planning: Types.ObjectId;
   @Prop({ required: true }) amount: number;
   @Prop({ default: 'XOF' }) currency: string;
-  // KKIAPAY est le canal en ligne (agrégateur MoMo/Moov/carte). CASH = paiement
-  // à la livraison / sur place, encaissé et confirmé par l'admin. MTN_MOMO/
-  // MOOV_MONEY conservés pour ne pas invalider les paiements historiques.
-  @Prop({ enum: ['KKIAPAY', 'CASH', 'MTN_MOMO', 'MOOV_MONEY'], required: true })
+  // SASPAY est le canal en ligne (agrégateur Mobile Money : MTN, Moov,
+  // Celtiis). CASH = paiement à la livraison / sur place, encaissé et confirmé
+  // par l'admin. KKIAPAY (ancien agrégateur), MTN_MOMO et MOOV_MONEY sont
+  // conservés pour ne pas invalider les paiements historiques.
+  @Prop({
+    enum: ['SASPAY', 'KKIAPAY', 'CASH', 'MTN_MOMO', 'MOOV_MONEY'],
+    required: true,
+  })
   method: string;
   @Prop({ enum: ['COMMANDE', 'ACOMPTE', 'SOLDE'], required: true })
   type: string;
@@ -26,6 +30,14 @@ export class Payment {
   })
   status: string;
   @Prop() phone: string;
+  // Réseau Mobile Money SasPay choisi (mtn_bj, moov_bj, celtiis_bj).
+  @Prop() network: string;
+  // Identifiants SasPay de CHAQUE tentative (une demande renvoyée = un nouvel
+  // id). Le webhook et la vérification retrouvent le paiement par ces ids,
+  // jamais en devinant : une tentative ancienne validée tardivement est donc
+  // bien rattachée au bon paiement.
+  @Prop({ type: [String], default: undefined }) providerRefs: string[];
+  @Prop() lastAttemptAt: Date;
   @Prop() transactionId: string;
   @Prop() externalRef: string;
   @Prop({ type: Object }) metadata: object;
@@ -39,6 +51,7 @@ export class Payment {
 export const PaymentSchema = SchemaFactory.createForClass(Payment);
 PaymentSchema.index({ client: 1, createdAt: -1 });
 PaymentSchema.index({ transactionId: 1 });
+PaymentSchema.index({ providerRefs: 1 });
 // Anti-rejeu : une même transaction KKiaPay ne peut confirmer qu'UN SEUL
 // paiement. Sans cet index, un client ayant payé une fois X FCFA pouvait
 // rejouer le même transactionId pour faire valider gratuitement d'autres

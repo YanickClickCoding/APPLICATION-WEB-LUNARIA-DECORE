@@ -11,6 +11,7 @@ import { clickable } from '@/hooks/useClickable'
 import { useDebounce } from '@/hooks/useDebounce'
 import Pagination from '@/components/admin/Pagination'
 import { adminName } from '@/utils/displayName'
+import { paymentMethodLabel } from '@/utils/paymentLabel'
 
 const fmt = (n: number) => (n ?? 0).toLocaleString('fr-FR') + ' F'
 
@@ -186,7 +187,7 @@ function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
             </div>
             {order.payment && (
               <div style={{ background: 'var(--ivory)', borderRadius: 'var(--r-sm)', padding: '12px 14px', fontSize: 13, display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--muted)' }}>{order.payment.method === 'MTN_MOMO' ? 'MTN MoMo' : order.payment.method === 'MOOV_MONEY' ? 'Moov Money' : order.payment.method === 'CASH' ? 'Espèces' : 'KKiaPay'}</span>
+                <span style={{ color: 'var(--muted)' }}>{paymentMethodLabel(order.payment)}</span>
                 <span style={{ fontWeight: 700, color: order.payment.status === 'CONFIRME' ? '#3ec47a' : 'var(--gold)' }}>
                   {order.payment.status === 'CONFIRME' ? 'Payé' : 'En attente'} · {fmt(order.payment.amount)}
                 </span>

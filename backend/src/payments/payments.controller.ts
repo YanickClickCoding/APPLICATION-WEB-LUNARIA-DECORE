@@ -3,14 +3,20 @@ import {
   Controller,
   ForbiddenException,
   Get,
+  Headers,
+  HttpCode,
   Param,
   Patch,
   Post,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import type { Request } from 'express';
 import { PaymentsService } from './payments.service';
 import { InitiatePaymentDto } from './dto/initiate-payment.dto';
+import { SaspayInitiateDto } from './dto/saspay-initiate.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -21,14 +27,40 @@ import type { UserDocument } from '../common/schemas/user.schema';
 export class PaymentsController {
   constructor(private paymentsService: PaymentsService) {}
 
-  // ─── KKiaPay : prépare le paiement, renvoie de quoi ouvrir le widget ──
+  // ─── SasPay : envoie la demande de paiement sur le téléphone du client ──
+  // Limité : chaque appel peut déclencher une demande sur un téléphone.
   @UseGuards(JwtAuthGuard)
-  @Post('kkiapay/initiate')
-  initiateKkiapay(
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  @Post('saspay/initiate')
+  initiateSaspay(
     @CurrentUser() user: UserDocument,
-    @Body() dto: InitiatePaymentDto,
+    @Body() dto: SaspayInitiateDto,
   ) {
-    return this.paymentsService.initiateKkiapay(String(user._id), dto);
+    return this.paymentsService.initiateSaspay(String(user._id), dto);
+  }
+
+  // ─── SasPay : état du paiement (interrogé en boucle par la page) ──────
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 40, ttl: 60_000 } })
+  @Get('saspay/:id/status')
+  saspayStatus(@Param('id') id: string, @CurrentUser() user: UserDocument) {
+    return this.paymentsService.checkSaspay(id, String(user._id));
+  }
+
+  // ─── Webhook public SasPay (serveur→serveur, signé HMAC-SHA256) ──────
+  @Post('saspay/webhook')
+  @HttpCode(200)
+  saspayWebhook(
+    @Req() req: Request & { rawBody?: Buffer },
+    @Headers('x-webhook-signature') signature: string,
+    @Headers('x-webhook-timestamp') timestamp: string,
+    @Body() body: { event?: string; data?: { id?: string } },
+  ) {
+    return this.paymentsService.handleSaspayWebhook(
+      req.rawBody,
+      { signature, timestamp },
+      body,
+    );
   }
 
   // ─── Cash : le client choisit de payer à la livraison / sur place ────
@@ -47,37 +79,6 @@ export class PaymentsController {
         'Le paiement en espèces est réservé aux clients ayant un compte. Payez en ligne, ou créez votre compte.',
       );
     return this.paymentsService.initiateCash(String(user._id), dto);
-  }
-
-  // ─── KKiaPay : vérification serveur après retour du widget ───────────
-  @UseGuards(JwtAuthGuard)
-  @Post('kkiapay/verify')
-  verifyKkiapay(
-    @CurrentUser() user: UserDocument,
-    @Body() body: { paymentId: string; transactionId: string },
-  ) {
-    return this.paymentsService.verifyKkiapay(
-      body.paymentId,
-      body.transactionId,
-      String(user._id),
-    );
-  }
-
-  // ─── Webhook public (appelé par KKiaPay serveur→serveur) ─────────────
-  @Post('kkiapay/webhook')
-  kkiapayWebhook(
-    @Body()
-    body: {
-      transactionId?: string;
-      transaction_id?: string;
-      data?: string;
-      paymentId?: string;
-    },
-  ) {
-    return this.paymentsService.handleWebhook(
-      body.transactionId || body.transaction_id || '',
-      body.data || body.paymentId,
-    );
   }
 
   @UseGuards(JwtAuthGuard)

@@ -109,7 +109,7 @@ export default function OrderDetailPage() {
   const currentStep = STEPS.findIndex((s) => s.key === order.status)
   const canCancel = ['EN_ATTENTE', 'CONFIRME'].includes(order.status)
   // Une commande créée mais dont le paiement n'a pas encore été confirmé
-  // (abandon de la fenêtre KKiaPay, échec…) reste EN_ATTENTE sans paiement CONFIRME.
+  // (demande non validée sur le téléphone, échec…) reste EN_ATTENTE sans paiement CONFIRME.
   const paymentPending = !cancelled && order.status === 'EN_ATTENTE' && order.payment?.status !== 'CONFIRME'
   // Reçu disponible dès que la commande est réglée (paiement confirmé) ou livrée.
   const canReceipt = !cancelled && (order.payment?.status === 'CONFIRME' || order.status === 'LIVRE')

@@ -1,11 +1,11 @@
 /**
- * Moyens de paiement acceptés (via l'agrégateur KKiaPay), affichés avec les
+ * Moyens de paiement acceptés (via l'agrégateur SasPay), affichés avec les
  * VRAIS logos officiels — téléchargés depuis les ressources publiques des
  * marques (kkiapay.me pour Visa/Mastercard/MoMo/Moov, Wikimedia pour
  * Orange/Airtel, sites officiels pour Celtiis/Mixx/Wave), copiés dans
  * /public/paiement. Aucun logo redessiné à la main.
  *
- * Rendu : pastilles blanches arrondies à liseré fin, comme sur le site KKiaPay.
+ * Rendu : pastilles blanches arrondies à liseré fin.
  */
 
 import { enabledLogos } from '@/lib/payCountries'
@@ -17,7 +17,7 @@ interface Props {
   framed?: boolean
 }
 
-// Uniquement les moyens activés sur le compte KKiaPay (source unique :
+// Uniquement les moyens activés pour LUNARIA (source unique :
 // lib/payCountries — la même que le formulaire de paiement).
 const METHODS = enabledLogos()
 

@@ -1,12 +1,13 @@
 import { getCountries, getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js'
+import type { SaspayNetwork } from '@/services/payments.service'
 
 /**
  * Pays et moyens de paiement du formulaire de paiement.
  *
- * Tous les paiements passent par KKiaPay, et le formulaire ne montre QUE les
- * moyens proposés par l'agrégateur et activés sur le compte (ENABLED_COUNTRIES,
- * CARD_ENABLED). Le choix sert à pré-remplir et restreindre la fenêtre
- * KKiaPay (numéro, Mobile Money) : le client n'a plus qu'à confirmer.
+ * Tous les paiements en ligne passent par SasPay, et le formulaire ne montre
+ * QUE les moyens proposés par l'agrégateur et activés sur le compte
+ * (ENABLED_COUNTRIES, CARD_ENABLED). Le réseau et le numéro choisis partent
+ * directement chez SasPay : le client valide la demande sur son téléphone.
  */
 
 export type PayKind = 'momo' | 'card' | 'cash'
@@ -18,12 +19,14 @@ export interface PayMethod {
   hint: string
   logo?: string
   kind: PayKind
+  /** Réseau SasPay correspondant (Mobile Money uniquement). */
+  network?: SaspayNetwork
 }
 
 const OP = {
-  mtn: { id: 'mtn', label: 'MTN MoMo', hint: 'Mobile Money', logo: '/paiement/momo.svg', kind: 'momo' },
-  moov: { id: 'moov', label: 'Moov Money', hint: 'Mobile Money', logo: '/paiement/moov-africa.svg', kind: 'momo' },
-  celtiis: { id: 'celtiis', label: 'Celtiis Cash', hint: 'Mobile Money', logo: '/paiement/celtiis.svg', kind: 'momo' },
+  mtn: { id: 'mtn', label: 'MTN MoMo', hint: 'Mobile Money', logo: '/paiement/momo.svg', kind: 'momo', network: 'mtn_bj' },
+  moov: { id: 'moov', label: 'Moov Money', hint: 'Mobile Money', logo: '/paiement/moov-africa.svg', kind: 'momo', network: 'moov_bj' },
+  celtiis: { id: 'celtiis', label: 'Celtiis Cash', hint: 'Mobile Money', logo: '/paiement/celtiis.svg', kind: 'momo', network: 'celtiis_bj' },
   orange: { id: 'orange', label: 'Orange Money', hint: 'Mobile Money', logo: '/paiement/orange.svg', kind: 'momo' },
   wave: { id: 'wave', label: 'Wave', hint: 'Mobile Money', logo: '/paiement/wave.png', kind: 'momo' },
   mixx: { id: 'mixx', label: 'Mixx by Yas', hint: 'Mobile Money', logo: '/paiement/mixx.svg', kind: 'momo' },
@@ -34,15 +37,15 @@ export const CARD: PayMethod = { id: 'card', label: 'Carte bancaire', hint: 'Vis
 export const CASH: PayMethod = { id: 'cash', label: 'Espèces', hint: 'À la livraison ou en boutique', kind: 'cash' }
 
 /**
- * Ce qui est ACTIVÉ sur le compte marchand KKiaPay de LUNARIA : seuls ces
- * pays / moyens apparaissent dans le formulaire. Confirmé : Bénin (MTN,
- * Moov, Celtiis). Pour ouvrir un autre pays ou la carte bancaire, vérifier
- * d'abord qu'ils sont activés sur app.kkiapay.me, puis les ajouter ici.
+ * Ce qui est ACTIVÉ pour LUNARIA : seuls ces pays / moyens apparaissent dans
+ * le formulaire. Décision : Bénin uniquement (MTN, Moov, Celtiis), la
+ * livraison étant locale. Le serveur n'accepte de toute façon que mtn_bj,
+ * moov_bj et celtiis_bj (SaspayInitiateDto).
  */
 const ENABLED_COUNTRIES: CountryCode[] = ['BJ']
 export const CARD_ENABLED = false
 
-/** Opérateurs Mobile Money par pays (KKiaPay) — prêts, mais filtrés ci-dessus. */
+/** Opérateurs Mobile Money par pays — seuls ceux du Bénin sont branchés sur SasPay. */
 const MOMO: Partial<Record<CountryCode, PayMethod[]>> = {
   BJ: [OP.mtn, OP.moov, OP.celtiis],
   TG: [{ ...OP.moov, label: 'Moov Money (Flooz)' }, OP.mixx],

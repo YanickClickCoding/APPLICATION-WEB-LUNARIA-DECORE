@@ -3,14 +3,14 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  ServiceUnavailableException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ConfigService } from '@nestjs/config';
 import { Model, Types } from 'mongoose';
 import type { ClientSession } from 'mongoose';
-import { randomBytes } from 'crypto';
-// Le SDK n'expose pas ses types via package.json → import CommonJS.
-import { kkiapay } from '@kkiapay-org/nodejs-sdk';
+import { randomBytes, randomUUID } from 'crypto';
 import { Payment, PaymentDocument } from '../common/schemas/payment.schema';
 import {
   DecorationPlanning,
@@ -27,19 +27,21 @@ import { UsersService } from '../users/users.service';
 import { MailService } from '../mail/mail.service';
 import { MessagingGateway } from '../messaging/messaging.gateway';
 import { InitiatePaymentDto } from './dto/initiate-payment.dto';
+import { SaspayInitiateDto } from './dto/saspay-initiate.dto';
+import {
+  NETWORK_LABELS,
+  SaspayClient,
+  SaspayError,
+  type SaspayNetwork,
+  type SaspayTransaction,
+  type SoftpayResult,
+} from './saspay.client';
 
 /** Part minimale du devis à verser pour réserver l'événement (acompte). */
 export const PLANNING_DEPOSIT_RATE = 0.3;
 
-/** Forme (partielle) de la réponse de vérification KKiaPay. */
-interface KkiapayVerification {
-  status: string; // 'SUCCESS' attendu en cas de succès
-  amount: number;
-  transactionId?: string;
-  reason?: string | { code?: string };
-  fees?: number;
-  source?: string;
-}
+/** Délai minimal entre deux envois de demande au même numéro / réseau. */
+const RESEND_COOLDOWN_MS = 20_000;
 
 /** Message renvoyé quand un transactionId déjà utilisé est rejoué. */
 const REPLAY_MESSAGE =
@@ -82,6 +84,7 @@ export class PaymentsService {
     private mail: MailService,
     private gateway: MessagingGateway,
     private tx: TransactionService,
+    private saspay: SaspayClient,
   ) {}
 
   /**
@@ -173,7 +176,7 @@ export class PaymentsService {
         incomplete: !!order.profitIncomplete,
       },
       // Une seule notif de bénéfice par commande, même si le paiement est
-      // vérifié plusieurs fois (retry KKiaPay, double confirmation espèces).
+      // vérifié plusieurs fois (webhook + page de paiement, double confirmation espèces).
       dedupeKey: `order-profit:${String(order._id)}`,
     });
   }
@@ -204,7 +207,7 @@ export class PaymentsService {
 
   // ─── Noyau transactionnel de confirmation ─────────────────────────
   //
-  // TOUS les chemins qui passent un paiement à CONFIRME (vérif KKiaPay,
+  // TOUS les chemins qui passent un paiement à CONFIRME (vérif SasPay,
   // webhook, QR espèces, confirmation manuelle, encaissement depuis la fiche
   // commande / planification) passent par ces méthodes, dans une transaction
   // ACID : paiement + commande + devis sont écrits ensemble ou pas du tout.
@@ -388,28 +391,6 @@ export class PaymentsService {
     return payment;
   }
 
-  /** Client KKiaPay configuré depuis l'environnement. */
-  private kkiaClient() {
-    return kkiapay({
-      publickey: this.config.get<string>('KKIAPAY_PUBLIC_KEY') as string,
-      privatekey: this.config.get<string>('KKIAPAY_PRIVATE_KEY') as string,
-      secretkey: this.config.get<string>('KKIAPAY_SECRET_KEY') as string,
-      sandbox: this.config.get('KKIAPAY_SANDBOX', 'true') !== 'false',
-    });
-  }
-
-  // ─── 1. Initialisation : crée le paiement en attente ──────────────
-  /**
-   * Prépare un paiement KKiaPay. On NE débite pas ici : le widget côté front
-   * s'en charge. On crée une trace `EN_ATTENTE` et on renvoie au front de quoi
-   * ouvrir le widget (montant, référence interne, clé publique, sandbox).
-   *
-   * Sécurité : le montant N'EST JAMAIS pris du client. Il est dérivé de la
-   * commande (order.total) ou borné par le devis de planification — sinon un
-   * client pouvait initier un paiement de 100 F pour une commande de 100 000 F
-   * et la faire confirmer (verify compare au montant du paiement, pas de la
-   * commande). La propriété de la commande/planification est aussi vérifiée.
-   */
   /**
    * Portée « même client + même commande/devis » pour retrouver une trace en
    * attente, tolérante aux deux formes de référence (chaîne / ObjectId).
@@ -425,7 +406,7 @@ export class PaymentsService {
   /**
    * Dérive le montant à payer (commande OU planification), côté serveur, avec
    * toutes les vérifications de propriété/statut. Partagé par le paiement en
-   * ligne (KKiaPay) et le paiement cash — le montant n'est JAMAIS pris du client.
+   * ligne (SasPay) et le paiement cash — le montant n'est JAMAIS pris du client.
    */
   private async resolvePayableAmount(
     userId: string,
@@ -478,57 +459,285 @@ export class PaymentsService {
     throw new BadRequestException('Commande ou planification requise.');
   }
 
-  async initiateKkiapay(userId: string, dto: InitiatePaymentDto) {
+  // ─── 1. Paiement Mobile Money SasPay ──────────────────────────────
+  //
+  // Parcours : le client choisit son réseau (MTN, Moov, Celtiis) et son numéro
+  // → le serveur demande à SasPay d'envoyer la demande de paiement sur ce
+  // téléphone → le client la valide avec son code secret → la page interroge
+  // checkSaspay() jusqu'au résultat ; le webhook signé sert de filet de
+  // sécurité si la page est fermée. Le succès n'est JAMAIS cru sur parole :
+  // il est toujours relu auprès de SasPay (verify) avant confirmation.
+
+  /**
+   * Envoie (ou renvoie) la demande de paiement Mobile Money.
+   *
+   * Sécurité : montant dérivé serveur (resolvePayableAmount), propriété de la
+   * commande / du devis vérifiée, clé d'idempotence par tentative. Une seule
+   * trace SASPAY par commande/devis (réutilisée d'une tentative à l'autre).
+   * Avant de renvoyer une demande, on vérifie que la précédente n'a pas été
+   * payée entre-temps : jamais deux débits pour une même commande.
+   */
+  async initiateSaspay(userId: string, dto: SaspayInitiateDto) {
+    if (!this.saspay.configured)
+      throw new ServiceUnavailableException(
+        'Le paiement en ligne est momentanément indisponible. Réessayez plus tard ou contactez-nous.',
+      );
     const amount = await this.resolvePayableAmount(userId, dto);
-    if (!amount || amount <= 0) {
+    if (!amount || amount <= 0)
       throw new BadRequestException('Montant invalide');
-    }
 
-    // Anti-doublon : chaque ouverture du widget appelait initiate → une nouvelle
-    // trace EN_ATTENTE à CHAQUE clic (des dizaines de doublons pour une même
-    // commande jamais payée). On réutilise la trace EN_ATTENTE existante (même
-    // client + même commande/planification + KKIAPAY) au lieu d'en recréer une,
-    // comme le fait déjà le paiement cash. Le montant est resynchronisé au cas
-    // où il aurait changé entre deux tentatives.
-    const existing = await this.paymentModel.findOne({
+    let payment: PaymentDocument | null = await this.paymentModel.findOne({
       ...this.pendingScope(userId, dto),
-      method: 'KKIAPAY',
-      status: 'EN_ATTENTE',
+      method: 'SASPAY',
+      status: { $in: ['EN_ATTENTE', 'ECHOUE'] },
     });
-    if (existing) {
-      if (Number(existing.amount) !== amount) {
-        existing.amount = amount;
-        await existing.save();
-      }
-      return {
-        paymentId: String(existing._id),
-        reference: existing.externalRef,
-        amount,
-        publicKey: this.config.get<string>('KKIAPAY_PUBLIC_KEY'),
-        sandbox: this.config.get('KKIAPAY_SANDBOX', 'true') !== 'false',
-      };
+
+    if (payment?.providerRefs?.length) {
+      // La tentative précédente a peut-être abouti (client qui a validé puis
+      // recliqué « Renvoyer ») : on la confirme au lieu de redébiter.
+      const state = await this.syncSaspay(payment);
+      if (state.status === 'CONFIRME') return this.saspayView(state.payment);
+      payment = state.payment;
+      // Anti-rafale : une demande vient de partir sur le même numéro/réseau.
+      const recent =
+        payment.status === 'EN_ATTENTE' &&
+        payment.lastAttemptAt &&
+        Date.now() - payment.lastAttemptAt.getTime() < RESEND_COOLDOWN_MS &&
+        payment.phone === dto.phone &&
+        payment.network === dto.network;
+      if (recent) return this.saspayView(payment);
     }
 
-    const externalRef = makeRef('LUN-KKIA');
-    const payment = await this.paymentModel.create({
-      client: userId,
-      order: dto.orderId,
-      planning: dto.planningId,
-      amount,
-      method: 'KKIAPAY',
-      type: dto.type,
-      phone: dto.phone,
-      externalRef,
-      paymentNumber: externalRef,
-      status: 'EN_ATTENTE',
-    });
+    if (!payment) {
+      const ref = makeRef('LUN-SAS');
+      payment = await this.paymentModel.create({
+        client: userId,
+        order: dto.orderId,
+        planning: dto.planningId,
+        amount,
+        method: 'SASPAY',
+        type: dto.type,
+        phone: dto.phone,
+        network: dto.network,
+        externalRef: ref,
+        paymentNumber: ref,
+        status: 'EN_ATTENTE',
+      });
+    }
 
+    const user = await this.users.findById(userId).catch(() => null);
+    const description = dto.orderId
+      ? 'Commande LUNARIA Décoration'
+      : dto.type === 'SOLDE'
+        ? 'Solde événement LUNARIA Décoration'
+        : 'Acompte événement LUNARIA Décoration';
+
+    let result: SoftpayResult;
+    try {
+      result = await this.saspay.softpay(
+        {
+          amount,
+          network: dto.network,
+          phone: dto.phone,
+          description,
+          customer: {
+            ...(user?.email && !user.isGuest ? { email: user.email } : {}),
+            // Prénom par défaut « Client » d'un invité : inutile chez SasPay.
+            ...(user?.firstName &&
+            !(user.isGuest && user.firstName === 'Client')
+              ? { first_name: user.firstName }
+              : {}),
+            ...(user?.lastName ? { last_name: user.lastName } : {}),
+          },
+          returnUrl: this.returnUrl(String(payment._id)),
+        },
+        randomUUID(),
+      );
+    } catch (err) {
+      if (err instanceof SaspayError) {
+        if (err.httpStatus >= 500)
+          throw new ServiceUnavailableException(err.message);
+        throw new BadRequestException(err.message);
+      }
+      throw err;
+    }
+
+    const updated = await this.paymentModel.findOneAndUpdate(
+      { _id: payment._id, status: { $nin: FINAL_STATUSES } },
+      {
+        $set: {
+          status: 'EN_ATTENTE',
+          amount,
+          phone: dto.phone,
+          network: dto.network,
+          lastAttemptAt: new Date(),
+        },
+        $unset: { failReason: 1 },
+        $push: { providerRefs: result.id },
+      },
+      { returnDocument: 'after' },
+    );
+    if (!updated)
+      return this.saspayView(await this.loadPayment(String(payment._id)));
+    return this.saspayView(updated, result.checkout_url || undefined);
+  }
+
+  /**
+   * État d'un paiement SasPay pour la page de paiement (appelé en boucle) :
+   * relit le statut réel chez SasPay tant qu'il est en attente.
+   */
+  async checkSaspay(paymentId: string, userId?: string) {
+    const payment = await this.loadPayment(paymentId);
+    if (userId && String(payment.client) !== userId)
+      throw new ForbiddenException('Accès refusé');
+    if (payment.method !== 'SASPAY')
+      throw new BadRequestException('Ce paiement ne se règle pas en ligne.');
+    const state = await this.syncSaspay(payment);
+    return this.saspayView(state.payment);
+  }
+
+  /**
+   * Webhook SasPay (serveur → serveur), signé HMAC-SHA256. Le contenu n'est
+   * qu'un signal : le paiement est retrouvé par l'id SasPay enregistré à
+   * l'envoi (jamais deviné) puis son statut est RELU auprès de SasPay.
+   * Une erreur technique remonte en 5xx pour que SasPay relivre plus tard.
+   */
+  async handleSaspayWebhook(
+    rawBody: Buffer | undefined,
+    headers: { signature?: string; timestamp?: string },
+    body: { event?: string; data?: { id?: string } },
+  ) {
+    if (
+      !this.saspay.verifyWebhook(rawBody, headers.signature, headers.timestamp)
+    )
+      throw new UnauthorizedException('Signature invalide');
+    const event = String(body?.event ?? '');
+    const id = body?.data?.id;
+    if (!event.startsWith('transaction.') || typeof id !== 'string' || !id)
+      return { ok: true };
+    const payment = await this.paymentModel.findOne({
+      providerRefs: id,
+      method: 'SASPAY',
+    });
+    if (!payment) return { ok: true };
+    await this.syncSaspay(payment);
+    return { ok: true };
+  }
+
+  /**
+   * Cœur de la synchronisation : interroge SasPay sur les tentatives (la plus
+   * récente d'abord). Un SUCCESS au bon montant confirme le paiement dans une
+   * transaction ACID (commande / devis compris) ; un échec définitif de la
+   * dernière tentative le marque ECHOUE avec la raison. Sinon, il reste en
+   * attente.
+   */
+  private async syncSaspay(
+    payment: PaymentDocument,
+  ): Promise<{ status: string; payment: PaymentDocument }> {
+    if (payment.status === 'CONFIRME' || payment.status === 'REMBOURSE')
+      return { status: payment.status, payment };
+    const refs = [...(payment.providerRefs ?? [])].reverse().slice(0, 5);
+    if (!refs.length) return { status: payment.status, payment };
+
+    let latest: SaspayTransaction | null = null;
+    for (const ref of refs) {
+      let tx: SaspayTransaction;
+      try {
+        tx = await this.saspay.verify(ref);
+      } catch {
+        // SasPay injoignable : on garde l'état courant, on réessaiera.
+        continue;
+      }
+      latest ??= tx;
+      if (String(tx.status).toUpperCase() !== 'SUCCESS') continue;
+
+      if (!this.saspayAmountMatches(tx, Number(payment.amount))) {
+        await this.markFailed(
+          payment._id,
+          `Montant incohérent : attendu ${payment.amount}, SasPay ${tx.amount ?? tx.net_amount}`,
+        );
+        return {
+          status: 'ECHOUE',
+          payment: await this.loadPayment(String(payment._id)),
+        };
+      }
+      let result: ConfirmationResult | null;
+      try {
+        result = await this.confirmInTx(
+          { _id: payment._id },
+          { transactionId: tx.id, metadata: tx },
+        );
+      } catch (err) {
+        // Transaction SasPay déjà utilisée par un AUTRE paiement : refus net,
+        // tracé en échec (ne doit jamais arriver, les ids étant propres à
+        // chaque tentative — garde-fou anti-rejeu).
+        if (
+          err instanceof BadRequestException &&
+          err.message === REPLAY_MESSAGE
+        ) {
+          await this.markFailed(payment._id, REPLAY_MESSAGE);
+          const failed = await this.loadPayment(String(payment._id));
+          return { status: failed.status, payment: failed };
+        }
+        throw err;
+      }
+      if (result) await this.afterConfirmed(result);
+      const fresh = await this.loadPayment(String(payment._id));
+      return { status: fresh.status, payment: fresh };
+    }
+
+    const s = String(latest?.status ?? '').toUpperCase();
+    if (latest && (s === 'FAILED' || s === 'CANCELLED')) {
+      await this.markFailed(
+        payment._id,
+        typeof latest.message === 'string' && latest.message
+          ? latest.message
+          : 'Paiement refusé ou annulé sur le téléphone.',
+      );
+      const fresh = await this.loadPayment(String(payment._id));
+      return { status: fresh.status, payment: fresh };
+    }
+    return { status: payment.status, payment };
+  }
+
+  /**
+   * Le montant encaissé doit correspondre au montant attendu. Selon le mode
+   * de frais SasPay, le montant de base figure dans `amount` ou `net_amount`
+   * (`charged` = ce que le payeur a réellement versé, frais compris).
+   */
+  private saspayAmountMatches(tx: SaspayTransaction, expected: number) {
+    return [tx.amount, tx.net_amount, tx.charged]
+      .filter((v) => v !== undefined && v !== null && v !== '')
+      .some((v) => Math.round(Number(v)) === Math.round(expected));
+  }
+
+  /** URL de retour (réseaux qui redirigent vers une page de paiement). */
+  private returnUrl(paymentId: string) {
+    const front = (this.config.get<string>('FRONTEND_URL') ?? '')
+      .split(',')
+      .map((u) => u.trim())
+      .find((u) => u.startsWith('https://'));
+    return front
+      ? `${front.replace(/\/$/, '')}/paiement/${paymentId}`
+      : undefined;
+  }
+
+  /** Vue renvoyée au front : jamais les détails bruts SasPay. */
+  private saspayView(payment: PaymentDocument, checkoutUrl?: string) {
+    const network = payment.network as SaspayNetwork | undefined;
     return {
       paymentId: String(payment._id),
-      reference: externalRef,
-      amount,
-      publicKey: this.config.get<string>('KKIAPAY_PUBLIC_KEY'),
-      sandbox: this.config.get('KKIAPAY_SANDBOX', 'true') !== 'false',
+      status: payment.status,
+      amount: payment.amount,
+      type: payment.type,
+      order: payment.order ? String(payment.order) : undefined,
+      planning: payment.planning ? String(payment.planning) : undefined,
+      phone: payment.phone,
+      network,
+      networkLabel: network ? NETWORK_LABELS[network] : undefined,
+      failReason: payment.status === 'ECHOUE' ? payment.failReason : undefined,
+      checkoutUrl,
+      sandbox: this.saspay.sandbox,
     };
   }
 
@@ -657,169 +866,6 @@ export class PaymentsService {
       paymentId: String(result.payment._id),
       amount: result.payment.amount,
     };
-  }
-
-  // ─── 2. Vérification serveur (source de vérité anti-fraude) ───────
-  /**
-   * Appelée après que le widget a renvoyé un transactionId. On interroge
-   * KKiaPay pour confirmer le statut ET le montant : on ne se fie jamais au
-   * front. Le montant vérifié doit correspondre au montant attendu en base.
-   *
-   * Anti-rejeu : un transactionId ne peut confirmer qu'UN SEUL paiement.
-   * Sans ce contrôle, un client ayant payé une fois X FCFA pouvait rejouer le
-   * même transactionId sur ses autres paiements de X FCFA et se faire valider
-   * des commandes sans payer (KKiaPay répond SUCCESS + bon montant à chaque
-   * vérification de la même transaction).
-   */
-  async verifyKkiapay(
-    paymentId: string,
-    transactionId: string,
-    userId?: string,
-  ) {
-    const payment = await this.loadPayment(paymentId);
-
-    // Défense en profondeur : le client ne peut vérifier que SON paiement (la
-    // vérif KKiaPay + contrôle du montant restent la sécurité principale, mais
-    // on évite qu'un client manipule le paiement d'un autre).
-    if (userId && String(payment.client) !== userId)
-      throw new ForbiddenException('Accès refusé');
-
-    // Idempotence : si déjà confirmé, on renvoie l'état courant sans re-vérifier.
-    if (payment.status === 'CONFIRME') return payment;
-    if (payment.status === 'REMBOURSE')
-      throw new BadRequestException('Ce paiement a été remboursé.');
-    // Une trace espèces n'est confirmée que par un admin (encaissement réel).
-    if (payment.method !== 'KKIAPAY')
-      throw new BadRequestException('Ce paiement ne se règle pas en ligne.');
-
-    if (typeof transactionId !== 'string' || !transactionId.trim())
-      throw new BadRequestException('Transaction KKiaPay manquante.');
-
-    // Rejeu détecté AVANT d'appeler KKiaPay (rapide, et trace l'échec). La
-    // garantie forte reste dans la transaction + l'index unique.
-    const reused = await this.paymentModel.exists({
-      transactionId,
-      status: 'CONFIRME',
-      _id: { $ne: payment._id },
-    });
-    if (reused) {
-      await this.markFailed(payment._id, REPLAY_MESSAGE);
-      throw new BadRequestException(REPLAY_MESSAGE);
-    }
-
-    // Appel réseau HORS transaction (une transaction doit rester courte, et la
-    // fonction de transaction peut être rejouée).
-    let verification: KkiapayVerification;
-    try {
-      verification = (await this.kkiaClient().verify(
-        transactionId,
-      )) as KkiapayVerification;
-    } catch (err) {
-      await this.markFailed(
-        payment._id,
-        `Vérification KKiaPay impossible: ${(err as Error).message}`,
-      );
-      throw new BadRequestException('Vérification du paiement impossible');
-    }
-
-    const isSuccess = String(verification?.status).toUpperCase() === 'SUCCESS';
-    const amountOk = Number(verification?.amount) === Number(payment.amount);
-    if (!isSuccess || !amountOk) {
-      const reason = !isSuccess
-        ? `Statut KKiaPay: ${verification?.status}`
-        : `Montant incohérent: attendu ${payment.amount}, reçu ${verification?.amount}`;
-      await this.markFailed(payment._id, reason);
-      throw new BadRequestException(reason);
-    }
-
-    let result: ConfirmationResult | null;
-    try {
-      result = await this.confirmInTx(
-        { _id: payment._id },
-        { transactionId, metadata: verification },
-      );
-    } catch (err) {
-      if (
-        err instanceof BadRequestException &&
-        err.message === REPLAY_MESSAGE
-      ) {
-        await this.markFailed(payment._id, REPLAY_MESSAGE);
-      }
-      throw err;
-    }
-    // Déjà confirmé entre-temps par une requête concurrente (ou le webhook).
-    if (!result) return this.paymentModel.findById(payment._id);
-
-    await this.afterConfirmed(result);
-    return result.payment;
-  }
-
-  // ─── 3. Webhook KKiaPay (filet de sécurité serveur→serveur) ───────
-  /**
-   * KKiaPay appelle cette route avec un transactionId et le `data` (notre
-   * paymentId/externalRef) transmis à l'ouverture du widget. On retrouve le
-   * paiement de façon non ambiguë via cette référence — jamais en devinant
-   * "le plus récent en attente", ce qui permettrait à un attaquant de faire
-   * confirmer le paiement d'un autre client en rejouant un transactionId.
-   * Route publique : rien n'est cru sur parole, tout est re-vérifié auprès
-   * de KKiaPay, et le même contrôle anti-rejeu que verifyKkiapay s'applique.
-   */
-  async handleWebhook(transactionId: string, paymentRef?: string) {
-    if (typeof transactionId !== 'string' || !transactionId)
-      return { ok: false };
-
-    // Transaction déjà utilisée pour confirmer un paiement : rien à faire.
-    const already = await this.paymentModel.exists({
-      transactionId,
-      status: 'CONFIRME',
-    });
-    if (already) return { ok: true };
-
-    if (typeof paymentRef !== 'string' || !paymentRef) return { ok: false };
-    const target =
-      (Types.ObjectId.isValid(paymentRef)
-        ? await this.paymentModel.findById(paymentRef)
-        : null) ??
-      (await this.paymentModel.findOne({ externalRef: paymentRef }));
-    if (!target) return { ok: false };
-    if (target.status === 'CONFIRME') return { ok: true };
-    if (target.status === 'REMBOURSE' || target.method !== 'KKIAPAY')
-      return { ok: false };
-
-    let v: KkiapayVerification;
-    try {
-      v = (await this.kkiaClient().verify(
-        transactionId,
-      )) as KkiapayVerification;
-    } catch {
-      // On laisse le paiement en attente : la vérif front aura le dernier mot.
-      return { ok: true };
-    }
-    if (
-      String(v?.status).toUpperCase() !== 'SUCCESS' ||
-      Number(v?.amount) !== Number(target.amount)
-    ) {
-      return { ok: true };
-    }
-
-    try {
-      const result = await this.confirmInTx(
-        { _id: target._id },
-        { transactionId, metadata: v },
-      );
-      if (result) await this.afterConfirmed(result);
-    } catch (err) {
-      // Rejeu : refusé silencieusement. Toute autre erreur (base indisponible…)
-      // remonte → réponse 5xx → KKiaPay relivrera le webhook plus tard.
-      if (
-        err instanceof BadRequestException &&
-        err.message === REPLAY_MESSAGE
-      ) {
-        return { ok: false };
-      }
-      throw err;
-    }
-    return { ok: true };
   }
 
   async getById(id: string, userId?: string) {
@@ -1082,10 +1128,13 @@ export class PaymentsService {
   }
 
   /**
-   * Remboursement : on « réclame » d'abord le passage CONFIRME → REMBOURSE de
-   * façon atomique, PUIS on appelle KKiaPay. Deux clics simultanés ne peuvent
-   * donc plus déclencher deux remboursements réels. Si KKiaPay refuse, on
-   * remet le paiement à CONFIRME.
+   * Remboursement : passage atomique CONFIRME → REMBOURSE (deux clics
+   * simultanés ne remboursent pas deux fois).
+   *
+   * SasPay ne propose pas d'API de remboursement : le renvoi de l'argent se
+   * fait depuis le tableau de bord SasPay (ou en espèces), et cette action
+   * l'ENREGISTRE dans LUNARIA. Les anciens paiements KKiaPay ne sont plus
+   * remboursables automatiquement non plus (SDK retiré) : même traitement.
    */
   async refund(id: string) {
     const current = await this.loadPayment(id);
@@ -1100,20 +1149,6 @@ export class PaymentsService {
           ? 'Ce paiement a déjà été remboursé.'
           : 'Seul un paiement confirmé peut être remboursé.',
       );
-    }
-    // Remboursement réel côté KKiaPay si on a un transactionId
-    if (claimed.transactionId) {
-      try {
-        await this.kkiaClient().refund(claimed.transactionId);
-      } catch (err) {
-        await this.paymentModel.updateOne(
-          { _id: claimed._id, status: 'REMBOURSE' },
-          { $set: { status: 'CONFIRME' } },
-        );
-        throw new BadRequestException(
-          `Remboursement KKiaPay refusé: ${(err as Error).message}`,
-        );
-      }
     }
     return claimed;
   }

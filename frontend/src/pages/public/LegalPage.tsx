@@ -177,7 +177,7 @@ function Confidentialite() {
         items={[
           <>Nous ne collectons que ce qui est utile pour traiter vos commandes et vos événements.</>,
           <>Nous ne vendons ni ne louons jamais vos données, et nous n'affichons aucune publicité.</>,
-          <>Vos codes Mobile Money ne passent jamais par nos serveurs : ils sont saisis chez notre prestataire de paiement.</>,
+          <>Votre code secret Mobile Money ne passe jamais par nos serveurs : vous le saisissez uniquement sur votre téléphone.</>,
           <>Vous pouvez consulter, corriger ou supprimer vos données à tout moment en nous écrivant.</>,
         ]}
       />
@@ -208,7 +208,7 @@ function Confidentialite() {
       <p><strong>Les informations reçues de tiers</strong></p>
       <ul>
         <li><strong>Google</strong>, si vous choisissez « Continuer avec Google » (voir la section suivante).</li>
-        <li><strong>KKiaPay</strong>, notre prestataire de paiement, qui nous confirme le résultat de chaque transaction.</li>
+        <li><strong>SasPay</strong>, notre prestataire de paiement, qui nous confirme le résultat de chaque transaction.</li>
       </ul>
       <p>Nous ne recueillons aucune donnée bancaire, aucune pièce d'identité et aucune donnée sensible.</p>
 
@@ -252,7 +252,7 @@ function Confidentialite() {
         instructions, et n'ont pas le droit de les utiliser à d'autres fins :
       </p>
       <ul>
-        <li><strong>KKiaPay</strong> : traitement des paiements Mobile Money.</li>
+        <li><strong>SasPay</strong> : traitement des paiements Mobile Money (MTN MoMo, Moov Money, Celtiis Cash).</li>
         <li><strong>Vercel</strong> : hébergement du site web.</li>
         <li><strong>Railway</strong> : hébergement du serveur applicatif.</li>
         <li><strong>MongoDB Atlas</strong> : hébergement de la base de données.</li>
@@ -285,7 +285,7 @@ function Confidentialite() {
       <ul>
         <li>Toutes les communications avec le site sont chiffrées (HTTPS).</li>
         <li>Les mots de passe sont chiffrés de façon irréversible ; les accès à l'administration sont réservés à l'équipe et protégés.</li>
-        <li>Chaque paiement est vérifié directement auprès de KKiaPay avant d'être pris en compte.</li>
+        <li>Chaque paiement est vérifié directement auprès de SasPay avant d'être pris en compte.</li>
         <li>Vous pouvez renforcer la protection de votre compte par une double authentification depuis votre profil.</li>
       </ul>
       <p>
@@ -446,11 +446,11 @@ function Cgv() {
 
       <H sections={S} id="paiement" />
       <ul>
-        <li><strong>En ligne</strong> : par Mobile Money (MTN MoMo, Moov Money ou Celtiis Cash), via notre prestataire sécurisé KKiaPay. Vous confirmez le paiement sur votre téléphone ; la commande est confirmée dès que le paiement est validé.</li>
+        <li><strong>En ligne</strong> : par Mobile Money (MTN MoMo, Moov Money ou Celtiis Cash), via notre prestataire sécurisé SasPay. Vous recevez une demande de paiement sur votre téléphone et la validez avec votre code secret ; la commande est confirmée dès que le paiement est validé.</li>
         <li><strong>En espèces</strong> (comptes complets) : au retrait en boutique ou à la livraison. La commande est considérée comme payée dès l'encaissement confirmé par notre équipe.</li>
       </ul>
       <p>
-        Vos codes Mobile Money sont saisis chez l'opérateur et KKiaPay : nous n'y avons jamais accès.
+        Votre code secret Mobile Money est saisi uniquement sur votre téléphone, chez votre opérateur : ni SasPay ni LUNARIA n'y ont accès.
       </p>
 
       <H sections={S} id="livraison" />

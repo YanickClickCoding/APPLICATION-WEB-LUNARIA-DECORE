@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
+import { SaspayClient } from './saspay.client';
 import { Payment, PaymentSchema } from '../common/schemas/payment.schema';
 import {
   DecorationPlanning,
@@ -27,7 +28,7 @@ import { MessagingModule } from '../messaging/messaging.module';
     MessagingModule,
   ],
   controllers: [PaymentsController],
-  providers: [PaymentsService],
+  providers: [PaymentsService, SaspayClient],
   exports: [PaymentsService],
 })
 export class PaymentsModule {}

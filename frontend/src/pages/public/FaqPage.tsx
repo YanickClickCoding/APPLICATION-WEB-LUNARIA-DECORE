@@ -7,7 +7,7 @@ import Seo from '@/components/seo/Seo'
 // Sélection resserrée des questions vraiment fréquentes (réponses concises).
 // Reflète le fonctionnement réel du site sans surcharger la page.
 const FAQ: [string, string][] = [
-  ['Quels moyens de paiement acceptez-vous ?', 'Le paiement en ligne est sécurisé (KKiaPay) et accepte MTN MoMo, Moov Money et Celtiis Cash : vous choisissez votre opérateur, saisissez votre numéro et confirmez sur votre téléphone. Avec un compte client, le règlement en espèces est aussi possible, au retrait en boutique ou à la livraison.'],
+  ['Quels moyens de paiement acceptez-vous ?', 'Le paiement en ligne est sécurisé (SasPay) et accepte MTN MoMo, Moov Money et Celtiis Cash : vous choisissez votre opérateur, saisissez votre numéro et confirmez sur votre téléphone. Avec un compte client, le règlement en espèces est aussi possible, au retrait en boutique ou à la livraison.'],
   ['Dans quelles zones livrez-vous ?', 'À Cotonou et ses environs (Calavi, Akpakpa, Fidjrossè, Vèdoko…) et à Parakou sur demande. Les frais de livraison se calculent automatiquement selon votre quartier, et s’affichent avant paiement. Le retrait en boutique est gratuit.'],
   ['Proposez-vous des décorations sur mesure ?', 'Oui, c’est notre cœur de métier. Depuis « Mes événements », décrivez votre thème, date, lieu et budget : nous vous envoyons un devis personnalisé, généralement sous 48 h. Un acompte de 30 % réserve ensuite votre date.'],
   ['La pose et le démontage sont-ils inclus ?', 'Oui pour les prestations de décoration : notre équipe installe entièrement le décor avant votre événement, puis revient assurer le démontage et le retrait du matériel.'],

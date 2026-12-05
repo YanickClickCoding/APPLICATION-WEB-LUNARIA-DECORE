@@ -32,7 +32,7 @@ const DELIVERY_TYPES: [string, string, string, string][] = [
   ['spark', 'Livraison + installation', 'INSTALLATION_SITE', `Zone + ${fmt(INSTALLATION_SURCHARGE)}`],
 ]
 // Deux étapes : la livraison, puis le formulaire de paiement (pays, moyen,
-// numéro). Le paiement réel a lieu dans la fenêtre KKiaPay qui suit.
+// numéro). La demande de paiement part ensuite directement sur le téléphone (SasPay).
 const STEPS = ['Livraison', 'Paiement']
 
 const apiMessage = (err: unknown) => {
@@ -211,8 +211,8 @@ export default function CheckoutPage() {
         toast.success('Commande enregistrée', 'À régler en espèces à la livraison.')
         navigate(`/compte/commandes/${order._id}`)
       } else {
-        // La fenêtre KKiaPay sera pré-remplie avec ces choix.
-        savePayPref({ orderId: order._id, phone: choice.phone, country: choice.country, kind: choice.method.kind, label: choice.method.label })
+        // La page de paiement envoie aussitôt la demande sur ce numéro.
+        savePayPref({ orderId: order._id, phone: choice.phone, country: choice.country, kind: choice.method.kind, network: choice.method.network, label: choice.method.label })
         navigate(`/paiement/new?orderId=${order._id}&amount=${amount}`)
       }
     } catch (err) {

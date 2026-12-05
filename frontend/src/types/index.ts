@@ -214,7 +214,7 @@ export interface DecorationPlanning {
 }
 
 // ─── PAYMENT ───────────────────────────────────────────────────────────────
-export type PaymentMethod = 'KKIAPAY' | 'CASH' | 'MTN_MOMO' | 'MOOV_MONEY'
+export type PaymentMethod = 'SASPAY' | 'KKIAPAY' | 'CASH' | 'MTN_MOMO' | 'MOOV_MONEY'
 export type PaymentStatus = 'EN_ATTENTE' | 'EN_COURS' | 'CONFIRME' | 'ECHOUE' | 'REMBOURSE'
 
 export interface Payment {
@@ -226,6 +226,8 @@ export interface Payment {
   type: 'COMMANDE' | 'ACOMPTE' | 'SOLDE'
   status: PaymentStatus
   phone: string
+  /** Réseau SasPay (mtn_bj, moov_bj, celtiis_bj). */
+  network?: string
   transactionId?: string
   paidAt?: string
   failReason?: string

@@ -39,7 +39,11 @@ function assertRequiredEnv() {
 async function bootstrap() {
   assertRequiredEnv();
 
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // rawBody : NestJS conserve le corps brut (req.rawBody), nécessaire à la
+  // vérification de signature des webhooks SasPay.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    rawBody: true,
+  });
 
   // Headers de sécurité (HSTS, X-Content-Type-Options, X-Frame-Options…).
   // crossOriginResourcePolicy relâché : les images /uploads sont affichées
@@ -76,13 +80,25 @@ async function bootstrap() {
         allowedOrigins.includes(origin) ||
         /\.vercel\.app$/.test(origin) ||
         (!isProd && LAN_ORIGIN.test(origin));
-      callback(ok ? null : new Error(`Origine non autorisée par CORS: ${origin}`), ok);
+      callback(
+        ok ? null : new Error(`Origine non autorisée par CORS: ${origin}`),
+        ok,
+      );
     },
     credentials: true,
   });
 
   // Protège contre les payloads énormes (DoS applicatif).
-  app.use(json({ limit: '1mb' }));
+  // `rawBody` : corps brut conservé pour vérifier la signature HMAC des
+  // webhooks SasPay (elle porte sur les octets reçus, pas sur le JSON reparsé).
+  app.use(
+    json({
+      limit: '1mb',
+      verify: (req, _res, buf) => {
+        (req as Request & { rawBody?: Buffer }).rawBody = buf;
+      },
+    }),
+  );
   app.use(urlencoded({ extended: true, limit: '1mb' }));
 
   // Neutralise les opérateurs MongoDB injectés dans les requêtes.

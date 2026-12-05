@@ -4,8 +4,9 @@
 /**
  * Tests de non-régression : paiements, commandes et stock en transactions ACID.
  *
- * Couvre la faille de REJEU de transactionId KKiaPay (une même transaction
- * réelle ne doit confirmer qu'un seul paiement) et les conditions de course
+ * Couvre le paiement Mobile Money SasPay (rejeu d'une transaction sur un autre
+ * paiement, webhook signé, pas de double débit au renvoi, échec côté
+ * téléphone, montant incohérent) et les conditions de course
  * corrigées (double comptage d'acompte, survente de stock, double restitution,
  * double encaissement, double remboursement) — avec de VRAIES requêtes
  * concurrentes sur MongoDB.
@@ -19,7 +20,7 @@
  *   mongod --replSet rs0 --port 27018 --dbpath <dossier>   puis rs.initiate()
  *   MONGODB_URI_TEST_RS="mongodb://127.0.0.1:27018/lunaria_acid_test?replicaSet=rs0" npm run test:acid
  *
- * Sans MONGODB_URI_TEST_RS, la suite est ignorée. KKiaPay est simulé.
+ * Sans MONGODB_URI_TEST_RS, la suite est ignorée. SasPay est simulé.
  */
 import 'reflect-metadata';
 import { after, before, describe, it, mock } from 'node:test';
@@ -31,14 +32,18 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import type { Connection, Model } from 'mongoose';
 import request from 'supertest';
+import { createHmac } from 'crypto';
 import { PaymentsService } from '../src/payments/payments.service';
 import { OrdersService } from '../src/orders/orders.service';
 import { PlanningService } from '../src/planning/planning.service';
 import type { CreateOrderDto } from '../src/orders/dto/create-order.dto';
 import type { InitiatePaymentDto } from '../src/payments/dto/initiate-payment.dto';
+import type { SaspayInitiateDto } from '../src/payments/dto/saspay-initiate.dto';
+import { SaspayClient } from '../src/payments/saspay.client';
 
 const RS_URI = process.env.MONGODB_URI_TEST_RS;
 const REPLAY = /déjà servi à confirmer un autre paiement/;
+const WEBHOOK_SECRET = 'whsec_test_lunaria';
 const T = { timeout: 120_000 };
 
 type AnyDoc = Record<string, any>;
@@ -61,22 +66,33 @@ describe(
     let User: Model<AnyDoc>;
     let Promo: Model<AnyDoc>;
 
-    /** Transactions KKiaPay simulées : transactionId → réponse de `verify`. */
-    const fakeTx = new Map<string, { status: string; amount: number }>();
-    let refundCalls = 0;
+    /** Transactions SasPay simulées : id → réponse de `verify`. */
+    const fakeTx = new Map<
+      string,
+      { status: string; amount: string; message?: string }
+    >();
+    let softpayCalls = 0;
+    let saspay: SaspayClient;
     let seq = 0;
     const uniq = () => `${Date.now()}${++seq}`;
 
     before(async () => {
       // Posé AVANT de charger AppModule (ConfigService lit process.env).
       process.env.MONGODB_URI = RS_URI;
+      process.env.SASPAY_SECRET_KEY = 'sk_test_acid';
+      process.env.SASPAY_SANDBOX = 'true';
+      process.env.SASPAY_WEBHOOK_SECRET = WEBHOOK_SECRET;
 
       const { AppModule } =
         require('../src/app.module') as typeof import('../src/app.module');
       const moduleRef = await Test.createTestingModule({
         imports: [AppModule],
       }).compile();
-      app = moduleRef.createNestApplication({ logger: ['error', 'warn'] });
+      // rawBody : comme main.ts (signature des webhooks SasPay).
+      app = moduleRef.createNestApplication({
+        logger: ['error', 'warn'],
+        rawBody: true,
+      });
       app.setGlobalPrefix('api');
       app.useGlobalPipes(
         new ValidationPipe({
@@ -112,20 +128,20 @@ describe(
       User = app.get(getModelToken('User'));
       Promo = app.get(getModelToken('PromoCode'));
 
-      // KKiaPay simulé : `verify` renvoie la transaction connue à CHAQUE appel
-      // (comme le vrai service), `refund` compte les remboursements réels.
-      mock.method(payments as any, 'kkiaClient', () => ({
-        verify: async (transactionId: string) => {
-          const t = fakeTx.get(transactionId);
-          if (!t) throw new Error('Transaction inconnue');
-          return { ...t, transactionId };
-        },
-        refund: async () => {
-          refundCalls++;
-          await new Promise((r) => setTimeout(r, 50));
-          return { ok: true };
-        },
-      }));
+      // SasPay simulé : `softpay` crée une transaction EN ATTENTE (id unique),
+      // `verify` renvoie son état courant à CHAQUE appel (comme le vrai service).
+      saspay = app.get(SaspayClient);
+      mock.method(saspay, 'softpay', async (input: { amount: number }) => {
+        softpayCalls++;
+        const id = `SAS-${uniq()}`;
+        fakeTx.set(id, { status: 'PENDING', amount: input.amount.toFixed(2) });
+        return { id, status: 'PENDING', checkout_url: '' };
+      });
+      mock.method(saspay, 'verify', async (id: string) => {
+        const t = fakeTx.get(id);
+        if (!t) throw new Error('Transaction inconnue');
+        return { id, ...t };
+      });
     }, T);
 
     after(async () => {
@@ -199,6 +215,52 @@ describe(
     const payDto = (d: Partial<InitiatePaymentDto>) =>
       d as unknown as InitiatePaymentDto;
 
+    /** Envoie la demande Mobile Money (MTN Bénin) pour une commande / un devis. */
+    const payOnline = (uid: string, d: Partial<InitiatePaymentDto>) =>
+      payments.initiateSaspay(uid, {
+        network: 'mtn_bj',
+        phone: '+2290197000000',
+        ...d,
+      } as unknown as SaspayInitiateDto);
+
+    /** Dernière transaction SasPay envoyée pour ce paiement. */
+    const lastRef = async (paymentId: string) => {
+      const p = await Payment.findById(paymentId).lean<AnyDoc>();
+      return p!.providerRefs[p!.providerRefs.length - 1] as string;
+    };
+
+    /** Le client valide la demande sur son téléphone. */
+    const approve = async (paymentId: string) => {
+      const ref = await lastRef(paymentId);
+      fakeTx.get(ref)!.status = 'SUCCESS';
+      return ref;
+    };
+
+    /** Webhook SasPay signé (corps brut + HMAC « timestamp.corps »). */
+    const signedWebhook = (
+      body: unknown,
+      opts: { secret?: string; ts?: number } = {},
+    ) => {
+      const raw = JSON.stringify(body);
+      const ts = String(opts.ts ?? Math.floor(Date.now() / 1000));
+      const sig = createHmac('sha256', opts.secret ?? WEBHOOK_SECRET)
+        .update(`${ts}.${raw}`)
+        .digest('hex');
+      return request(app.getHttpServer())
+        .post('/api/payments/saspay/webhook')
+        .set('Content-Type', 'application/json')
+        .set('X-Webhook-Signature', sig)
+        .set('X-Webhook-Timestamp', ts)
+        .set('X-Webhook-Event', 'transaction.success')
+        .send(raw);
+    };
+
+    const tokenFor = (uid: string) =>
+      jwt.sign(
+        { sub: uid, role: 'CLIENT' },
+        { secret: config.get<string>('JWT_SECRET'), expiresIn: '5m' },
+      );
+
     const stockOf = async (productId: unknown, color: string) => {
       const p = await Product.findById(productId).lean<AnyDoc>();
       return Number(p!.balloonSizes[0].stockByColor[color]);
@@ -217,10 +279,10 @@ describe(
     const statusOf = async (model: Model<AnyDoc>, id: unknown) =>
       (await model.findById(id))!.status as string;
 
-    // ─── 1. La faille : rejeu d'un transactionId ────────────────────
-    describe('Rejeu de transactionId KKiaPay', () => {
+    // ─── 1. Paiement SasPay : rejeu, webhook, accès ──────────────────
+    describe('Paiement SasPay — anti-rejeu et webhook', () => {
       it(
-        'une transaction réelle ne confirme qu’UNE seule commande (service, webhook, route HTTP)',
+        'paiement validé sur le téléphone → commande confirmée ; la même transaction ne confirme rien d’autre',
         T,
         async () => {
           const u = await makeUser('replay');
@@ -234,56 +296,44 @@ describe(
             uid,
             orderDto(prod._id, [{ Rouge: 12 }]),
           );
-          const p1 = await payments.initiateKkiapay(
-            uid,
-            payDto({ orderId: String(o1._id), type: 'COMMANDE' }),
-          );
-          const p2 = await payments.initiateKkiapay(
-            uid,
-            payDto({ orderId: String(o2._id), type: 'COMMANDE' }),
-          );
-          fakeTx.set('T-REPLAY', { status: 'SUCCESS', amount: 1000 });
+          const p1 = await payOnline(uid, {
+            orderId: String(o1._id),
+            type: 'COMMANDE',
+          });
+          const p2 = await payOnline(uid, {
+            orderId: String(o2._id),
+            type: 'COMMANDE',
+          });
+          assert.equal(p1.status, 'EN_ATTENTE');
 
-          // Le paiement légitime passe.
-          await payments.verifyKkiapay(p1.paymentId, 'T-REPLAY', uid);
+          // Tant que le client n'a pas validé, rien ne bouge.
+          assert.equal(
+            (await payments.checkSaspay(p1.paymentId, uid)).status,
+            'EN_ATTENTE',
+          );
+          assert.equal(await statusOf(Order, o1._id), 'EN_ATTENTE');
+
+          // Validation sur le téléphone → confirmé (paiement + commande).
+          const ref1 = await approve(p1.paymentId);
+          assert.equal(
+            (await payments.checkSaspay(p1.paymentId, uid)).status,
+            'CONFIRME',
+          );
           assert.equal(await statusOf(Order, o1._id), 'CONFIRME');
 
-          // L'attaque : même transaction sur une autre commande de même montant.
-          await assert.rejects(
-            payments.verifyKkiapay(p2.paymentId, 'T-REPLAY', uid),
-            REPLAY,
+          // Attaque : la transaction payée rattachée de force à une autre
+          // commande de même montant → refus net (index anti-rejeu).
+          await Payment.updateOne(
+            { _id: p2.paymentId },
+            { $push: { providerRefs: ref1 } },
           );
-          assert.equal(await statusOf(Payment, p2.paymentId), 'ECHOUE');
+          const v2 = await payments.checkSaspay(p2.paymentId, uid);
+          assert.equal(v2.status, 'ECHOUE');
+          assert.match(String(v2.failReason), REPLAY);
           assert.equal(await statusOf(Order, o2._id), 'EN_ATTENTE');
-
-          // Le webhook public ne permet pas de contourner.
-          await payments.handleWebhook('T-REPLAY', p2.paymentId);
-          assert.notEqual(await statusOf(Payment, p2.paymentId), 'CONFIRME');
-
-          // Et par la vraie route HTTP, comme un attaquant le ferait.
-          const o3 = await orders.create(
-            uid,
-            orderDto(prod._id, [{ Rouge: 12 }]),
-          );
-          const p3 = await payments.initiateKkiapay(
-            uid,
-            payDto({ orderId: String(o3._id), type: 'COMMANDE' }),
-          );
-          const token = jwt.sign(
-            { sub: uid, role: 'CLIENT' },
-            { secret: config.get<string>('JWT_SECRET'), expiresIn: '5m' },
-          );
-          const res = await request(app.getHttpServer())
-            .post('/api/payments/kkiapay/verify')
-            .set('Authorization', `Bearer ${token}`)
-            .send({ paymentId: p3.paymentId, transactionId: 'T-REPLAY' });
-          assert.equal(res.status, 400);
-          assert.match(JSON.stringify(res.body), REPLAY);
-          assert.equal(await statusOf(Order, o3._id), 'EN_ATTENTE');
-
           assert.equal(
             await Payment.countDocuments({
-              transactionId: 'T-REPLAY',
+              transactionId: ref1,
               status: 'CONFIRME',
             }),
             1,
@@ -292,7 +342,7 @@ describe(
       );
 
       it(
-        'rejeu STRICTEMENT simultané sur 5 commandes → une seule confirmation',
+        'même transaction rattachée à 5 paiements, vérifiés EN MÊME TEMPS → une seule confirmation',
         T,
         async () => {
           const u = await makeUser('race');
@@ -304,27 +354,28 @@ describe(
               uid,
               orderDto(prod._id, [{ Rouge: 12 }]),
             );
-            const p = await payments.initiateKkiapay(
-              uid,
-              payDto({ orderId: String(o._id), type: 'COMMANDE' }),
-            );
+            const p = await payOnline(uid, {
+              orderId: String(o._id),
+              type: 'COMMANDE',
+            });
             ids.push(p.paymentId);
           }
-          fakeTx.set('T-RACE', { status: 'SUCCESS', amount: 1000 });
-
-          const results = await Promise.allSettled(
-            ids.map((id) => payments.verifyKkiapay(id, 'T-RACE', uid)),
+          fakeTx.set('SAS-RACE', { status: 'SUCCESS', amount: '1000.00' });
+          await Payment.updateMany(
+            { _id: { $in: ids } },
+            { $set: { providerRefs: ['SAS-RACE'] } },
           );
-          assert.equal(fulfilled(results), 1);
+
+          await Promise.allSettled(
+            ids.map((id) => payments.checkSaspay(id, uid)),
+          );
           assert.equal(
             await Payment.countDocuments({
-              transactionId: 'T-RACE',
+              transactionId: 'SAS-RACE',
               status: 'CONFIRME',
             }),
             1,
           );
-          // Cohérence paiement ↔ commande : exactement une commande confirmée,
-          // et c'est celle du paiement confirmé ; les 4 autres restent intactes.
           const pays = await Payment.find({ _id: { $in: ids } }).lean<
             AnyDoc[]
           >();
@@ -343,6 +394,140 @@ describe(
       );
 
       it(
+        'webhook : signature valide → confirme ; signature fausse ou périmée → 401',
+        T,
+        async () => {
+          const u = await makeUser('webhook');
+          const uid = String(u._id);
+          const prod = await makeBalloonProduct({ Rouge: 24 });
+          const o = await orders.create(
+            uid,
+            orderDto(prod._id, [{ Rouge: 12 }]),
+          );
+          const p = await payOnline(uid, {
+            orderId: String(o._id),
+            type: 'COMMANDE',
+          });
+          const ref = await approve(p.paymentId);
+          const body = {
+            event: 'transaction.success',
+            data: { id: ref, status: 'SUCCESS' },
+          };
+
+          // Mauvais secret, puis horodatage vieux de 10 min (rejeu) : refusés.
+          assert.equal(
+            (await signedWebhook(body, { secret: 'pirate' })).status,
+            401,
+          );
+          assert.equal(
+            (
+              await signedWebhook(body, {
+                ts: Math.floor(Date.now() / 1000) - 600,
+              })
+            ).status,
+            401,
+          );
+          assert.equal(await statusOf(Payment, p.paymentId), 'EN_ATTENTE');
+
+          // Webhook authentique : le statut est relu chez SasPay puis confirmé.
+          const ok = await signedWebhook(body);
+          assert.equal(ok.status, 200);
+          assert.equal(await statusOf(Payment, p.paymentId), 'CONFIRME');
+          assert.equal(await statusOf(Order, o._id), 'CONFIRME');
+
+          // Relivraison du même webhook : sans effet (idempotent).
+          assert.equal((await signedWebhook(body)).status, 200);
+          assert.equal(
+            historyCount(await Order.findById(o._id), 'CONFIRME'),
+            1,
+          );
+        },
+      );
+
+      it(
+        'webhook signé mais « SUCCESS » mensonger → rien n’est confirmé (statut relu chez SasPay)',
+        T,
+        async () => {
+          const u = await makeUser('webhook-lie');
+          const uid = String(u._id);
+          const prod = await makeBalloonProduct({ Rouge: 24 });
+          const o = await orders.create(
+            uid,
+            orderDto(prod._id, [{ Rouge: 12 }]),
+          );
+          const p = await payOnline(uid, {
+            orderId: String(o._id),
+            type: 'COMMANDE',
+          });
+          const ref = await lastRef(p.paymentId); // toujours PENDING chez SasPay
+          const res = await signedWebhook({
+            event: 'transaction.success',
+            data: { id: ref, status: 'SUCCESS' },
+          });
+          assert.equal(res.status, 200);
+          assert.equal(await statusOf(Payment, p.paymentId), 'EN_ATTENTE');
+        },
+      );
+
+      it(
+        'un client ne peut ni lire ni piloter le paiement d’un autre (HTTP)',
+        T,
+        async () => {
+          const owner = await makeUser('owner');
+          const thief = await makeUser('thief');
+          const prod = await makeBalloonProduct({ Rouge: 24 });
+          const o = await orders.create(
+            String(owner._id),
+            orderDto(prod._id, [{ Rouge: 12 }]),
+          );
+          const p = await payOnline(String(owner._id), {
+            orderId: String(o._id),
+            type: 'COMMANDE',
+          });
+
+          const status = await request(app.getHttpServer())
+            .get(`/api/payments/saspay/${p.paymentId}/status`)
+            .set('Authorization', `Bearer ${tokenFor(String(thief._id))}`);
+          assert.equal(status.status, 403);
+
+          const init = await request(app.getHttpServer())
+            .post('/api/payments/saspay/initiate')
+            .set('Authorization', `Bearer ${tokenFor(String(thief._id))}`)
+            .send({
+              orderId: String(o._id),
+              type: 'COMMANDE',
+              network: 'mtn_bj',
+              phone: '+2290197000000',
+            });
+          assert.ok([403, 404].includes(init.status), `statut ${init.status}`);
+        },
+      );
+
+      it(
+        'validation : réseau non proposé et numéro non béninois refusés (HTTP 400)',
+        T,
+        async () => {
+          const u = await makeUser('validation');
+          const prod = await makeBalloonProduct({ Rouge: 24 });
+          const o = await orders.create(
+            String(u._id),
+            orderDto(prod._id, [{ Rouge: 12 }]),
+          );
+          for (const bad of [
+            { network: 'orange_ci', phone: '+2290197000000' },
+            { network: 'mtn_bj', phone: '+33612345678' },
+            { network: 'mtn_bj', phone: '+22997000000' },
+          ]) {
+            const res = await request(app.getHttpServer())
+              .post('/api/payments/saspay/initiate')
+              .set('Authorization', `Bearer ${tokenFor(String(u._id))}`)
+              .send({ orderId: String(o._id), type: 'COMMANDE', ...bad });
+            assert.equal(res.status, 400, JSON.stringify(bad));
+          }
+        },
+      );
+
+      it(
         'une trace espèces ne peut pas être validée par une transaction en ligne',
         T,
         async () => {
@@ -357,11 +542,159 @@ describe(
             uid,
             payDto({ orderId: String(o._id), type: 'COMMANDE' }),
           );
-          fakeTx.set('T-CASH', { status: 'SUCCESS', amount: 1000 });
           await assert.rejects(
-            payments.verifyKkiapay(cash.paymentId, 'T-CASH', uid),
+            payments.checkSaspay(cash.paymentId, uid),
             /ne se règle pas en ligne/,
           );
+        },
+      );
+    });
+
+    // ─── 1 ter. Renvoi de la demande, échec, montant ───────────────
+    describe('Paiement SasPay — renvoi, échec, montant', () => {
+      it(
+        'double clic « Payer » : une seule demande envoyée au téléphone',
+        T,
+        async () => {
+          const u = await makeUser('double-click');
+          const uid = String(u._id);
+          const prod = await makeBalloonProduct({ Rouge: 24 });
+          const o = await orders.create(
+            uid,
+            orderDto(prod._id, [{ Rouge: 12 }]),
+          );
+          const before = softpayCalls;
+          const a = await payOnline(uid, {
+            orderId: String(o._id),
+            type: 'COMMANDE',
+          });
+          const b = await payOnline(uid, {
+            orderId: String(o._id),
+            type: 'COMMANDE',
+          });
+          assert.equal(a.paymentId, b.paymentId);
+          assert.equal(softpayCalls - before, 1);
+          assert.equal(
+            await Payment.countDocuments({
+              order: { $in: [o._id, String(o._id)] },
+            }),
+            1,
+          );
+        },
+      );
+
+      it(
+        'renvoi après validation de la 1re demande : confirmé SANS nouveau débit',
+        T,
+        async () => {
+          const u = await makeUser('resend-paid');
+          const uid = String(u._id);
+          const prod = await makeBalloonProduct({ Rouge: 24 });
+          const o = await orders.create(
+            uid,
+            orderDto(prod._id, [{ Rouge: 12 }]),
+          );
+          const p = await payOnline(uid, {
+            orderId: String(o._id),
+            type: 'COMMANDE',
+          });
+          await approve(p.paymentId);
+          const before = softpayCalls;
+          // Le client a validé sur son téléphone mais reclique « Renvoyer »
+          // (avec un autre réseau pour contourner l'anti-rafale).
+          const again = await payOnline(uid, {
+            orderId: String(o._id),
+            type: 'COMMANDE',
+            network: 'moov_bj',
+          } as never);
+          assert.equal(again.status, 'CONFIRME');
+          assert.equal(softpayCalls, before);
+          assert.equal(await statusOf(Order, o._id), 'CONFIRME');
+        },
+      );
+
+      it(
+        'demande refusée sur le téléphone → ECHOUE avec la raison, puis nouvelle tentative possible',
+        T,
+        async () => {
+          const u = await makeUser('failed');
+          const uid = String(u._id);
+          const prod = await makeBalloonProduct({ Rouge: 24 });
+          const o = await orders.create(
+            uid,
+            orderDto(prod._id, [{ Rouge: 12 }]),
+          );
+          const p = await payOnline(uid, {
+            orderId: String(o._id),
+            type: 'COMMANDE',
+          });
+          const ref = await lastRef(p.paymentId);
+          Object.assign(fakeTx.get(ref)!, {
+            status: 'FAILED',
+            message: 'Solde insuffisant',
+          });
+          const failed = await payments.checkSaspay(p.paymentId, uid);
+          assert.equal(failed.status, 'ECHOUE');
+          assert.equal(failed.failReason, 'Solde insuffisant');
+          assert.equal(await statusOf(Order, o._id), 'EN_ATTENTE');
+
+          // Nouvelle tentative (autre numéro) : même trace, nouvelle demande.
+          const retry = await payOnline(uid, {
+            orderId: String(o._id),
+            type: 'COMMANDE',
+            phone: '+2290166000000',
+          });
+          assert.equal(retry.paymentId, p.paymentId);
+          assert.equal(retry.status, 'EN_ATTENTE');
+          assert.equal(retry.failReason, undefined);
+          await approve(p.paymentId);
+          assert.equal(
+            (await payments.checkSaspay(p.paymentId, uid)).status,
+            'CONFIRME',
+          );
+          assert.equal(await statusOf(Order, o._id), 'CONFIRME');
+        },
+      );
+
+      it('montant encaissé différent du montant dû → refusé', T, async () => {
+        const u = await makeUser('amount');
+        const uid = String(u._id);
+        const prod = await makeBalloonProduct({ Rouge: 24 });
+        const o = await orders.create(uid, orderDto(prod._id, [{ Rouge: 12 }]));
+        const p = await payOnline(uid, {
+          orderId: String(o._id),
+          type: 'COMMANDE',
+        });
+        const ref = await lastRef(p.paymentId);
+        Object.assign(fakeTx.get(ref)!, {
+          status: 'SUCCESS',
+          amount: '100.00',
+        });
+        const v = await payments.checkSaspay(p.paymentId, uid);
+        assert.equal(v.status, 'ECHOUE');
+        assert.match(String(v.failReason), /Montant incohérent/);
+        assert.equal(await statusOf(Order, o._id), 'EN_ATTENTE');
+      });
+
+      it(
+        'le montant vient TOUJOURS de la commande, jamais du client',
+        T,
+        async () => {
+          const u = await makeUser('amount-client');
+          const uid = String(u._id);
+          const prod = await makeBalloonProduct({ Rouge: 24 });
+          const o = await orders.create(
+            uid,
+            orderDto(prod._id, [{ Rouge: 12 }]),
+          );
+          const p = await payOnline(uid, {
+            orderId: String(o._id),
+            type: 'COMMANDE',
+            amount: 1,
+          });
+          assert.equal(p.amount, 1000);
+          const ref = await lastRef(p.paymentId);
+          assert.equal(fakeTx.get(ref)!.amount, '1000.00');
         },
       );
     });
@@ -381,19 +714,16 @@ describe(
             uid,
             orderDto(prod._id, [{ Rouge: 12 }]),
           );
-          const p = await payments.initiateKkiapay(
-            uid,
-            payDto({ orderId: String(o._id), type: 'COMMANDE' }),
-          );
-          fakeTx.set('T-ONLINE', { status: 'SUCCESS', amount: 1000 });
-          await payments.verifyKkiapay(p.paymentId, 'T-ONLINE', uid);
+          const p = await payOnline(uid, {
+            orderId: String(o._id),
+            type: 'COMMANDE',
+          });
+          await approve(p.paymentId);
+          await payments.checkSaspay(p.paymentId, uid);
 
           // Le client ne peut pas repayer (ni en ligne, ni en espèces).
           await assert.rejects(
-            payments.initiateKkiapay(
-              uid,
-              payDto({ orderId: String(o._id), type: 'COMMANDE' }),
-            ),
+            payOnline(uid, { orderId: String(o._id), type: 'COMMANDE' }),
             /déjà payée/,
           );
           await assert.rejects(
@@ -431,12 +761,13 @@ describe(
           const u = await makeUser('planning-online');
           const uid = String(u._id);
           const planning = await makePlanning(u._id, 10_000);
-          const p = await payments.initiateKkiapay(
-            uid,
-            payDto({ planningId: String(planning._id), type: 'ACOMPTE' }),
-          );
-          fakeTx.set('T-PLAN-ONLINE', { status: 'SUCCESS', amount: 3000 });
-          await payments.verifyKkiapay(p.paymentId, 'T-PLAN-ONLINE', uid);
+          const p = await payOnline(uid, {
+            planningId: String(planning._id),
+            type: 'ACOMPTE',
+          });
+          assert.equal(p.amount, 3000);
+          await approve(p.paymentId);
+          await payments.checkSaspay(p.paymentId, uid);
 
           await planningService.updateStatus(String(planning._id), 'TERMINE');
           assert.equal(await statusOf(Planning, planning._id), 'TERMINE');
@@ -457,11 +788,11 @@ describe(
             uid,
             orderDto(prod._id, [{ Rouge: 12 }]),
           );
-          const p = await payments.initiateKkiapay(
-            uid,
-            payDto({ orderId: String(o._id), type: 'COMMANDE' }),
-          );
-          fakeTx.set('T-ROLLBACK', { status: 'SUCCESS', amount: 1000 });
+          const p = await payOnline(uid, {
+            orderId: String(o._id),
+            type: 'COMMANDE',
+          });
+          await approve(p.paymentId);
 
           // Panne simulée APRÈS la confirmation du paiement, dans la transaction.
           // `t.mock` : retirée automatiquement à la fin du test, même s'il
@@ -470,7 +801,7 @@ describe(
             throw new Error('Panne simulée');
           });
           await assert.rejects(
-            payments.verifyKkiapay(p.paymentId, 'T-ROLLBACK', uid),
+            payments.checkSaspay(p.paymentId, uid),
             /Panne simulée/,
           );
           const afterFail = await Payment.findById(p.paymentId);
@@ -480,7 +811,7 @@ describe(
 
           // Panne passée : le même paiement se confirme normalement.
           spy.mock.restore();
-          await payments.verifyKkiapay(p.paymentId, 'T-ROLLBACK', uid);
+          await payments.checkSaspay(p.paymentId, uid);
           assert.equal(await statusOf(Payment, p.paymentId), 'CONFIRME');
           assert.equal(await statusOf(Order, o._id), 'CONFIRME');
         },
@@ -532,15 +863,17 @@ describe(
           const u = await makeUser('deposit');
           const uid = String(u._id);
           const planning = await makePlanning(u._id, 10_000);
-          const p = await payments.initiateKkiapay(
-            uid,
-            payDto({ planningId: String(planning._id), type: 'ACOMPTE' }),
-          );
+          const p = await payOnline(uid, {
+            planningId: String(planning._id),
+            type: 'ACOMPTE',
+          });
           assert.equal(p.amount, 3000);
-          fakeTx.set('T-DEPOSIT', { status: 'SUCCESS', amount: 3000 });
+          await approve(p.paymentId);
 
+          // Page de paiement + webhook + rafraîchissements : 6 vérifications
+          // simultanées du même acompte.
           const results = await settle(6, () =>
-            payments.verifyKkiapay(p.paymentId, 'T-DEPOSIT', uid),
+            payments.checkSaspay(p.paymentId, uid),
           );
           assert.equal(fulfilled(results), 6);
           const afterAll = await Planning.findById(planning._id);
@@ -666,7 +999,7 @@ describe(
       );
 
       it(
-        '3 remboursements simultanés → un seul remboursement KKiaPay réel',
+        '3 remboursements simultanés → un seul remboursement enregistré',
         T,
         async () => {
           const u = await makeUser('refund');
@@ -676,17 +1009,15 @@ describe(
             uid,
             orderDto(prod._id, [{ Rouge: 12 }]),
           );
-          const p = await payments.initiateKkiapay(
-            uid,
-            payDto({ orderId: String(o._id), type: 'COMMANDE' }),
-          );
-          fakeTx.set('T-REFUND', { status: 'SUCCESS', amount: 1000 });
-          await payments.verifyKkiapay(p.paymentId, 'T-REFUND', uid);
+          const p = await payOnline(uid, {
+            orderId: String(o._id),
+            type: 'COMMANDE',
+          });
+          await approve(p.paymentId);
+          await payments.checkSaspay(p.paymentId, uid);
 
-          refundCalls = 0;
           const results = await settle(3, () => payments.refund(p.paymentId));
           assert.equal(fulfilled(results), 1);
-          assert.equal(refundCalls, 1);
           assert.equal(await statusOf(Payment, p.paymentId), 'REMBOURSE');
 
           // Un paiement remboursé ne peut plus être re-confirmé.

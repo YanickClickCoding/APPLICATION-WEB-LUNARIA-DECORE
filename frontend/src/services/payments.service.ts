@@ -1,27 +1,40 @@
 import api from './api'
 import type { Payment } from '@/types'
 
-/** Réponse de préparation d'un paiement KKiaPay (avant ouverture du widget). */
-export interface KkiapayInit {
+/** Réseaux Mobile Money SasPay proposés (Bénin). */
+export type SaspayNetwork = 'mtn_bj' | 'moov_bj' | 'celtiis_bj'
+
+/** État d'un paiement Mobile Money SasPay, tel que renvoyé par le serveur. */
+export interface SaspayPayment {
   paymentId: string
-  reference: string
+  status: 'EN_ATTENTE' | 'EN_COURS' | 'CONFIRME' | 'ECHOUE' | 'REMBOURSE'
   amount: number
-  publicKey: string
+  type: 'COMMANDE' | 'ACOMPTE' | 'SOLDE'
+  order?: string
+  planning?: string
+  phone?: string
+  network?: SaspayNetwork
+  networkLabel?: string
+  failReason?: string
+  /** Certains réseaux ouvrent une page de paiement au lieu d'une demande sur le téléphone. */
+  checkoutUrl?: string
   sandbox: boolean
 }
 
 export const paymentsService = {
-  /** Crée le paiement côté serveur et renvoie de quoi ouvrir le widget. */
-  initiateKkiapay: (data: {
+  /** Envoie la demande de paiement Mobile Money sur le téléphone du client.
+   *  Le montant est recalculé par le serveur (commande ou devis). */
+  initiateSaspay: (data: {
     orderId?: string
     planningId?: string
-    amount: number
+    amount?: number
     type: string
-  }) => api.post<KkiapayInit>('/payments/kkiapay/initiate', data),
+    network: SaspayNetwork
+    phone: string
+  }) => api.post<SaspayPayment>('/payments/saspay/initiate', data),
 
-  /** Vérifie la transaction côté serveur (source de vérité anti-fraude). */
-  verifyKkiapay: (paymentId: string, transactionId: string) =>
-    api.post<Payment>('/payments/kkiapay/verify', { paymentId, transactionId }),
+  /** État du paiement (relu chez SasPay tant qu'il est en attente). */
+  saspayStatus: (paymentId: string) => api.get<SaspayPayment>(`/payments/saspay/${paymentId}/status`),
 
   /** Enregistre un paiement en espèces (EN_ATTENTE, encaissé ensuite par l'admin).
    *  Renvoie un `confirmToken` : le QR encode l'URL de confirmation admin. */
