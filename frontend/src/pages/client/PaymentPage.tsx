@@ -252,7 +252,7 @@ export default function PaymentPage() {
               </div>
               <p style={{ fontWeight: 700, marginTop: 16 }}>Validez le paiement sur votre téléphone</p>
               <p style={{ color: 'var(--muted)', fontSize: 13.5, marginTop: 6, lineHeight: 1.55 }}>
-                Une demande de {fmt(amount)} a été envoyée au <b style={{ color: 'var(--ink)' }}>{formatPhone(payment?.phone)}</b>.
+                Une demande de {fmt(amount)}, plus les frais de transaction, a été envoyée au <b style={{ color: 'var(--ink)' }}>{formatPhone(payment?.phone)}</b>.
                 Ouvrez-la et confirmez avec votre code secret {payment?.networkLabel ?? 'Mobile Money'}.
               </p>
               {!stalled ? (

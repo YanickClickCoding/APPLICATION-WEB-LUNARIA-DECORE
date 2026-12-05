@@ -376,7 +376,7 @@ function Cgv() {
       <Summary
         items={[
           <>Vous pouvez commander sans créer de compte : votre numéro de téléphone suffit.</>,
-          <>Les prix sont en francs CFA ; le montant total, livraison comprise, est affiché avant le paiement.</>,
+          <>Les prix sont en francs CFA ; le montant total, livraison comprise, est affiché avant le paiement. Pour un paiement Mobile Money, les frais de transaction sont à la charge du client.</>,
           <>Une commande à payer en ligne qui n'est pas réglée sous 2 heures est annulée automatiquement.</>,
           <>Pour un événement, un acompte de 30 % réserve votre date après acceptation du devis.</>,
           <>Un problème avec votre commande ? Contactez-nous : nous trouvons une solution avec vous.</>,
@@ -446,7 +446,7 @@ function Cgv() {
 
       <H sections={S} id="paiement" />
       <ul>
-        <li><strong>En ligne</strong> : par Mobile Money (MTN MoMo, Moov Money ou Celtiis Cash), via notre prestataire sécurisé SasPay. Vous recevez une demande de paiement sur votre téléphone et la validez avec votre code secret ; la commande est confirmée dès que le paiement est validé.</li>
+        <li><strong>En ligne</strong> : par Mobile Money (MTN MoMo, Moov Money ou Celtiis Cash), via notre prestataire sécurisé SasPay. Vous recevez une demande de paiement sur votre téléphone et la validez avec votre code secret ; la commande est confirmée dès que le paiement est validé. Les frais de transaction Mobile Money sont à la charge du client : ils s'ajoutent au montant de la commande et le total débité s'affiche sur votre téléphone avant validation.</li>
         <li><strong>En espèces</strong> (comptes complets) : au retrait en boutique ou à la livraison. La commande est considérée comme payée dès l'encaissement confirmé par notre équipe.</li>
       </ul>
       <p>

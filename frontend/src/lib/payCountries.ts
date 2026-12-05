@@ -118,3 +118,19 @@ export function nationalPart(e164: string | undefined, country: CountryCode): st
   if (p && p.country === country) return p.nationalNumber
   return ''
 }
+
+/**
+ * Frais de transaction Mobile Money : À LA CHARGE DU CLIENT (décision de
+ * Yanick, 09/07/2026, reconduite avec SasPay le 05/12/2026). SasPay les ajoute
+ * au montant débité (mode ADD_ON). Taux de NOTRE compte, à renseigner dès
+ * qu'il est connu (GET /pricing/my-rates/ ou tableau de bord SasPay) :
+ *   rate = 0.022 pour 2,2 %, fixed = 100 pour 100 F fixes.
+ * Tant que `rate` est null, le formulaire annonce les frais sans les chiffrer.
+ */
+export const ONLINE_FEE: { rate: number | null; fixed: number } = { rate: null, fixed: 0 }
+
+/** Frais estimés pour un montant, ou null si le taux n'est pas renseigné. */
+export function onlineFee(amount: number): number | null {
+  if (ONLINE_FEE.rate == null) return null
+  return Math.ceil(amount * ONLINE_FEE.rate + ONLINE_FEE.fixed)
+}

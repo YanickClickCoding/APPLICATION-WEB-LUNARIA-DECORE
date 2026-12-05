@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import type { CountryCode } from 'libphonenumber-js'
 import Icon from '@/components/ui/Icon'
 import CountrySelect from './CountrySelect'
-import { DEFAULT_COUNTRY, methodsFor, nationalPart, payCountries, toE164, type PayMethod } from '@/lib/payCountries'
+import { DEFAULT_COUNTRY, methodsFor, nationalPart, onlineFee, payCountries, toE164, type PayMethod } from '@/lib/payCountries'
 import './payment-form.css'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
@@ -68,7 +68,11 @@ export default function PaymentForm({ title, subtitle, thumb, lines, total, allo
     onPay({ country, method, phone: e164 })
   }
 
-  const payLabel = method.kind === 'cash' ? `Commander · ${fmt(total)} en espèces` : `Payer ${fmt(total)}`
+  // Frais Mobile Money à la charge du client : chiffrés si le taux est connu.
+  const online = method.kind !== 'cash'
+  const fee = online ? onlineFee(total) : null
+  const grandTotal = total + (fee ?? 0)
+  const payLabel = method.kind === 'cash' ? `Commander · ${fmt(total)} en espèces` : `Payer ${fmt(grandTotal)}`
 
   return (
     <form className="lun-pay" onSubmit={submit} noValidate>
@@ -124,8 +128,24 @@ export default function PaymentForm({ title, subtitle, thumb, lines, total, allo
             <span>{l.label}</span><span>{l.value}</span>
           </div>
         ))}
-        <div className="lun-pay-line total"><span>Total à payer</span><span>{fmt(total)}</span></div>
+        {fee != null && (
+          <div className="lun-pay-line"><span>Frais de transaction</span><span>{fmt(fee)}</span></div>
+        )}
+        <div className="lun-pay-line total">
+          <span>{online && fee == null ? 'Total hors frais de transaction' : 'Total à payer'}</span>
+          <span>{fmt(grandTotal)}</span>
+        </div>
       </div>
+      {online && (
+        <p className="lun-pay-fee">
+          <Icon name="card" size={14} color="var(--muted)" />
+          <span>
+            {fee != null
+              ? 'Les frais de transaction Mobile Money sont à votre charge.'
+              : "Les frais de transaction Mobile Money sont à votre charge et s'ajoutent à ce montant. Le total exact s'affiche sur votre téléphone avant que vous validiez."}
+          </span>
+        </p>
+      )}
 
       {error && <p role="alert" className="lun-pay-error" style={{ marginTop: 12 }}>{error}</p>}
 
