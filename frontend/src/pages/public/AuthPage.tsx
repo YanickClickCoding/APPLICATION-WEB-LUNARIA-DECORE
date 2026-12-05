@@ -229,7 +229,7 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
                       {loading ? 'Création…' : 'Créer mon compte'}
                     </button>
                     <p style={{ margin: 0, textAlign: 'center', fontSize: 12.5, lineHeight: 1.5, color: 'var(--muted)' }}>
-                      En créant un compte, vous acceptez nos <Link to="/cgv" style={{ color: 'var(--night)', fontWeight: 600 }}>conditions générales de vente</Link> et
+                      En créant un compte, vous acceptez nos <Link to="/cgv" style={{ color: 'var(--night)', fontWeight: 600 }}>conditions générales</Link> et
                       notre <Link to="/confidentialite" style={{ color: 'var(--night)', fontWeight: 600 }}>politique de confidentialité</Link>.
                     </p>
                   </form>
