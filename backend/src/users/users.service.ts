@@ -51,6 +51,13 @@ export class UsersService implements OnModuleInit {
         await this.userModel.collection.dropIndex('phone_1');
         this.logger.log('Ancien index unique phone_1 supprimé.');
       }
+      // 1re version de uniq_phone_account (sans le filtre « phone présent ») :
+      // on la recrée, sinon deux comptes Google sans numéro se bloqueraient.
+      const acc = indexes.find((i) => i.name === 'uniq_phone_account');
+      if (acc && !acc.partialFilterExpression?.phone) {
+        await this.userModel.collection.dropIndex('uniq_phone_account');
+        this.logger.log('Index uniq_phone_account recréé (filtre téléphone).');
+      }
       await this.userModel.createIndexes();
     } catch (err) {
       // Ne bloque pas le démarrage : au pire, un invité récurrent verra un

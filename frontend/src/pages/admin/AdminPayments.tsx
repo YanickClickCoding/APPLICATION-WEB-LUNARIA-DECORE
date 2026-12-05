@@ -91,7 +91,7 @@ export default function AdminPayments() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 22, gap: 14, flexWrap: 'wrap' }}>
         <div>
           <h1 className="display" style={{ fontSize: 36, margin: '0 0 6px' }}>Paiements</h1>
-          <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>Via KKiaPay · MoMo, Moov & carte bancaire</div>
+          <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>Via KKiaPay · MTN MoMo, Moov Money & Celtiis Cash</div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-end' }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

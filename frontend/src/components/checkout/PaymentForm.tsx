@@ -1,0 +1,141 @@
+import { useState, type ReactNode } from 'react'
+import type { CountryCode } from 'libphonenumber-js'
+import Icon from '@/components/ui/Icon'
+import CountrySelect from './CountrySelect'
+import { DEFAULT_COUNTRY, methodsFor, nationalPart, payCountries, toE164, type PayMethod } from '@/lib/payCountries'
+import './payment-form.css'
+
+const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
+
+export interface PayChoice {
+  country: CountryCode
+  method: PayMethod
+  /** Numéro au format international (+229…). */
+  phone: string
+}
+
+interface Props {
+  title: string
+  subtitle?: string
+  thumb?: string
+  /** Lignes du récapitulatif (montant, livraison, remise…). */
+  lines: { label: string; value: string; green?: boolean }[]
+  total: number
+  /** Espèces proposées (comptes clients uniquement, Bénin). */
+  allowCash?: boolean
+  initialPhone?: string
+  loading?: boolean
+  error?: string | null
+  onPay: (choice: PayChoice) => void
+  /** Contenu sous le bouton (connexion, mentions…). */
+  children?: ReactNode
+}
+
+/**
+ * Formulaire de paiement : pays, moyen de paiement, numéro, puis « Payer ».
+ * Le paiement lui-même se fait dans la fenêtre KKiaPay, pré-remplie avec ces
+ * choix (numéro, Mobile Money ou carte) : le client n'a plus qu'à confirmer.
+ */
+export default function PaymentForm({ title, subtitle, thumb, lines, total, allowCash = false, initialPhone, loading, error, onPay, children }: Props) {
+  const [country, setCountry] = useState<CountryCode>(DEFAULT_COUNTRY)
+  const methods = methodsFor(country, allowCash)
+  const [methodId, setMethodId] = useState(methods[0].id)
+  const [phone, setPhone] = useState(() => nationalPart(initialPhone, DEFAULT_COUNTRY))
+  const [phoneError, setPhoneError] = useState<string | null>(null)
+  const dial = payCountries().find((c) => c.code === country)?.dial ?? ''
+  const method = methods.find((m) => m.id === methodId) ?? methods[0]
+
+  // Changement de pays : on repart du premier moyen proposé dans ce pays (le
+  // moyen choisi n'y existe peut-être pas ; `method` retombe déjà dessus).
+  const changeCountry = (c: CountryCode) => {
+    setCountry(c)
+    setMethodId(methodsFor(c, allowCash)[0].id)
+    setPhoneError(null)
+  }
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const e164 = toE164(phone, country)
+    if (!e164) {
+      setPhoneError(country === 'BJ'
+        ? 'Numéro invalide. Exemple : 01 97 00 00 00.'
+        : 'Numéro invalide pour ce pays.')
+      return
+    }
+    setPhoneError(null)
+    onPay({ country, method, phone: e164 })
+  }
+
+  const payLabel = method.kind === 'cash' ? `Commander · ${fmt(total)} en espèces` : `Payer ${fmt(total)}`
+
+  return (
+    <form className="lun-pay" onSubmit={submit} noValidate>
+      <div className="lun-pay-head">
+        <div className="lun-pay-thumb">
+          {thumb ? <img src={thumb} alt="" /> : <Icon name="cart" size={20} color="var(--coral-deep)" />}
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="lun-pay-title">{title}</div>
+          {subtitle && <div className="lun-pay-sub">{subtitle}</div>}
+        </div>
+        <div className="lun-pay-amount">{fmt(total)}</div>
+      </div>
+
+      <label className="lun-pay-lbl">Pays</label>
+      <CountrySelect value={country} onChange={changeCountry} />
+
+      <label className="lun-pay-lbl">Moyen de paiement</label>
+      <div className="lun-pay-methods" role="radiogroup" aria-label="Moyen de paiement">
+        {methods.map((m) => {
+          const on = m.id === method.id
+          return (
+            <button key={m.id} type="button" role="radio" aria-checked={on} className={`lun-pay-method${on ? ' on' : ''}`} onClick={() => setMethodId(m.id)}>
+              <span className="lun-pay-mlogo">
+                {m.logo ? <img src={m.logo} alt="" /> : <Icon name={m.kind === 'cash' ? 'truck' : 'card'} size={18} color="var(--coral-deep)" />}
+              </span>
+              <span style={{ minWidth: 0 }}>
+                <span className="lun-pay-mname">{m.label}</span>
+                <span className="lun-pay-mhint">{m.hint}</span>
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
+      <label className="lun-pay-lbl" htmlFor="pay-phone">
+        {method.kind === 'momo' ? `Numéro ${method.label}` : 'Numéro de téléphone'}
+      </label>
+      <div className={`lun-pay-phone${phoneError ? ' err' : ''}`}>
+        <Icon name="phone" size={16} color="var(--muted-2)" />
+        <span className="lun-pay-dial">+{dial}</span>
+        <input id="pay-phone" type="tel" inputMode="tel" autoComplete="tel-national" value={phone}
+          onChange={(e) => { setPhone(e.target.value); setPhoneError(null) }}
+          placeholder={country === 'BJ' ? '01 97 00 00 00' : 'Votre numéro'} />
+      </div>
+      {phoneError
+        ? <p role="alert" className="lun-pay-error">{phoneError}</p>
+        : method.kind === 'momo' && <p className="lun-pay-note">Vous confirmerez le paiement sur ce téléphone.</p>}
+
+      <div className="lun-pay-recap">
+        {lines.map((l) => (
+          <div key={l.label} className="lun-pay-line" style={l.green ? { color: '#1a7a43' } : undefined}>
+            <span>{l.label}</span><span>{l.value}</span>
+          </div>
+        ))}
+        <div className="lun-pay-line total"><span>Total à payer</span><span>{fmt(total)}</span></div>
+      </div>
+
+      {error && <p role="alert" className="lun-pay-error" style={{ marginTop: 12 }}>{error}</p>}
+
+      <button type="submit" className="btn btn-primary btn-lg lun-pay-btn" disabled={loading}>
+        {loading ? 'Un instant…' : <>{payLabel} <Icon name="arrowsm" size={16} color="#fff" /></>}
+      </button>
+
+      <div className="lun-pay-secure">
+        <Icon name="shield" size={14} color="var(--muted-2)" />
+        {method.kind === 'cash' ? 'Réglé à la livraison ou en boutique' : 'Paiement sécurisé par KKiaPay'}
+      </div>
+      {children}
+    </form>
+  )
+}

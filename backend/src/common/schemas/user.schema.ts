@@ -6,12 +6,18 @@ export type UserDocument = User & Document;
 @Schema({ timestamps: true })
 export class User {
   @Prop({ required: true }) firstName: string;
-  @Prop({ required: true }) lastName: string;
+  // Nom de famille facultatif : Google ne le fournit pas toujours, et un
+  // invité peut commander sans le donner.
+  @Prop({ default: '' }) lastName: string;
   @Prop({ unique: true, sparse: true }) email: string;
   // Unicité du téléphone : assurée par l'index partiel `uniq_phone_account`
   // (comptes complets uniquement), pas ici — un client invité peut repasser
   // commande avec le même numéro sans prendre la place d'un vrai compte.
-  @Prop({ required: true }) phone: string;
+  // Facultatif : un compte créé via Google n'a pas encore de numéro (il le
+  // donne au premier paiement ou dans son profil).
+  @Prop() phone: string;
+  // Identifiant Google (« sub » du jeton) : connexion « Continuer avec Google ».
+  @Prop({ unique: true, sparse: true }) googleId: string;
   @Prop() password: string;
   @Prop({ enum: ['CLIENT', 'ADMIN', 'LIVREUR'], default: 'CLIENT' })
   role: string;
@@ -58,6 +64,9 @@ UserSchema.index(
   {
     unique: true,
     name: 'uniq_phone_account',
-    partialFilterExpression: { isGuest: false },
+    // phone de type chaîne : les comptes Google SANS numéro ne doivent pas
+    // entrer en collision entre eux (sinon un 2e compte « sans téléphone »
+    // serait refusé comme doublon).
+    partialFilterExpression: { isGuest: false, phone: { $type: 'string' } },
   },
 );

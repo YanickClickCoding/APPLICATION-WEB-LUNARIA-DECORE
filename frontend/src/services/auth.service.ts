@@ -13,9 +13,23 @@ export const authService = {
   me: () => api.get<User>('/auth/me'),
 
   // ── Commande sans compte ───────────────────────────────────────────────
-  // Crée un compte invité (nom + téléphone) et ouvre sa session.
-  guest: (dto: { firstName: string; lastName: string; phone: string }) =>
+  // Crée un compte invité (téléphone ; nom facultatif) et ouvre sa session.
+  guest: (dto: { firstName?: string; lastName?: string; phone: string }) =>
     api.post<{ user: User; tokens: AuthTokens }>('/auth/guest', dto),
+
+  // ── « Continuer avec Google » ──────────────────────────────────────────
+  // Identifiant client public (null = connexion Google non configurée).
+  googleConfig: () => api.get<{ clientId: string | null }>('/auth/google/config'),
+
+  // Connexion ou création du profil à partir du jeton Google.
+  google: (credential: string, twoFactorCode?: string) =>
+    api.post<{ user: User; tokens: AuthTokens } | { requiresTwoFactor: true }>(
+      '/auth/google', { credential, ...(twoFactorCode ? { twoFactorCode } : {}) }),
+
+  // Invité connecté → compte Google (ou rattachement au compte Google existant).
+  googleLink: (credential: string, twoFactorCode?: string) =>
+    api.post<{ user: User; tokens: AuthTokens } | { requiresTwoFactor: true }>(
+      '/auth/google/link', { credential, ...(twoFactorCode ? { twoFactorCode } : {}) }),
 
   // Invité → compte complet (email + mot de passe), commandes conservées.
   completeGuest: (dto: { email: string; password: string }) =>

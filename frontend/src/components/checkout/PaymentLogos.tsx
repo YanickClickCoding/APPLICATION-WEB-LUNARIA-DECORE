@@ -8,6 +8,8 @@
  * Rendu : pastilles blanches arrondies à liseré fin, comme sur le site KKiaPay.
  */
 
+import { enabledLogos } from '@/lib/payCountries'
+
 interface Props {
   /** Taille des pastilles. */
   size?: 'md' | 'sm'
@@ -15,17 +17,9 @@ interface Props {
   framed?: boolean
 }
 
-const METHODS: { src: string; alt: string }[] = [
-  { src: '/paiement/visa.svg', alt: 'Visa' },
-  { src: '/paiement/master.svg', alt: 'Mastercard' },
-  { src: '/paiement/momo.svg', alt: 'MTN Mobile Money' },
-  { src: '/paiement/moov-africa.svg', alt: 'Moov Money' },
-  { src: '/paiement/celtiis.svg', alt: 'Celtiis Cash' },
-  { src: '/paiement/orange.svg', alt: 'Orange Money' },
-  { src: '/paiement/mixx.svg', alt: 'Mixx by Yas' },
-  { src: '/paiement/airtel.svg', alt: 'Airtel Money' },
-  { src: '/paiement/wave.png', alt: 'Wave' },
-]
+// Uniquement les moyens activés sur le compte KKiaPay (source unique :
+// lib/payCountries — la même que le formulaire de paiement).
+const METHODS = enabledLogos()
 
 export default function PaymentLogos({ size = 'md', framed = false }: Props) {
   const pillH = size === 'sm' ? 32 : 40

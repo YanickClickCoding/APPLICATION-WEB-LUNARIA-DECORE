@@ -1,0 +1,96 @@
+/* Formulaire de paiement (pays, moyen, numéro) — sobre, sans bandes décoratives. */
+.lun-pay {
+  background: var(--paper);
+  border: 1px solid var(--line-2);
+  border-radius: 22px;
+  box-shadow: var(--sh-sm);
+  padding: 26px 26px 22px;
+}
+.lun-pay-head {
+  display: flex; align-items: center; gap: 14px;
+  padding-bottom: 18px; margin-bottom: 4px;
+  border-bottom: 1px solid var(--line-2);
+}
+.lun-pay-thumb {
+  width: 48px; height: 48px; border-radius: 14px; flex-shrink: 0; overflow: hidden;
+  background: var(--coral-soft); display: flex; align-items: center; justify-content: center;
+}
+.lun-pay-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.lun-pay-title { font-weight: 700; font-size: 15px; color: var(--ink); }
+.lun-pay-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lun-pay-amount { font-weight: 800; font-size: 20px; color: var(--ink); white-space: nowrap; letter-spacing: -.01em; }
+
+.lun-pay-lbl { display: block; font-size: 13.5px; font-weight: 600; color: var(--ink); margin: 18px 0 8px; }
+
+/* Sélecteur de pays */
+.lun-pay-select {
+  width: 100%; display: flex; align-items: center; gap: 10px;
+  height: 50px; padding: 0 16px; border-radius: 14px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--ivory, #faf7f3);
+  font-size: 14.5px; color: var(--ink); font-family: inherit;
+}
+.lun-pay-select:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+.lun-pay-flag { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; flex-shrink: 0; box-shadow: 0 0 0 1px rgba(0,0,0,.08); }
+.lun-pay-drop {
+  position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; right: 0;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 16px;
+  box-shadow: 0 18px 40px rgba(43,20,36,.16); overflow: hidden;
+}
+.lun-pay-search { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line-2); }
+.lun-pay-search input { flex: 1; border: none; outline: none; background: transparent; font: inherit; font-size: 14px; color: var(--ink); min-width: 0; }
+.lun-pay-drop ul { list-style: none; margin: 0; padding: 6px; max-height: 270px; overflow-y: auto; overscroll-behavior: contain; }
+.lun-pay-group { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-2); padding: 10px 10px 4px; }
+.lun-pay-empty { padding: 14px; font-size: 13.5px; color: var(--muted); text-align: center; }
+.lun-pay-opt {
+  width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 10px;
+  border: none; background: none; cursor: pointer; font: inherit; font-size: 14px; color: var(--ink); text-align: left;
+}
+.lun-pay-opt:hover, .lun-pay-opt:focus-visible { background: var(--ivory-2); outline: none; }
+.lun-pay-opt.on { background: var(--coral-soft); font-weight: 600; }
+
+/* Moyens de paiement : tuiles sur 2 colonnes */
+.lun-pay-methods { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.lun-pay-method {
+  display: flex; align-items: center; gap: 10px; text-align: left; min-width: 0;
+  padding: 12px; border-radius: 14px; cursor: pointer; font-family: inherit;
+  border: 1px solid var(--line); background: var(--paper);
+  transition: border-color .15s, background .15s, box-shadow .15s;
+}
+.lun-pay-method:hover { border-color: var(--line-2); background: var(--ivory, #faf7f3); }
+.lun-pay-method.on { border: 1.5px solid var(--coral); background: var(--coral-soft); box-shadow: 0 0 0 3px rgba(239,106,79,.10); }
+.lun-pay-method:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+.lun-pay-mlogo {
+  width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0; background: #fff;
+  border: 1px solid var(--line-2); display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.lun-pay-mlogo img { max-width: 26px; max-height: 22px; object-fit: contain; }
+.lun-pay-mname { display: block; font-size: 14px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lun-pay-method.on .lun-pay-mname { color: var(--coral-deep); }
+.lun-pay-mhint { display: block; font-size: 11.5px; color: var(--muted); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Numéro */
+.lun-pay-phone {
+  display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 16px;
+  border-radius: 14px; border: 1px solid var(--line); background: var(--ivory, #faf7f3);
+}
+.lun-pay-phone:focus-within { border-color: var(--coral); box-shadow: 0 0 0 3px rgba(239,106,79,.12); }
+.lun-pay-phone.err { border-color: var(--coral-deep); }
+.lun-pay-dial { font-weight: 700; font-size: 14.5px; color: var(--ink); padding-right: 10px; border-right: 1px solid var(--line); }
+.lun-pay-phone input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font: inherit; font-size: 15px; color: var(--ink); letter-spacing: .02em; }
+.lun-pay-note { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
+.lun-pay-error { margin: 8px 0 0; font-size: 13px; color: var(--coral-deep); }
+
+/* Récapitulatif */
+.lun-pay-recap { margin-top: 20px; background: var(--ivory, #faf7f3); border-radius: 14px; padding: 14px 16px; }
+.lun-pay-line { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); padding: 3px 0; }
+.lun-pay-line.total { color: var(--ink); font-weight: 700; font-size: 14.5px; border-top: 1px solid var(--line); margin-top: 8px; padding-top: 10px; }
+
+.lun-pay-btn { width: 100%; margin-top: 18px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.lun-pay-secure { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 12px; font-size: 12px; color: var(--muted-2); }
+
+@media (max-width: 520px) {
+  .lun-pay { padding: 20px 16px 18px; border-radius: 18px; }
+  .lun-pay-amount { font-size: 17px; }
+  .lun-pay-method { padding: 10px; gap: 8px; }
+  .lun-pay-mlogo { width: 32px; height: 32px; }
+}

@@ -3,7 +3,11 @@ import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
-import { GuestCheckoutDto, CompleteGuestDto } from './dto/guest.dto';
+import {
+  GuestCheckoutDto,
+  CompleteGuestDto,
+  GoogleAuthDto,
+} from './dto/guest.dto';
 import { TwoFactorCodeDto } from './dto/two-factor.dto';
 import {
   ForgotPasswordVerifyDto,
@@ -49,6 +53,29 @@ export class AuthController {
     @Body() dto: CompleteGuestDto,
   ) {
     return this.authService.completeGuest(String(user._id), dto);
+  }
+
+  // Identifiant client Google (public par nature) : le site l'utilise pour
+  // afficher le bouton ; null tant que GOOGLE_CLIENT_ID n'est pas configuré.
+  @Get('google/config')
+  googleConfig() {
+    return { clientId: this.authService.googleClientId() };
+  }
+
+  // « Continuer avec Google » : connexion, ou création du profil si nouveau.
+  @Throttle(AUTH_THROTTLE)
+  @Post('google')
+  google(@Body() dto: GoogleAuthDto) {
+    return this.authService.googleAuth(dto);
+  }
+
+  // Invité connecté qui choisit Google : son compte devient un compte Google
+  // (ou ses commandes rejoignent le compte Google existant).
+  @Throttle(AUTH_THROTTLE)
+  @UseGuards(JwtAuthGuard)
+  @Post('google/link')
+  googleLink(@CurrentUser() user: UserDocument, @Body() dto: GoogleAuthDto) {
+    return this.authService.googleAuth(dto, String(user._id));
   }
 
   @Post('refresh')

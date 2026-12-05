@@ -3,7 +3,11 @@ import {
   ConflictException,
   UnauthorizedException,
   BadRequestException,
+  ForbiddenException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
+import { OAuth2Client, type TokenPayload } from 'google-auth-library';
+import { refMatch } from '../common/ref-match';
 import { InjectModel } from '@nestjs/mongoose';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -14,7 +18,11 @@ import * as QRCode from 'qrcode';
 import { User, UserDocument } from '../common/schemas/user.schema';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
-import { GuestCheckoutDto, CompleteGuestDto } from './dto/guest.dto';
+import {
+  GuestCheckoutDto,
+  CompleteGuestDto,
+  GoogleAuthDto,
+} from './dto/guest.dto';
 import { AdminEventsService } from '../notifications/admin-events.service';
 import { MailService } from '../mail/mail.service';
 
@@ -30,6 +38,9 @@ const DUMMY_HASH = bcrypt.hashSync('anti-timing-enumeration-placeholder', 10);
 
 @Injectable()
 export class AuthService {
+  // Client Google créé à la première connexion Google (GOOGLE_CLIENT_ID requis).
+  private googleClient?: OAuth2Client;
+
   constructor(
     @InjectModel(User.name) private userModel: Model<UserDocument>,
     private jwtService: JwtService,
@@ -147,24 +158,195 @@ export class AuthService {
       );
 
     const user = await this.userModel.create({
-      firstName: dto.firstName.trim(),
-      lastName: dto.lastName.trim(),
+      firstName: dto.firstName?.trim() || 'Client',
+      lastName: dto.lastName?.trim() ?? '',
       phone,
       isGuest: true,
       isVerified: false,
     });
 
+    const who = dto.firstName?.trim()
+      ? `${user.firstName} ${user.lastName}`.trim()
+      : `Le ${phone}`;
     this.adminEvents
       .notifyAdmins({
         type: 'NOUVEAU_CLIENT',
         title: 'Nouveau client (sans compte)',
-        body: `${user.firstName} ${user.lastName} commande sans créer de compte.`,
+        body: `${who} commande sans créer de compte.`,
         link: '/admin/clients',
         data: { userId: String(user._id) },
       })
       .catch(() => {});
 
     return this.buildResponse(user);
+  }
+
+  googleClientId(): string | null {
+    return this.config.get<string>('GOOGLE_CLIENT_ID') || null;
+  }
+
+  /** Vérifie le jeton d'identité Google (signature, audience, expiration). */
+  private async verifyGoogle(credential: string): Promise<TokenPayload> {
+    const clientId = this.config.get<string>('GOOGLE_CLIENT_ID');
+    if (!clientId)
+      throw new ServiceUnavailableException(
+        'La connexion Google n’est pas encore disponible.',
+      );
+    this.googleClient ??= new OAuth2Client(clientId);
+    let payload: TokenPayload | undefined;
+    try {
+      const ticket = await this.googleClient.verifyIdToken({
+        idToken: credential,
+        audience: clientId,
+      });
+      payload = ticket.getPayload();
+    } catch {
+      throw new UnauthorizedException('Connexion Google refusée. Réessayez.');
+    }
+    // Email vérifié par Google obligatoire : c'est lui qui relie le compte.
+    if (!payload?.sub || !payload.email || !payload.email_verified)
+      throw new UnauthorizedException(
+        'Votre compte Google doit avoir une adresse email vérifiée.',
+      );
+    return payload;
+  }
+
+  /**
+   * « Continuer avec Google ».
+   *  - Compte existant (même googleId, ou même email) : connexion. La double
+   *    authentification reste exigée si elle est activée.
+   *  - Aucun compte : le profil est créé tout de suite (prénom, nom, email,
+   *    photo) ; le client le complète plus tard (téléphone, adresse).
+   *  - Appel par un INVITÉ connecté (guestId) : son compte devient ce compte
+   *    Google, ou ses commandes rejoignent le compte Google existant.
+   * Les comptes admin ne passent jamais par Google (mot de passe + 2FA).
+   */
+  async googleAuth(dto: GoogleAuthDto, guestId?: string) {
+    const p = await this.verifyGoogle(dto.credential);
+    const email = this.normalizeEmail(p.email)!;
+    const guest = guestId ? await this.userModel.findById(guestId) : null;
+    if (guestId && !guest?.isGuest)
+      throw new BadRequestException('Votre compte est déjà finalisé.');
+
+    const user =
+      (await this.userModel.findOne({ googleId: p.sub })) ??
+      (await this.userModel.findOne({ email }));
+
+    if (user) {
+      if (user.role !== 'CLIENT')
+        throw new ForbiddenException(
+          'Ce compte se connecte avec son email et son mot de passe.',
+        );
+      if (!user.isActive) throw new UnauthorizedException('Compte désactivé');
+      if (user.twoFactorEnabled) {
+        if (!dto.twoFactorCode) return { requiresTwoFactor: true };
+        if (!authenticator.check(dto.twoFactorCode, user.twoFactorSecret))
+          throw new UnauthorizedException("Code d'authentification invalide");
+      }
+      user.googleId ??= p.sub;
+      if (!user.avatar && p.picture) user.avatar = p.picture;
+      user.isVerified = true;
+      if (guest && String(guest._id) !== String(user._id)) {
+        await this.mergeGuestInto(guest, user);
+      }
+      await user.save();
+      return this.buildResponse(user);
+    }
+
+    // Pas encore de compte avec ce Google : on convertit l'invité ou on crée.
+    const target = guest ?? new this.userModel({ isGuest: false });
+    const isNew = !guest;
+    target.email = email;
+    target.googleId = p.sub;
+    target.isGuest = false;
+    target.isVerified = true;
+    if (!target.firstName || target.firstName === 'Client') {
+      target.firstName = p.given_name?.trim() || p.name?.trim() || 'Client';
+      target.lastName = p.family_name?.trim() ?? '';
+    }
+    if (!target.avatar && p.picture) target.avatar = p.picture;
+    // Le numéro d'un invité est gardé, sauf s'il appartient déjà à un compte
+    // complet (l'index unique refuserait l'enregistrement).
+    if (
+      target.phone &&
+      (await this.userModel.exists({
+        phone: target.phone,
+        isGuest: { $ne: true },
+        _id: { $ne: target._id },
+      }))
+    ) {
+      (target as unknown as Record<string, unknown>).phone = undefined;
+    }
+    try {
+      await target.save();
+    } catch (err) {
+      if ((err as { code?: number }).code === 11000)
+        throw new ConflictException(
+          'Un compte existe déjà avec cet email. Connectez-vous avec votre mot de passe.',
+        );
+      throw err;
+    }
+
+    if (isNew) {
+      this.adminEvents
+        .notifyAdmins({
+          type: 'NOUVEAU_CLIENT',
+          title: 'Nouveau client',
+          body: `${`${target.firstName} ${target.lastName}`.trim()} vient de s'inscrire avec Google.`,
+          link: '/admin/clients',
+          data: { userId: String(target._id) },
+        })
+        .catch(() => {});
+    }
+    this.mail.sendWelcome(email, target.firstName).catch(() => {});
+    return this.buildResponse(target);
+  }
+
+  /**
+   * Rattache tout ce qu'un invité a créé (commandes, paiements, événements,
+   * avis, notifications) au compte existant, puis supprime l'invité. Les
+   * références sont stockées en chaîne OU en ObjectId (cf. refMatch).
+   */
+  private async mergeGuestInto(guest: UserDocument, user: UserDocument) {
+    const db = this.userModel.db;
+    const from = refMatch(guest._id);
+    const to = user._id;
+    await Promise.all([
+      db
+        .collection('orders')
+        .updateMany({ client: from }, { $set: { client: to } }),
+      db
+        .collection('payments')
+        .updateMany({ client: from }, { $set: { client: to } }),
+      db
+        .collection('decorationplannings')
+        .updateMany({ client: from }, { $set: { client: to } }),
+      db
+        .collection('reviews')
+        .updateMany({ client: from }, { $set: { client: to } }),
+      db
+        .collection('notifications')
+        .updateMany({ user: from }, { $set: { user: to } }),
+      db.collection('carts').deleteMany({ user: from }),
+    ]);
+    // Une seule conversation par client : on ne reprend celle de l'invité que
+    // si le compte n'en a pas déjà une.
+    if (
+      !(await db.collection('conversations').findOne({ client: refMatch(to) }))
+    ) {
+      await db
+        .collection('conversations')
+        .updateMany({ client: from }, { $set: { client: to } });
+    }
+    if (!user.phone && guest.phone) {
+      const taken = await this.userModel.exists({
+        phone: guest.phone,
+        isGuest: { $ne: true },
+        _id: { $ne: user._id },
+      });
+      if (!taken) user.phone = guest.phone;
+    }
+    await this.userModel.deleteOne({ _id: guest._id });
   }
 
   /**

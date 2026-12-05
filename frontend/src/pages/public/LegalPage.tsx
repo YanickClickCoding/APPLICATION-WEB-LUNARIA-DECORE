@@ -212,7 +212,7 @@ function Cgv() {
 
       <h2>4. Paiement</h2>
       <ul>
-        <li><strong>En ligne</strong> : via notre prestataire sécurisé KKiaPay (MTN MoMo, Moov Money, carte bancaire et autres moyens proposés au moment du paiement). La commande est confirmée dès le paiement validé.</li>
+        <li><strong>En ligne</strong> : via notre prestataire sécurisé KKiaPay (MTN MoMo, Moov Money, Celtiis Cash et, le cas échéant, les autres moyens proposés au moment du paiement). La commande est confirmée dès le paiement validé.</li>
         <li><strong>En espèces</strong> (clients disposant d'un compte) : au retrait en boutique ou à la livraison. La commande est considérée comme payée dès l'encaissement confirmé par notre équipe.</li>
       </ul>
 

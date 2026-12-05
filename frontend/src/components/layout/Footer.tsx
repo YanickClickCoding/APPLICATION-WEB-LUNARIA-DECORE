@@ -93,7 +93,7 @@ export default function Footer() {
       <div className="lun-footer-bottom">
         <span>© {new Date().getFullYear()} LUNARIA Décoration · Cotonou, Bénin</span>
         <span className="lun-footer-secure">
-          <Icon name="shield" size={14} /> Paiement sécurisé · Mobile Money et carte bancaire
+          <Icon name="shield" size={14} /> Paiement sécurisé · MTN MoMo, Moov Money, Celtiis Cash
         </span>
       </div>
     </footer>

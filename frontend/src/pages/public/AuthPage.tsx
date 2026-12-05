@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import Logo from '@/components/ui/Logo'
 import Icon from '@/components/ui/Icon'
 import PhoneInput from '@/components/ui/PhoneInput'
+import GoogleButton from '@/components/auth/GoogleButton'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { authService } from '@/services/auth.service'
 import { HERO } from '@/utils/images'
@@ -151,6 +152,10 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
                   <div className="eyebrow" style={{ color: 'var(--night)' }}>Connexion</div>
                   <h1 className="display" style={{ fontSize: 34, margin: '6px 0 18px' }}>Bon retour</h1>
 
+                  {!twoFactorRequired && (
+                    <GoogleButton separator="below" onDone={(u) => navigate(destinationFor(u.role))} />
+                  )}
+
                   <form onSubmit={handlePassword} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                     {twoFactorRequired ? (
                       <div>
@@ -199,6 +204,9 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
                 <>
                   <div className="eyebrow" style={{ color: 'var(--night)' }}>Inscription</div>
                   <h1 className="display" style={{ fontSize: 34, margin: '6px 0 16px' }}>Créer mon compte</h1>
+
+                  {/* Un clic : le profil est créé avec les infos Google, à compléter au besoin. */}
+                  <GoogleButton text="signup_with" separator="below" onDone={(u) => navigate(destinationFor(u.role))} />
 
                   <form onSubmit={handleSignup} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>

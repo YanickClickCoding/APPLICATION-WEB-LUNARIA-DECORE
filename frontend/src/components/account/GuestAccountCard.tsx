@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Icon from '@/components/ui/Icon'
+import GoogleButton from '@/components/auth/GoogleButton'
 import { authService } from '@/services/auth.service'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useToastStore } from '@/stores/useToastStore'
@@ -49,11 +50,14 @@ export default function GuestAccountCard({ compact = false, style }: { compact?:
         <div>
           <div style={{ fontWeight: 700, fontSize: 15.5 }}>Finalisez votre compte</div>
           <div style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.5, marginTop: 2 }}>
-            Ajoutez un email et un mot de passe pour retrouver vos commandes depuis n'importe quel appareil.
+            Continuez avec Google, ou ajoutez un email et un mot de passe, pour retrouver vos commandes depuis n'importe quel appareil.
             Sans cela, elles ne restent accessibles que sur ce téléphone ou cet ordinateur.
           </div>
         </div>
       </div>
+      {/* Un clic : le compte devient un compte Google, commandes conservées. */}
+      <GoogleButton mode="link" separator="below"
+        onDone={() => toast.success('Compte finalisé', 'Vous pourrez vous reconnecter avec Google.')} />
       <form onSubmit={submit} style={{ display: 'grid', gap: 12 }}>
         <div>
           <label style={lbl} htmlFor="guest-email">Email</label>

@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/useAuthStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { AccountSidebar } from './AccountPage'
 import GuestAccountCard from '@/components/account/GuestAccountCard'
+import PhoneInput from '@/components/ui/PhoneInput'
 import { authService } from '@/services/auth.service'
 import api from '@/services/api'
 
@@ -49,7 +50,7 @@ export default function ProfilePage() {
     uploadAvatar.mutate(file)
   }
   const [form, setForm] = useState({
-    firstName: user?.firstName ?? '', lastName: user?.lastName ?? '', email: user?.email ?? '',
+    firstName: user?.firstName ?? '', lastName: user?.lastName ?? '', email: user?.email ?? '', phone: '',
     quartier: user?.address?.quartier ?? '', ville: user?.address?.ville ?? '', commune: user?.address?.commune ?? '', indications: user?.address?.indications ?? '',
   })
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }))
@@ -60,6 +61,7 @@ export default function ProfilePage() {
     form.firstName !== (user?.firstName ?? '') ||
     form.lastName !== (user?.lastName ?? '') ||
     form.email !== (user?.email ?? '') ||
+    form.phone.replace(/\D/g, '').length > 3 ||
     form.quartier !== (user?.address?.quartier ?? '') ||
     form.ville !== (user?.address?.ville ?? '') ||
     form.commune !== (user?.address?.commune ?? '') ||
@@ -68,10 +70,15 @@ export default function ProfilePage() {
   const save = useMutation({
     mutationFn: () => api.patch('/users/me', {
       firstName: form.firstName, lastName: form.lastName, email: form.email || undefined,
+      // Numéro : seulement pour un compte qui n'en a pas encore (créé via Google).
+      ...(!user?.phone && form.phone ? { phone: form.phone.replace(/\s/g, '') } : {}),
       address: { quartier: form.quartier, ville: form.ville, commune: form.commune, indications: form.indications },
     }),
-    onSuccess: (r) => { setUser(r.data as never); toast.success('Profil mis à jour') },
-    onError: () => toast.error('Erreur', 'Enregistrement impossible.'),
+    onSuccess: (r) => { setUser(r.data as never); setForm((f) => ({ ...f, phone: '' })); toast.success('Profil mis à jour') },
+    onError: (err) => {
+      const msg = (err as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message
+      toast.error('Erreur', (Array.isArray(msg) ? msg[0] : msg) || 'Enregistrement impossible.')
+    },
   })
 
   // ── Double authentification (Google Authenticator) ──────────────────
@@ -157,7 +164,12 @@ export default function ProfilePage() {
               {!user?.isGuest && (
                 <div style={{ marginBottom: 14 }}><label style={lbl}>Email</label><input type="email" className="field" value={form.email} onChange={(e) => set('email', e.target.value)} placeholder="votre@email.com" /></div>
               )}
-              <div><label style={lbl}>Téléphone</label><input className="field" value={user?.phone ?? ''} disabled style={{ opacity: .5 }} /><p style={{ fontSize: 12, color: 'var(--muted-2)', marginTop: 6 }}>Le numéro ne peut pas être modifié.</p></div>
+              {user?.phone ? (
+                <div><label style={lbl}>Téléphone</label><input className="field" value={user.phone} disabled style={{ opacity: .5 }} /><p style={{ fontSize: 12, color: 'var(--muted-2)', marginTop: 6 }}>Le numéro ne peut pas être modifié.</p></div>
+              ) : (
+                // Compte créé via Google : le numéro reste à compléter.
+                <div><label style={lbl}>Téléphone</label><PhoneInput value={form.phone} onChange={(v) => set('phone', v)} /><p style={{ fontSize: 12, color: 'var(--muted-2)', marginTop: 6 }}>Pour la livraison et le suivi de vos commandes.</p></div>
+              )}
             </div>
             <div className="card" style={{ padding: 24 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}><Icon name="pin" size={16} color="var(--coral)" /><h2 className="serif" style={{ fontSize: 20, fontWeight: 600 }}>Adresse de livraison</h2></div>

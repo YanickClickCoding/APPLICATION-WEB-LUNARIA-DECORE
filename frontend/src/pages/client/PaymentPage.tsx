@@ -7,6 +7,11 @@ import { paymentsService } from '@/services/payments.service'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { loadKkiapay, type KkiapaySuccessResponse } from '@/lib/kkiapay'
 import GuestAccountCard from '@/components/account/GuestAccountCard'
+import { readPayPref } from '@/lib/payPref'
+import { parsePhoneNumberFromString } from 'libphonenumber-js'
+
+/** +2290197000000 → « +229 01 97 00 00 00 ». */
+const formatPhone = (e164: string) => parsePhoneNumberFromString(e164)?.formatInternational() ?? e164
 
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
 type UI = 'processing' | 'widget' | 'verifying' | 'success' | 'failed'
@@ -33,6 +38,8 @@ export default function PaymentPage() {
   // Type de paiement : ACOMPTE/SOLDE pour un devis d'événement, COMMANDE sinon.
   const paymentType = (params.get('type') as 'COMMANDE' | 'ACOMPTE' | 'SOLDE') ?? (planningId ? 'ACOMPTE' : 'COMMANDE')
   const isPlanning = !!planningId
+  // Choix faits dans le formulaire de paiement de la commande (s'il y en a).
+  const pref = readPayPref(orderId)
 
   const [status, setStatus] = useState<UI>('processing')
   const [error, setError] = useState('')
@@ -66,15 +73,20 @@ export default function PaymentPage() {
         window.addSuccessListener?.(onWidgetSuccess)
       }
 
-      // 3. Ouvre le widget KKiaPay (l'utilisateur choisit MoMo / carte dedans)
+      // 3. Ouvre le widget KKiaPay, pré-rempli avec les choix du formulaire
+      //    de paiement (numéro + Mobile Money ou carte) : il ne reste qu'à
+      //    confirmer. Le widget affiche son propre indicatif (+229 par défaut) :
+      //    on ne lui passe le numéro local que pour un numéro béninois.
       setStatus('widget')
+      const phone = pref ? (pref.country === 'BJ' ? localPhone(pref.phone) : undefined) : localPhone(user?.phone)
       window.openKkiapayWidget?.({
         amount: init.amount,
         key: init.publicKey,
         sandbox: init.sandbox,
         position: 'center',
         theme: '#ef6a4f',
-        phone: localPhone(user?.phone),
+        phone,
+        ...(pref && pref.kind !== 'cash' ? { paymentmethod: pref.kind } : {}),
         name: `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim() || undefined,
         email: user?.email,
         data: init.paymentId,
@@ -115,7 +127,7 @@ export default function PaymentPage() {
 
         <div className="eyebrow" style={{ marginTop: 26 }}>Paiement sécurisé</div>
         <div className="display" style={{ fontSize: 52, margin: '8px 0 4px' }}>{fmt(amount)}</div>
-        <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>Mobile Money ou carte bancaire</div>
+        <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>{pref ? `${pref.label} · ${formatPhone(pref.phone)}` : 'Mobile Money'}</div>
 
         <div style={{ marginTop: 30, minHeight: 160 }}>
           {status === 'processing' && (
@@ -130,7 +142,13 @@ export default function PaymentPage() {
                 <Icon name="card" size={26} color="var(--coral)" />
               </div>
               <p style={{ fontWeight: 700, marginTop: 16 }}>Finalisez dans la fenêtre de paiement</p>
-              <p style={{ color: 'var(--muted)', fontSize: 13.5, marginTop: 4 }}>Choisissez MTN MoMo, Moov Money ou votre carte, puis validez.</p>
+              <p style={{ color: 'var(--muted)', fontSize: 13.5, marginTop: 4 }}>
+                {pref?.kind === 'momo'
+                  ? `Validez, puis confirmez le paiement ${pref.label} sur votre téléphone.`
+                  : pref?.kind === 'card'
+                    ? 'Saisissez votre carte Visa ou Mastercard dans la fenêtre sécurisée.'
+                    : 'Choisissez MTN MoMo, Moov Money ou Celtiis Cash, puis validez.'}
+              </p>
               <button onClick={start} className="btn btn-ghost" style={{ marginTop: 18 }}>Rouvrir la fenêtre</button>
             </div>
           )}
