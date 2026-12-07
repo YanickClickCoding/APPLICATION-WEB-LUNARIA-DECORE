@@ -29,6 +29,16 @@ const calcCount = (items: CartItem[]) =>
 const isAuthed = () => useAuthStore.getState().isAuthenticated
 
 /**
+ * Quantité maximale d'une ligne : le stock du produit. Les ballons (stock par
+ * couleur, réglé sur la fiche) et les prestations ne sont pas plafonnés ici.
+ */
+export const maxQuantity = (item: Pick<CartItem, 'product' | 'balloonBreakdown'>): number => {
+  if (!item.product || item.balloonBreakdown) return Infinity
+  const stock = Number(item.product.stock)
+  return Number.isFinite(stock) ? Math.max(1, stock) : Infinity
+}
+
+/**
  * Pousse l'état courant vers le backend si l'utilisateur est connecté.
  * Le serveur est la source de vérité : on réhydrate avec sa réponse.
  * En cas d'échec réseau, on conserve l'état optimiste local.
@@ -70,7 +80,7 @@ export const useCartStore = create<CartState>()(
         let updated: CartItem[]
         if (existing) {
           updated = items.map((i) =>
-            i === existing ? { ...i, quantity: i.quantity + quantity } : i,
+            i === existing ? { ...i, quantity: Math.min(i.quantity + quantity, maxQuantity(i)) } : i,
           )
         } else {
           updated = [
@@ -78,7 +88,7 @@ export const useCartStore = create<CartState>()(
             {
               _id: `cart-${Date.now()}`,
               product,
-              quantity,
+              quantity: isBalloon ? quantity : Math.min(quantity, maxQuantity({ product })),
               // Prix = prix de la taille pour un ballon, sinon prix produit.
               price: balloon?.price ?? product.price,
               ...(balloon ? { balloonSize: balloon.size, balloonBreakdown: balloon.breakdown } : {}),
@@ -127,12 +137,10 @@ export const useCartStore = create<CartState>()(
       },
 
       updateQuantity: (itemId, quantity) => {
-        if (quantity <= 0) {
-          get().removeItem(itemId)
-          return
-        }
+        // Bornée entre 1 et le stock : descendre sous 1 ne retire pas le
+        // produit (c'est le rôle de la poubelle).
         const updated = get().items.map((i) =>
-          i._id === itemId ? { ...i, quantity } : i,
+          i._id === itemId ? { ...i, quantity: Math.max(1, Math.min(quantity, maxQuantity(i))) } : i,
         )
         set({
           items: updated,

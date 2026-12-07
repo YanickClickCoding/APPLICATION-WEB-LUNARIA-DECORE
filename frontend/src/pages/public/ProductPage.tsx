@@ -501,9 +501,11 @@ export default function ProductPage() {
               ) : (
                 <div className="lun-fiche-buy">
                   <div className="lun-fiche-qty">
-                    <button onClick={() => setQty(Math.max(1, qty - 1))}><Icon name="minus" size={16} /></button>
+                    <button disabled={qty <= 1} aria-label="Diminuer la quantité" style={qty <= 1 ? { opacity: 0.3, cursor: 'not-allowed' } : undefined} onClick={() => setQty(Math.max(1, qty - 1))}><Icon name="minus" size={16} /></button>
                     <span>{qty}</span>
-                    <button onClick={() => setQty(isBalloon ? Math.min(maxDozens, qty + 1) : Math.min(product.stock, qty + 1))}><Icon name="plus" size={16} /></button>
+                    {(() => { const max = isBalloon ? maxDozens : product.stock; const atMax = qty >= max; return (
+                      <button disabled={atMax} aria-label="Augmenter la quantité" style={atMax ? { opacity: 0.3, cursor: 'not-allowed' } : undefined} onClick={() => setQty(Math.min(max, qty + 1))}><Icon name="plus" size={16} /></button>
+                    ) })()}
                   </div>
                   <button onClick={handleAdd} className="btn btn-primary btn-lg" style={{ flex: 1, minWidth: 200 }}>Ajouter au panier <Icon name="cart" size={18} color="#fff" /></button>
                   <FavoriteButton productId={product._id} className="btn btn-ghost btn-lg" size={20} heartSize={18} />

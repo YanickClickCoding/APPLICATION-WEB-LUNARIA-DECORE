@@ -5,7 +5,9 @@ import CountrySelect from './CountrySelect'
 import { DEFAULT_COUNTRY, methodsFor, nationalPart, ONLINE_FEE, ONLINE_MIN_AMOUNT, onlineFee, payCountries, toE164, type PayMethod } from '@/lib/payCountries'
 import './payment-form.css'
 
-const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
+// Espace insécable classique : l'espace fine (U+202F) produite par fr-FR
+// n'a pas de glyphe dans la police en gras (« 201826 F »).
+const fmt = (n: number) => n.toLocaleString('fr-FR').replace(/ /g, ' ') + ' F'
 
 export interface PayChoice {
   country: CountryCode
@@ -87,7 +89,7 @@ export default function PaymentForm({ title, subtitle, thumb, lines, total, allo
           <div className="lun-pay-title">{title}</div>
           {subtitle && <div className="lun-pay-sub">{subtitle}</div>}
         </div>
-        <div className="lun-pay-amount">{fmt(total)}</div>
+        <div className="lun-pay-amount">{fmt(grandTotal)}</div>
       </div>
 
       <label className="lun-pay-lbl">Pays</label>
@@ -133,7 +135,7 @@ export default function PaymentForm({ title, subtitle, thumb, lines, total, allo
         ))}
         {fee != null && (
           <div className="lun-pay-line">
-            <span>Frais de transaction{ONLINE_FEE.rate != null && ` (${(ONLINE_FEE.rate * 100).toLocaleString('fr-FR')} %)`}</span>
+            <span>Frais Mobile Money{ONLINE_FEE.rate != null && ` (${(ONLINE_FEE.rate * 100).toLocaleString('fr-FR')} %)`}</span>
             <span>{fmt(fee)}</span>
           </div>
         )}
@@ -142,14 +144,10 @@ export default function PaymentForm({ title, subtitle, thumb, lines, total, allo
           <span>{fmt(grandTotal)}</span>
         </div>
       </div>
-      {online && (
+      {online && fee == null && (
         <p className="lun-pay-fee">
           <Icon name="card" size={14} color="var(--muted)" />
-          <span>
-            {fee != null
-              ? 'Les frais de transaction Mobile Money sont à votre charge.'
-              : "Les frais de transaction Mobile Money sont à votre charge et s'ajoutent à ce montant. Le total exact s'affiche sur votre téléphone avant que vous validiez."}
-          </span>
+          <span>Les frais Mobile Money sont à votre charge et s'ajoutent à ce montant.</span>
         </p>
       )}
 

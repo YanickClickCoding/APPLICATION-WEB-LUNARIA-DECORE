@@ -135,5 +135,8 @@ export const ONLINE_MIN_AMOUNT = 200
 /** Frais estimés pour un montant, ou null si le taux n'est pas renseigné. */
 export function onlineFee(amount: number): number | null {
   if (ONLINE_FEE.rate == null) return null
-  return Math.max(ONLINE_FEE.min, Math.ceil(amount * ONLINE_FEE.rate + ONLINE_FEE.fixed))
+  // Arrondi au centime d'abord : 195000 × 0.035 vaut 6825.000000000001 en
+  // flottant, ce qui ferait monter les frais d'un franc avec un simple ceil.
+  const raw = Math.round((amount * ONLINE_FEE.rate + ONLINE_FEE.fixed) * 100) / 100
+  return Math.max(ONLINE_FEE.min, Math.ceil(raw))
 }

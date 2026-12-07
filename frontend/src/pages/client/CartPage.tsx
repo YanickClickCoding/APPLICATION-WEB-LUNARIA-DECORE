@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import PaymentMethods from '@/components/payment/PaymentMethods'
-import { useCartStore } from '@/stores/useCartStore'
+import { maxQuantity, useCartStore } from '@/stores/useCartStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { isItemUnavailable } from '@/utils/cartAvailability'
 
@@ -65,9 +65,13 @@ export default function CartPage() {
                   )}
                   <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 12 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 14, border: '1.5px solid var(--line)', borderRadius: 'var(--r-pill)', padding: '7px 13px' }}>
-                      <button onClick={() => updateQuantity(item._id, item.quantity - 1)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="minus" size={14} /></button>
+                      {(() => { const atMin = !!item.balloonBreakdown || item.quantity <= 1; return (
+                        <button disabled={atMin} aria-label="Diminuer la quantité" onClick={() => updateQuantity(item._id, item.quantity - 1)} style={{ background: 'none', border: 'none', cursor: atMin ? 'not-allowed' : 'pointer', opacity: atMin ? 0.3 : 1, display: 'flex' }}><Icon name="minus" size={14} /></button>
+                      ) })()}
                       <span style={{ fontWeight: 700, fontSize: 14, minWidth: 14, textAlign: 'center' }}>{item.quantity}</span>
-                      <button onClick={() => updateQuantity(item._id, item.quantity + 1)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="plus" size={14} /></button>
+                      {(() => { const atMax = !!item.balloonBreakdown || item.quantity >= maxQuantity(item); return (
+                        <button disabled={atMax} aria-label="Augmenter la quantité" onClick={() => updateQuantity(item._id, item.quantity + 1)} style={{ background: 'none', border: 'none', cursor: atMax ? 'not-allowed' : 'pointer', opacity: atMax ? 0.3 : 1, display: 'flex' }}><Icon name="plus" size={14} /></button>
+                      ) })()}
                     </div>
                     <button onClick={() => removeItem(item._id)} style={{ fontSize: 12.5, color: 'var(--muted)', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
                       <Icon name="trash" size={15} /> Retirer

@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import PaymentMethods from '@/components/payment/PaymentMethods'
-import { useCartStore } from '@/stores/useCartStore'
+import { maxQuantity, useCartStore } from '@/stores/useCartStore'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
 
@@ -103,9 +103,13 @@ export default function CartDrawer() {
                     {/* Un ballon a une répartition fixe (12 × douzaine) → quantité non
                         modifiable ici ; on la change en revenant sur la fiche. */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12, border: '1.5px solid var(--line)', borderRadius: 'var(--r-pill)', padding: '5px 12px', opacity: item.balloonBreakdown ? 0.5 : 1 }}>
-                      <button disabled={!!item.balloonBreakdown} onClick={() => updateQuantity(item._id, item.quantity - 1)} style={{ background: 'none', border: 'none', cursor: item.balloonBreakdown ? 'not-allowed' : 'pointer', display: 'flex' }}><Icon name="minus" size={13} /></button>
+                      {(() => { const atMin = !!item.balloonBreakdown || item.quantity <= 1; return (
+                        <button disabled={atMin} aria-label="Diminuer la quantité" onClick={() => updateQuantity(item._id, item.quantity - 1)} style={{ background: 'none', border: 'none', cursor: atMin ? 'not-allowed' : 'pointer', opacity: atMin ? 0.3 : 1, display: 'flex' }}><Icon name="minus" size={13} /></button>
+                      ) })()}
                       <span style={{ fontWeight: 700, fontSize: 13, minWidth: 14, textAlign: 'center' }}>{item.quantity}</span>
-                      <button disabled={!!item.balloonBreakdown} onClick={() => updateQuantity(item._id, item.quantity + 1)} style={{ background: 'none', border: 'none', cursor: item.balloonBreakdown ? 'not-allowed' : 'pointer', display: 'flex' }}><Icon name="plus" size={13} /></button>
+                      {(() => { const atMax = !!item.balloonBreakdown || item.quantity >= maxQuantity(item); return (
+                        <button disabled={atMax} aria-label="Augmenter la quantité" onClick={() => updateQuantity(item._id, item.quantity + 1)} style={{ background: 'none', border: 'none', cursor: atMax ? 'not-allowed' : 'pointer', opacity: atMax ? 0.3 : 1, display: 'flex' }}><Icon name="plus" size={13} /></button>
+                      ) })()}
                     </div>
                     <button onClick={() => removeItem(item._id)} aria-label="Retirer du panier"
                       style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', padding: 4, marginLeft: 16 }}>

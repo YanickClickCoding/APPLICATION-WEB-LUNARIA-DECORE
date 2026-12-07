@@ -84,20 +84,36 @@ export class CartService {
           service: it.service,
           quantity: it.quantity,
           selectedOptions: it.selectedOptions,
+          // Sans ces champs, une ligne ballon perdait sa répartition à la fusion.
+          ...(it.balloonSize ? { balloonSize: it.balloonSize } : {}),
+          ...(it.balloonBreakdown
+            ? { balloonBreakdown: it.balloonBreakdown }
+            : {}),
         }))
       : [];
 
     const incoming = await this.normalize(guestItems);
 
     for (const inc of incoming) {
-      const match = current.find(
-        (c) =>
-          String(c.product ?? '') === String(inc.product ?? '') &&
-          String(c.service ?? '') === String(inc.service ?? ''),
-      );
+      // Une ligne ballon (répartition propre) ne se fusionne jamais.
+      const match = inc.balloonBreakdown
+        ? undefined
+        : current.find(
+            (c) =>
+              !c.balloonBreakdown &&
+              String(c.product ?? '') === String(inc.product ?? '') &&
+              String(c.service ?? '') === String(inc.service ?? ''),
+          );
       if (match) match.quantity += inc.quantity;
       else current.push(inc);
     }
+    // Les quantités additionnées ne doivent pas dépasser le stock.
+    this.capToStock(
+      current,
+      await this.productStocks(
+        current.filter((c) => c.product).map((c) => c.product),
+      ),
+    );
 
     await this.cartModel.findOneAndUpdate(
       { user: userId },
@@ -234,27 +250,25 @@ export class CartService {
       .filter((i) => i.service)
       .map((i) => i.service as string);
 
-    const [validProducts, validServices] = await Promise.all([
-      productIds.length
-        ? this.productModel.find({ _id: { $in: productIds } }).distinct('_id')
-        : [],
+    const [stocks, validServices] = await Promise.all([
+      this.productStocks(productIds),
       serviceIds.length
         ? this.serviceModel.find({ _id: { $in: serviceIds } }).distinct('_id')
         : [],
     ]);
-    const validProductSet = new Set(validProducts.map(String));
     const validServiceSet = new Set(validServices.map(String));
 
     const out: NormalizedItem[] = [];
     for (const it of items) {
       const qty = Math.max(1, Math.floor(it.quantity || 1));
-      if (it.product && validProductSet.has(String(it.product))) {
+      if (it.product && stocks.has(String(it.product))) {
         // On ne fusionne PAS une ligne ballon (répartition de couleurs propre) :
         // chaque configuration reste une ligne distincte.
         const existing = it.balloonBreakdown
           ? undefined
           : out.find(
-              (o) => String(o.product) === String(it.product) && !o.balloonBreakdown,
+              (o) =>
+                String(o.product) === String(it.product) && !o.balloonBreakdown,
             );
         if (existing) existing.quantity += qty;
         else
@@ -263,7 +277,9 @@ export class CartService {
             quantity: qty,
             selectedOptions: it.selectedOptions,
             ...(it.balloonSize ? { balloonSize: it.balloonSize } : {}),
-            ...(it.balloonBreakdown ? { balloonBreakdown: it.balloonBreakdown } : {}),
+            ...(it.balloonBreakdown
+              ? { balloonBreakdown: it.balloonBreakdown }
+              : {}),
           });
       } else if (it.service && validServiceSet.has(String(it.service))) {
         out.push({
@@ -273,6 +289,37 @@ export class CartService {
         });
       }
     }
-    return out;
+    return this.capToStock(out, stocks);
+  }
+
+  /** Stock de chaque produit existant (id → stock). */
+  private async productStocks(
+    ids: (string | Types.ObjectId | undefined)[],
+  ): Promise<Map<string, number>> {
+    if (!ids.length) return new Map();
+    const rows = await this.productModel
+      .find({ _id: { $in: ids.filter(Boolean).map(String) } })
+      .select('stock')
+      .lean<{ _id: Types.ObjectId; stock?: number }[]>();
+    return new Map(rows.map((r) => [String(r._id), Number(r.stock) || 0]));
+  }
+
+  /**
+   * Plafonne la quantité d'un produit standard à son stock : le panier ne
+   * peut pas contenir plus que ce qui est disponible. Les lignes ballon
+   * (stock par couleur, vérifié à la commande) ne sont pas concernées. Une
+   * ligne en rupture garde 1 article pour que le client voie qu'elle l'est.
+   */
+  private capToStock(
+    items: NormalizedItem[],
+    stocks: Map<string, number>,
+  ): NormalizedItem[] {
+    for (const it of items) {
+      if (!it.product || it.balloonBreakdown) continue;
+      const stock = stocks.get(String(it.product));
+      if (stock !== undefined)
+        it.quantity = Math.max(1, Math.min(it.quantity, stock));
+    }
+    return items;
   }
 }
