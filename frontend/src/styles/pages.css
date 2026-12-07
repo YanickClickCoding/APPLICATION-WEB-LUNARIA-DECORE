@@ -169,13 +169,35 @@
 .lun-trust-row { display: flex; justify-content: space-between; gap: 24px; padding: 24px 36px; flex-wrap: wrap; background: var(--paper); }
 .lun-trust-item { display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 600; color: var(--ink); }
 
-/* ═══════════════════ HOME — CATÉGORIES ═══════════════════ */
-.lun-cat-tile { height: 200px; }
-
-/* Sur mobile : toujours 2 catégories par ligne, tuiles plus courtes et compactes */
+/* ═══════════════════ HOME — CATÉGORIES (défilement) ═══════════════════ */
+.lun-cat-marquee {
+  display: flex; flex-direction: column; gap: 16px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+}
+.lun-cat-track-wrap { overflow: hidden; }
+.lun-cat-track {
+  display: flex; width: max-content;
+  animation: lun-cat-scroll 60s linear infinite;
+  will-change: transform;
+}
+.lun-cat-track.is-reverse { animation-direction: reverse; }
+/* Marge à droite de chaque tuile (pas de `gap`) : la moitié de la piste fait
+   alors exactement 50 %, la boucle ne saute pas. */
+@keyframes lun-cat-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.lun-cat-marquee:hover .lun-cat-track,
+.lun-cat-marquee:focus-within .lun-cat-track { animation-play-state: paused; }
+.lun-cat-tile { flex: 0 0 auto; width: 280px; height: 210px; margin-right: 16px; }
+.lun-cat-tile img { -webkit-user-drag: none; user-select: none; }
 @media (max-width: 560px) {
-  .lun-cat-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
-  .lun-cat-tile { height: 150px; }
+  .lun-cat-marquee { gap: 12px; }
+  .lun-cat-tile { width: 190px; height: 150px; margin-right: 12px; }
+}
+/* Mouvement réduit demandé par le système : pas d'animation, défilement
+   manuel au doigt / à la molette. */
+@media (prefers-reduced-motion: reduce) {
+  .lun-cat-track { animation: none; }
+  .lun-cat-track-wrap { overflow-x: auto; }
 }
 
 /* ═══════════════════ HOME — CRÉATIONS PHARES ═══════════════════ */

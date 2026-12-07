@@ -132,7 +132,17 @@ export default function HomePage() {
   })
   // Array.isArray protège contre une réponse d'API non-tableau (erreur, HTML,
   // objet) : sinon .slice/.map planterait toute la page (site sans backend).
-  const occasions = (Array.isArray(categories) ? categories : []).slice(0, 6)
+  const allCategories = Array.isArray(categories) ? categories : []
+  // Défilement : toutes les catégories, réparties sur 2 rangées (une seule
+  // s'il y en a peu). Chaque moitié de piste est répétée jusqu'à ~8 tuiles
+  // pour couvrir les grands écrans sans trou dans la boucle.
+  const catRows = (allCategories.length > 6
+    ? [allCategories.filter((_, i) => i % 2 === 0), allCategories.filter((_, i) => i % 2 === 1)]
+    : [allCategories]
+  ).filter((r) => r.length > 0).map((row) => {
+    const reps = Math.max(1, Math.ceil(8 / row.length))
+    return Array.from({ length: reps }, () => row).flat()
+  })
 
   // Animations d'entrée + reveal au scroll
   useEffect(() => {
@@ -259,14 +269,28 @@ export default function HomePage() {
             </div>
             <Link to="/catalogue" className="link-inline">Tout voir <Icon name="arrowsm" size={16} color="var(--coral)" /></Link>
           </div>
-          <div className="grid grid-3 lun-cat-grid">
-            {occasions.map((c) => (
-              <Link key={c._id} to={`/catalogue?category=${c._id}`} className="tile lun-cat-tile">
-                <img src={c.image || productImageByCategory.get(c._id) || categoryFallback(c.slug)} alt={c.name} loading="lazy" />
-                <div className="tile-overlay"><span className="tile-label">{c.name}</span></div>
-              </Link>
-            ))}
-          </div>
+        </div>
+        {/* Rangées qui défilent en sens opposés (boucle sans couture : la piste
+            contient sa moitié ×2 et se translate de -50 %). Pause au survol ou
+            au focus clavier ; chaque tuile ouvre sa catégorie. */}
+        <div className="lun-cat-marquee" aria-label="Catégories">
+          {catRows.map((row, ri) => (
+            <div key={ri} className="lun-cat-track-wrap">
+              <div className={`lun-cat-track${ri % 2 === 1 ? ' is-reverse' : ''}`} style={{ animationDuration: `${row.length * 5}s` }}>
+                {[...row, ...row].map((c, i) => {
+                  const dup = i >= row.length || row.indexOf(c) !== i
+                  return (
+                    <Link key={`${c._id}-${i}`} to={`/catalogue?category=${c._id}`} className="tile lun-cat-tile"
+                      aria-hidden={dup || undefined} tabIndex={dup ? -1 : undefined}>
+                      <img src={c.image || productImageByCategory.get(c._id) || categoryFallback(c.slug)} alt={dup ? '' : c.name} loading="lazy" draggable={false}
+                        onError={(e) => { const img = e.currentTarget; const fb = categoryFallback(c.slug); if (!img.src.endsWith(fb)) img.src = fb }} />
+                      <div className="tile-overlay"><span className="tile-label">{c.name}</span></div>
+                    </Link>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 
