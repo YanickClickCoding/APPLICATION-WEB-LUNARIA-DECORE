@@ -4,7 +4,7 @@
     "builder": "NIXPACKS"
   },
   "deploy": {
-    "startCommand": "node --max-old-space-size=256 dist/main",
+    "startCommand": "node --max-old-space-size=160 --max-semi-space-size=4 --optimize-for-size dist/main",
     "healthcheckPath": "/api",
     "healthcheckTimeout": 100,
     "restartPolicyType": "ON_FAILURE",
