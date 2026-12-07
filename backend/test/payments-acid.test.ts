@@ -656,6 +656,23 @@ describe(
         },
       );
 
+      it(
+        'montant sous le minimum SasPay (200 F) → refusé avant tout envoi',
+        T,
+        async () => {
+          const u = await makeUser('min-amount');
+          const uid = String(u._id);
+          // Devis de 500 F → acompte 30 % = 150 F, sous le minimum.
+          const planning = await makePlanning(u._id, 500);
+          const before = softpayCalls;
+          await assert.rejects(
+            payOnline(uid, { planningId: String(planning._id), type: 'ACOMPTE' }),
+            /à partir de 200 F/,
+          );
+          assert.equal(softpayCalls, before);
+        },
+      );
+
       it('montant encaissé différent du montant dû → refusé', T, async () => {
         const u = await makeUser('amount');
         const uid = String(u._id);

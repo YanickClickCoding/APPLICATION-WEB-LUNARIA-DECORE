@@ -42,6 +42,8 @@ export const PLANNING_DEPOSIT_RATE = 0.3;
 
 /** Délai minimal entre deux envois de demande au même numéro / réseau. */
 const RESEND_COOLDOWN_MS = 20_000;
+/** Montant minimum accepté par SasPay (XOF). */
+const SASPAY_MIN_AMOUNT = 200;
 
 /** Message renvoyé quand un transactionId déjà utilisé est rejoué. */
 const REPLAY_MESSAGE =
@@ -485,6 +487,12 @@ export class PaymentsService {
     const amount = await this.resolvePayableAmount(userId, dto);
     if (!amount || amount <= 0)
       throw new BadRequestException('Montant invalide');
+    // Minimum imposé par SasPay : refusé ici avec un message clair plutôt
+    // qu'un échec renvoyé par le prestataire après coup.
+    if (amount < SASPAY_MIN_AMOUNT)
+      throw new BadRequestException(
+        `Le paiement Mobile Money n'est possible qu'à partir de ${SASPAY_MIN_AMOUNT} F.`,
+      );
 
     let payment: PaymentDocument | null = await this.paymentModel.findOne({
       ...this.pendingScope(userId, dto),

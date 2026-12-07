@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import type { CountryCode } from 'libphonenumber-js'
 import Icon from '@/components/ui/Icon'
 import CountrySelect from './CountrySelect'
-import { DEFAULT_COUNTRY, methodsFor, nationalPart, onlineFee, payCountries, toE164, type PayMethod } from '@/lib/payCountries'
+import { DEFAULT_COUNTRY, methodsFor, nationalPart, ONLINE_FEE, ONLINE_MIN_AMOUNT, onlineFee, payCountries, toE164, type PayMethod } from '@/lib/payCountries'
 import './payment-form.css'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR') + ' F'
@@ -65,11 +65,14 @@ export default function PaymentForm({ title, subtitle, thumb, lines, total, allo
       return
     }
     setPhoneError(null)
+    if (belowMin) return
     onPay({ country, method, phone: e164 })
   }
 
   // Frais Mobile Money à la charge du client : chiffrés si le taux est connu.
   const online = method.kind !== 'cash'
+  // SasPay refuse les paiements sous 200 F : on le dit avant l'envoi.
+  const belowMin = online && total < ONLINE_MIN_AMOUNT
   const fee = online ? onlineFee(total) : null
   const grandTotal = total + (fee ?? 0)
   const payLabel = method.kind === 'cash' ? `Commander · ${fmt(total)} en espèces` : `Payer ${fmt(grandTotal)}`
@@ -129,7 +132,10 @@ export default function PaymentForm({ title, subtitle, thumb, lines, total, allo
           </div>
         ))}
         {fee != null && (
-          <div className="lun-pay-line"><span>Frais de transaction</span><span>{fmt(fee)}</span></div>
+          <div className="lun-pay-line">
+            <span>Frais de transaction{ONLINE_FEE.rate != null && ` (${(ONLINE_FEE.rate * 100).toLocaleString('fr-FR')} %)`}</span>
+            <span>{fmt(fee)}</span>
+          </div>
         )}
         <div className="lun-pay-line total">
           <span>{online && fee == null ? 'Total hors frais de transaction' : 'Total à payer'}</span>
@@ -147,9 +153,15 @@ export default function PaymentForm({ title, subtitle, thumb, lines, total, allo
         </p>
       )}
 
+      {belowMin && (
+        <p role="alert" className="lun-pay-error" style={{ marginTop: 12 }}>
+          Le paiement Mobile Money n'est possible qu'à partir de {fmt(ONLINE_MIN_AMOUNT)}.
+          {methods.some((m) => m.kind === 'cash') && ' Vous pouvez choisir le paiement en espèces.'}
+        </p>
+      )}
       {error && <p role="alert" className="lun-pay-error" style={{ marginTop: 12 }}>{error}</p>}
 
-      <button type="submit" className="btn btn-primary btn-lg lun-pay-btn" disabled={loading}>
+      <button type="submit" className="btn btn-primary btn-lg lun-pay-btn" disabled={loading || belowMin}>
         {loading ? 'Un instant…' : <>{payLabel} <Icon name="arrowsm" size={16} color="#fff" /></>}
       </button>
 

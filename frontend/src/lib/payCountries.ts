@@ -122,15 +122,18 @@ export function nationalPart(e164: string | undefined, country: CountryCode): st
 /**
  * Frais de transaction Mobile Money : À LA CHARGE DU CLIENT (décision de
  * Yanick, 09/07/2026, reconduite avec SasPay le 05/12/2026). SasPay les ajoute
- * au montant débité (mode ADD_ON). Taux de NOTRE compte, à renseigner dès
- * qu'il est connu (GET /pricing/my-rates/ ou tableau de bord SasPay) :
- *   rate = 0.022 pour 2,2 %, fixed = 100 pour 100 F fixes.
- * Tant que `rate` est null, le formulaire annonce les frais sans les chiffrer.
+ * au montant débité (« ajoutés »). Taux de NOTRE compte, relevés sur la page
+ * Tarification de SasPay le 07/12/2026, identiques pour MTN, Moov et Celtiis
+ * Bénin : 3,5 %, frais minimum 7 F. À mettre à jour si SasPay change ses tarifs.
+ * `rate: null` = frais annoncés sans être chiffrés.
  */
-export const ONLINE_FEE: { rate: number | null; fixed: number } = { rate: null, fixed: 0 }
+export const ONLINE_FEE: { rate: number | null; fixed: number; min: number } = { rate: 0.035, fixed: 0, min: 7 }
+
+/** Montant minimum accepté par SasPay pour un paiement Mobile Money. */
+export const ONLINE_MIN_AMOUNT = 200
 
 /** Frais estimés pour un montant, ou null si le taux n'est pas renseigné. */
 export function onlineFee(amount: number): number | null {
   if (ONLINE_FEE.rate == null) return null
-  return Math.ceil(amount * ONLINE_FEE.rate + ONLINE_FEE.fixed)
+  return Math.max(ONLINE_FEE.min, Math.ceil(amount * ONLINE_FEE.rate + ONLINE_FEE.fixed))
 }
