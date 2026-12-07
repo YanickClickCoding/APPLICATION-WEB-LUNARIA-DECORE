@@ -1183,6 +1183,13 @@
      restait visible sur mobile et poussait le logo hors de l'écran. */
   .lun-nav-links, .lun-nav-hide { display: none !important; }
   .lun-burger { display: flex; }
+  /* Icônes de la barre mobile : zone tactile de 40px chacune, centrée, pour
+     des boutons bien espacés et faciles à toucher (elles étaient collées). */
+  .lun-nav-actions { gap: 6px; }
+  .lun-nav-actions .lun-icon-btn, .lun-nav-actions .lun-burger {
+    width: 40px; height: 40px; align-items: center; justify-content: center;
+  }
+  .lun-nav-actions .lun-badge { top: 1px; right: 0; }
 
   /* Panneau de notifications : la cloche n'est pas au bord droit de l'écran
      (panier + burger après elle), donc un simple right:0 relatif à la cloche
@@ -1196,6 +1203,12 @@
     min-width: min(360px, calc(100vw - 20px));
     max-height: 76vh !important;
   }
+}
+
+/* Très petits écrans : on resserre un peu pour que logo + icônes tiennent. */
+@media (max-width: 360px) {
+  .lun-nav-actions { gap: 0; }
+  .lun-nav-actions .lun-icon-btn, .lun-nav-actions .lun-burger { width: 36px; }
 }
 
 /* Bascule flottante « Vue Client/Admin » : masquée quand le tiroir mobile est

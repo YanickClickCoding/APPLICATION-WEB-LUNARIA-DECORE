@@ -3,6 +3,8 @@ import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
 import { ordersService } from '@/services/orders.service'
+import { productsService } from '@/services/products.service'
+import { useCartStore } from '@/stores/useCartStore'
 import { reviewsService } from '@/services/reviews.service'
 import { useToastStore } from '@/stores/useToastStore'
 import type { Order, OrderStatus } from '@/types'
@@ -54,6 +56,8 @@ export default function OrderDetailPage() {
   const [reviewOpen, setReviewOpen] = useState(false)
   const [cancelAsk, setCancelAsk] = useState(false)
   const [receiptOpen, setReceiptOpen] = useState(false)
+  const [reordering, setReordering] = useState(false)
+  const addProduct = useCartStore((st) => st.addProduct)
 
   // Statut précédent connu, pour détecter la transition « → Livrée » en direct.
   const prevStatus = useRef<OrderStatus | null>(null)
@@ -102,6 +106,48 @@ export default function OrderDetailPage() {
     setReviewOpen(true)
   }, [order, id, reviewableIds])
 
+  /**
+   * « Commander à nouveau » : remet les produits de la commande dans le panier
+   * au PRIX et au STOCK actuels (relus sur le serveur), puis ouvre le panier.
+   * Un produit retiré de la vente ou en rupture est ignoré et signalé ; les
+   * prestations, sur devis, ne sont pas reprises.
+   */
+  const reorder = async () => {
+    if (!order || reordering) return
+    setReordering(true)
+    let added = 0
+    const missing: string[] = []
+    try {
+      for (const it of order.items) {
+        if (!it.product) continue
+        const productId = typeof it.product === 'string' ? it.product : it.product._id
+        let product
+        try {
+          product = (await productsService.getById(String(productId))).data
+        } catch {
+          missing.push(it.name)
+          continue
+        }
+        if (!product || product.isAvailable === false) { missing.push(it.name); continue }
+        if (product.productType === 'BALLOON') {
+          const size = product.balloonSizes?.find((sz) => sz.name === it.balloonSize)
+          const enough = size && it.balloonBreakdown && Object.entries(it.balloonBreakdown)
+            .every(([color, n]) => (Number(size.stockByColor?.[color]) || 0) >= n)
+          if (!size || !it.balloonBreakdown || !enough) { missing.push(it.name); continue }
+          addProduct(product, it.quantity, { size: size.name, breakdown: it.balloonBreakdown, price: size.price })
+        } else {
+          if ((Number(product.stock) || 0) <= 0) { missing.push(it.name); continue }
+          addProduct(product, it.quantity)
+        }
+        added++
+      }
+    } finally {
+      setReordering(false)
+    }
+    if (added > 0) toast.success('Ajouté au panier', `${added} article${added > 1 ? 's' : ''} de la commande ${order.orderNumber}`)
+    if (missing.length) toast.error(added > 0 ? 'Certains articles ne sont plus disponibles' : 'Articles indisponibles', missing.join(', '))
+  }
+
   if (isLoading) return <LoadingSpinner fullScreen />
   if (!order) return <div style={{ minHeight: '50vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><p style={{ color: 'var(--muted)' }}>Commande introuvable · <Link to="/compte/commandes" style={{ color: 'var(--coral)' }}>Retour</Link></p></div>
 
@@ -128,9 +174,16 @@ export default function OrderDetailPage() {
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
           <div className="display" style={{ fontSize: 32, color: 'var(--coral)' }}>{fmt(order.total)}</div>
           {canReceipt && (
-            <button onClick={() => setReceiptOpen(true)} className="btn btn-ghost btn-sm">
-              <Icon name="box" size={15} color="var(--ink)" /> Reçu
-            </button>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              {order.items.some((it) => it.product) && (
+                <button onClick={reorder} disabled={reordering} className="btn btn-primary btn-sm">
+                  <Icon name="cart" size={15} color="#fff" /> {reordering ? 'Un instant…' : 'Commander à nouveau'}
+                </button>
+              )}
+              <button onClick={() => setReceiptOpen(true)} className="btn btn-ghost btn-sm">
+                <Icon name="box" size={15} color="var(--ink)" /> Reçu
+              </button>
+            </div>
           )}
         </div>
       </div>

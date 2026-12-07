@@ -160,7 +160,7 @@ export default function NotificationBell({ iconColor = 'var(--ink)' }: Props) {
 
   return (
     <div ref={ref} style={{ position: 'relative' }}>
-      <button type="button" onClick={() => setOpen((v) => !v)}
+      <button type="button" className="lun-icon-btn lun-bell-btn" onClick={() => setOpen((v) => !v)}
         aria-label={unread > 0 ? `Notifications, ${unread} non lues` : 'Notifications'}
         aria-haspopup="true" aria-expanded={open}
         style={{ position: 'relative', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', padding: 4 }}>
