@@ -36,6 +36,7 @@ import { createHmac } from 'crypto';
 import { PaymentsService } from '../src/payments/payments.service';
 import { OrdersService } from '../src/orders/orders.service';
 import { PlanningService } from '../src/planning/planning.service';
+import { AdminService } from '../src/admin/admin.service';
 import type { CreateOrderDto } from '../src/orders/dto/create-order.dto';
 import type { InitiatePaymentDto } from '../src/payments/dto/initiate-payment.dto';
 import type { SaspayInitiateDto } from '../src/payments/dto/saspay-initiate.dto';
@@ -57,6 +58,7 @@ describe(
     let payments: PaymentsService;
     let orders: OrdersService;
     let planningService: PlanningService;
+    let admin: AdminService;
     let jwt: JwtService;
     let config: ConfigService;
     let Payment: Model<AnyDoc>;
@@ -119,6 +121,7 @@ describe(
       payments = app.get(PaymentsService);
       orders = app.get(OrdersService);
       planningService = app.get(PlanningService);
+      admin = app.get(AdminService);
       jwt = app.get(JwtService);
       config = app.get(ConfigService);
       Payment = app.get(getModelToken('Payment'));
@@ -179,6 +182,26 @@ describe(
         ],
         isAvailable: true,
       });
+
+    /** Produit standard (compteur `stock` simple). */
+    const makeStdProduct = (stock: number, price = 500) =>
+      Product.create({
+        name: `Carte ${uniq()}`,
+        slug: `carte-${uniq()}`,
+        description: 'Produit de test',
+        price,
+        stock,
+        isAvailable: true,
+      });
+
+    const stdOrderDto = (productId: unknown, quantity: number) =>
+      ({
+        items: [{ product: String(productId), quantity }],
+        deliveryType: 'RETRAIT_BOUTIQUE',
+      }) as unknown as CreateOrderDto;
+
+    const stdStock = async (id: unknown) =>
+      Number((await Product.findById(id).lean<AnyDoc>())!.stock);
 
     /** Commande retrait boutique ; 1 douzaine = 1 000 F (pas de frais). */
     const orderDto = (
@@ -666,7 +689,10 @@ describe(
           const planning = await makePlanning(u._id, 500);
           const before = softpayCalls;
           await assert.rejects(
-            payOnline(uid, { planningId: String(planning._id), type: 'ACOMPTE' }),
+            payOnline(uid, {
+              planningId: String(planning._id),
+              type: 'ACOMPTE',
+            }),
             /à partir de 200 F/,
           );
           assert.equal(softpayCalls, before);
@@ -919,6 +945,124 @@ describe(
             await Order.countDocuments({ 'items.product': prod._id }),
             1,
           );
+        },
+      );
+
+      it(
+        'produit standard : stock décrémenté à la commande, rendu une fois à l’annulation',
+        T,
+        async () => {
+          const u = await makeUser('std-stock');
+          const prod = await makeStdProduct(10);
+          const o = await orders.create(
+            String(u._id),
+            stdOrderDto(prod._id, 3),
+          );
+          assert.equal(await stdStock(prod._id), 7);
+          await settle(3, () => orders.updateStatus(String(o._id), 'ANNULE'));
+          assert.equal(await stdStock(prod._id), 10);
+        },
+      );
+
+      it(
+        'produit standard : commander plus que le stock → refusé, rien écrit',
+        T,
+        async () => {
+          const u = await makeUser('std-over');
+          const prod = await makeStdProduct(2);
+          await assert.rejects(
+            orders.create(String(u._id), stdOrderDto(prod._id, 3)),
+            /il en reste 2/,
+          );
+          assert.equal(await stdStock(prod._id), 2);
+          assert.equal(
+            await Order.countDocuments({ 'items.product': prod._id }),
+            0,
+          );
+        },
+      );
+
+      it(
+        'produit standard : 5 clients prennent le dernier article → 1 commande, stock 0',
+        T,
+        async () => {
+          const prod = await makeStdProduct(1);
+          const users = await Promise.all(
+            Array.from({ length: 5 }, (_, i) => makeUser(`std-last${i}`)),
+          );
+          const results = await Promise.allSettled(
+            users.map((u) =>
+              orders.create(String(u._id), stdOrderDto(prod._id, 1)),
+            ),
+          );
+          assert.equal(fulfilled(results), 1);
+          assert.equal(await stdStock(prod._id), 0);
+        },
+      );
+
+      it(
+        'commande antérieure au correctif annulée → le stock standard n’est PAS gonflé',
+        T,
+        async () => {
+          const u = await makeUser('std-legacy');
+          const prod = await makeStdProduct(10);
+          const o = await orders.create(
+            String(u._id),
+            stdOrderDto(prod._id, 2),
+          );
+          // Simule une ancienne commande : pas de réservation standard.
+          await Product.updateOne({ _id: prod._id }, { $set: { stock: 10 } });
+          await Order.updateOne(
+            { _id: o._id },
+            { $set: { standardStockReserved: false } },
+          );
+          await orders.updateStatus(String(o._id), 'ANNULE');
+          assert.equal(await stdStock(prod._id), 10);
+        },
+      );
+
+      it(
+        'Facturation : une vente dont le paiement référence la commande en texte est comptée',
+        T,
+        async () => {
+          // Date de paiement isolée : aucune autre vente du jeu de tests après elle.
+          const since = new Date('2031-01-01T00:00:00Z');
+          const u = await makeUser('billing');
+          const prod = await makeStdProduct(10, 700);
+          const a = await orders.create(
+            String(u._id),
+            stdOrderDto(prod._id, 1),
+          );
+          const b = await orders.create(
+            String(u._id),
+            stdOrderDto(prod._id, 2),
+          );
+          // Une référence ObjectId, l'autre en chaîne (champ Mixed).
+          await Payment.create([
+            {
+              client: u._id,
+              order: a._id,
+              amount: 700,
+              type: 'COMMANDE',
+              method: 'CASH',
+              status: 'CONFIRME',
+              paidAt: since,
+              paymentNumber: `T-${uniq()}`,
+            },
+            {
+              client: u._id,
+              order: String(b._id),
+              amount: 1400,
+              type: 'COMMANDE',
+              method: 'CASH',
+              status: 'CONFIRME',
+              paidAt: since,
+              paymentNumber: `T-${uniq()}`,
+            },
+          ]);
+          const r = await admin.getBilling({ from: since.toISOString() });
+          assert.equal(r.total, 2);
+          assert.equal(r.summary.revenue, 2100);
         },
       );
 

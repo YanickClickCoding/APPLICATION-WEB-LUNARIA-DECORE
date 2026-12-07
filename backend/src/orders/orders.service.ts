@@ -167,7 +167,19 @@ export class OrdersService {
   }
 
   /**
-   * Réserve (décrémente) le stock des ballons commandés, PAR COULEUR et par
+   * Ligne d'un produit STANDARD (ni ballon ni prestation) : produit + quantité.
+   * Son stock est un simple compteur `stock` sur le produit.
+   */
+  private static standardLine(item: Record<string, unknown>) {
+    if (!item.product || item.balloonBreakdown) return null;
+    const quantity = Math.floor(Number(item.quantity) || 0);
+    if (quantity <= 0) return null;
+    return { product: item.product as Types.ObjectId, quantity };
+  }
+
+  /**
+   * Réserve (décrémente) le stock des articles commandés — produits standard
+   * ET ballons (ceux-ci par couleur et par taille) — PAR COULEUR et par
    * taille — de façon CONDITIONNELLE : la mise à jour ne s'applique que si le
    * stock de chaque couleur est encore suffisant au moment de l'écriture.
    *
@@ -181,11 +193,28 @@ export class OrdersService {
    * pas tourner en parallèle, et deux lignes du même produit doivent voir la
    * réservation de la précédente.
    */
-  private async reserveBalloonStock(
+  private async reserveStock(
     items: Array<Record<string, unknown>>,
     session: ClientSession | undefined,
   ) {
     for (const item of items) {
+      // Produit standard : décrément CONDITIONNEL (stock ≥ quantité au moment
+      // de l'écriture), même garantie anti-survente que pour les ballons.
+      const std = OrdersService.standardLine(item);
+      if (std) {
+        const res = await this.productModel.updateOne(
+          { _id: std.product, stock: { $gte: std.quantity } },
+          { $inc: { stock: -std.quantity } },
+          { session },
+        );
+        if (res.modifiedCount === 0) {
+          const name = (item.name as string | undefined) ?? 'un article';
+          throw new BadRequestException(
+            `Stock insuffisant pour ${name} : il vient d'être commandé par un autre client. Actualisez votre panier et réessayez.`,
+          );
+        }
+        continue;
+      }
       const b = OrdersService.balloonLines(item);
       if (!b) continue;
       const elem: Record<string, unknown> = { name: b.size };
@@ -209,11 +238,22 @@ export class OrdersService {
   }
 
   /** Remet en stock exactement ce que la commande avait réservé (annulation). */
-  private async restoreBalloonStock(
+  private async restoreStock(
     items: Array<Record<string, unknown>>,
     session: ClientSession | undefined,
+    includeStandard: boolean,
   ) {
     for (const item of items) {
+      const std = OrdersService.standardLine(item);
+      if (std) {
+        if (!includeStandard) continue;
+        await this.productModel.updateOne(
+          { _id: std.product },
+          { $inc: { stock: std.quantity } },
+          { session },
+        );
+        continue;
+      }
       const b = OrdersService.balloonLines(item);
       if (!b) continue;
       const inc: Record<string, number> = { 'balloonSizes.$.stock': b.total };
@@ -233,10 +273,27 @@ export class OrdersService {
    * des lignes par produit/taille/couleur). Sert avant une réservation qu'on ne
    * veut pas voir échouer au milieu d'une transaction de paiement.
    */
-  private async canReserveBalloonStock(
+  private async canReserveStock(
     items: Array<Record<string, unknown>>,
     session: ClientSession | undefined,
   ) {
+    // Produits standard : quantité totale demandée par produit ≤ stock.
+    const stdNeed = new Map<string, number>();
+    for (const item of items) {
+      const std = OrdersService.standardLine(item);
+      if (std) {
+        const key = String(std.product);
+        stdNeed.set(key, (stdNeed.get(key) ?? 0) + std.quantity);
+      }
+    }
+    for (const [productId, n] of stdNeed) {
+      const p = await this.productModel
+        .findById(productId)
+        .select('stock')
+        .session(session ?? null)
+        .lean();
+      if (!p || (Number(p.stock) || 0) < n) return false;
+    }
     const need = new Map<string, number>();
     for (const item of items) {
       const b = OrdersService.balloonLines(item);
@@ -376,6 +433,14 @@ export class OrdersService {
             price = r.price;
             balloonSize = r.size;
             balloonBreakdown = r.cleaned;
+          } else if ((Number(p.stock) || 0) < quantity) {
+            // Message clair avant la réservation (qui re-vérifie à l'écriture).
+            const left = Math.max(0, Number(p.stock) || 0);
+            throw new BadRequestException(
+              left === 0
+                ? `${p.name} est en rupture de stock.`
+                : `Stock insuffisant pour ${p.name} : il en reste ${left}.`,
+            );
           }
           return {
             product: p._id,
@@ -488,12 +553,13 @@ export class OrdersService {
                 profit,
                 profitIncomplete,
                 orderNumber,
+                standardStockReserved: true,
                 statusHistory: [{ status: 'EN_ATTENTE', date: new Date() }],
               },
             ],
             { session },
           );
-          await this.reserveBalloonStock(priced, session);
+          await this.reserveStock(priced, session);
           return created;
         });
       } catch (e) {
@@ -637,9 +703,10 @@ export class OrdersService {
         { session },
       );
       if (claimed.modifiedCount > 0) {
-        await this.restoreBalloonStock(
+        await this.restoreStock(
           order.items as Array<Record<string, unknown>>,
           session,
+          order.standardStockReserved === true,
         );
         // Le code promo consommé par cette commande redevient utilisable
         // (même garantie « une seule fois » que la remise en stock).
@@ -734,9 +801,10 @@ export class OrdersService {
     // réservation : une erreur ici annulerait la confirmation du paiement.
     if (order.status === 'ANNULE' && order.expiredUnpaid) {
       const items = order.items as Array<Record<string, unknown>>;
-      if (await this.canReserveBalloonStock(items, session)) {
-        await this.reserveBalloonStock(items, session);
+      if (await this.canReserveStock(items, session)) {
+        await this.reserveStock(items, session);
         order.stockRestored = false;
+        order.standardStockReserved = true;
         order.expiredUnpaid = false;
         order.status = 'EN_ATTENTE'; // passe à CONFIRME juste en dessous
         order.statusHistory.push({

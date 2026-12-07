@@ -69,6 +69,10 @@ export class Order {
   // Vrai une fois que le stock a été remis suite à une annulation : évite une
   // double restauration si la commande est ré-annulée / re-sauvegardée.
   @Prop({ default: false }) stockRestored: boolean;
+  // Vrai si la commande a décrémenté le stock de ses produits STANDARD (depuis
+  // le 07/12/2026 ; avant, seuls les ballons l'étaient). Une commande plus
+  // ancienne annulée ne doit pas « rendre » un stock qu'elle n'a jamais pris.
+  @Prop({ default: false }) standardStockReserved: boolean;
   // Annulée automatiquement faute de paiement en ligne dans le délai (cf.
   // OrdersService.expireUnpaidOrders). Si le paiement arrive malgré tout
   // ensuite, la commande est réactivée (stock disponible) ou signalée à l'admin.

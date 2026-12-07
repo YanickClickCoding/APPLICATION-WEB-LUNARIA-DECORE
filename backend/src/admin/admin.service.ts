@@ -130,7 +130,19 @@ export class AdminService {
         { $group: { _id: '$order' } },
       ])
       .exec();
-    return rows.map((r) => r._id);
+    // `order` est un champ Mixed : selon le chemin de paiement, il contient un
+    // ObjectId OU sa chaîne. `find` convertit tout seul, mais pas `aggregate` :
+    // les totaux de Facturation ignoraient les commandes stockées en chaîne
+    // (cartes à 2 000 F pour un tableau à 58 200 F). On normalise en ObjectId.
+    const seen = new Set<string>();
+    const ids: Types.ObjectId[] = [];
+    for (const r of rows) {
+      const key = String(r._id);
+      if (!Types.ObjectId.isValid(key) || seen.has(key)) continue;
+      seen.add(key);
+      ids.push(new Types.ObjectId(key));
+    }
+    return ids;
   }
 
   /** Totaux de rentabilité (CA, coût, bénéfice, marge) du jour et au total. */
