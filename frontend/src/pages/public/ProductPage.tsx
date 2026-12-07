@@ -94,6 +94,7 @@ export default function ProductPage() {
   const colorsRef = useRef<HTMLDivElement>(null)
   const [showScrollTop, setShowScrollTop] = useState(false)
   const { addProduct } = useCartStore()
+  const cartItems = useCartStore((st) => st.items)
   const { user } = useAuthStore()
   const isAdmin = user?.role === 'ADMIN'
   const toast = useToastStore()
@@ -155,6 +156,13 @@ export default function ProductPage() {
     setBalloons((b) => ({ ...b, [name]: Math.max(0, Math.min(value, colorStock)) }))
   }
 
+  // Produit standard : ce qui reste ajoutable compte tenu du panier.
+  const inCart = isBalloon ? 0 : cartItems
+    .filter((i) => i.product?._id === product._id && !i.balloonBreakdown)
+    .reduce((n, i) => n + i.quantity, 0)
+  const remaining = isBalloon ? Infinity : Math.max(0, (Number(product.stock) || 0) - inCart)
+  const cartFull = !isBalloon && inStock && remaining === 0
+
   const handleAdd = () => {
     if (isBalloon) {
       if (!size) {
@@ -170,8 +178,10 @@ export default function ProductPage() {
       toast.success('Ajouté au panier', `${product.name} · ${size.name} · ${qty} douzaine${qty > 1 ? 's' : ''}`)
       return
     }
-    addProduct(product, qty)
-    toast.success('Ajouté au panier', `${product.name} × ${qty}`)
+    if (cartFull) return
+    const added = Math.min(qty, remaining)
+    addProduct(product, added)
+    toast.success('Ajouté au panier', `${product.name} × ${added}`)
   }
 
   return (
@@ -499,17 +509,24 @@ export default function ProductPage() {
                   <FavoriteButton productId={product._id} className="btn btn-ghost btn-lg" size={20} heartSize={18} />
                 </div>
               ) : (
+                <>
                 <div className="lun-fiche-buy">
                   <div className="lun-fiche-qty">
                     <button disabled={qty <= 1} aria-label="Diminuer la quantité" style={qty <= 1 ? { opacity: 0.3, cursor: 'not-allowed' } : undefined} onClick={() => setQty(Math.max(1, qty - 1))}><Icon name="minus" size={16} /></button>
                     <span>{qty}</span>
-                    {(() => { const max = isBalloon ? maxDozens : product.stock; const atMax = qty >= max; return (
+                    {(() => { const max = isBalloon ? maxDozens : Math.max(1, remaining); const atMax = qty >= max; return (
                       <button disabled={atMax} aria-label="Augmenter la quantité" style={atMax ? { opacity: 0.3, cursor: 'not-allowed' } : undefined} onClick={() => setQty(Math.min(max, qty + 1))}><Icon name="plus" size={16} /></button>
                     ) })()}
                   </div>
-                  <button onClick={handleAdd} className="btn btn-primary btn-lg" style={{ flex: 1, minWidth: 200 }}>Ajouter au panier <Icon name="cart" size={18} color="#fff" /></button>
+                  <button onClick={handleAdd} disabled={cartFull} className="btn btn-primary btn-lg" style={{ flex: 1, minWidth: 200, ...(cartFull ? { opacity: 0.45, cursor: 'not-allowed' } : {}) }}>Ajouter au panier <Icon name="cart" size={18} color="#fff" /></button>
                   <FavoriteButton productId={product._id} className="btn btn-ghost btn-lg" size={20} heartSize={18} />
                 </div>
+                {cartFull && (
+                  <p style={{ margin: '10px 0 0', fontSize: 13, color: 'var(--muted)' }}>
+                    Vous avez déjà tout le stock disponible ({inCart}) dans votre panier.
+                  </p>
+                )}
+                </>
               )}
             </>
           )}
