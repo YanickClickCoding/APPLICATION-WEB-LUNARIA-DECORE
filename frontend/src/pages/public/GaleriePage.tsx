@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import PlanCTA from '@/components/ui/PlanCTA'
 import api from '@/services/api'
@@ -19,6 +20,9 @@ interface GalleryItem {
 export default function GaleriePage() {
   const [filter, setFilter] = useState('Toutes')
   const [lightbox, setLightbox] = useState<number | null>(null)
+  const navigate = useNavigate()
+  // Loupe : ouvre la boutique avec le nom du produit déjà recherché.
+  const searchInShop = (name: string) => navigate(`/catalogue?q=${encodeURIComponent(name)}`)
 
   // Catégories réelles → filtres de la galerie
   const { data: categories } = useQuery<Category[]>({
@@ -92,7 +96,16 @@ export default function GaleriePage() {
               <div key={`${filter}-${i}`} {...clickable(() => setLightbox(i), `Agrandir : ${item.occasion} ${item.cat}`)} className="lun-gal-item">
                 <img src={cloudinaryImg(item.src, 'card')} alt={item.cat} loading="lazy" decoding="async" />
                 <div className="lun-gal-overlay">
-                  <span className="lun-gal-zoom"><Icon name="search" size={16} color="#fff" /></span>
+                  <button
+                    type="button"
+                    className="lun-gal-zoom"
+                    title="Rechercher dans la boutique"
+                    aria-label={`Rechercher « ${item.cat} » dans la boutique`}
+                    onClick={(e) => { e.stopPropagation(); searchInShop(item.cat) }}
+                    onKeyDown={(e) => e.stopPropagation()}
+                  >
+                    <Icon name="search" size={16} color="#fff" />
+                  </button>
                   <div className="lun-gal-text">
                     {item.occasion && <span className="lun-gal-occ">{item.occasion}</span>}
                     <div className="serif lun-gal-cat">{item.cat}</div>
@@ -123,6 +136,13 @@ export default function GaleriePage() {
             <Icon name="chevl" size={20} color="#fff" />
           </button>
           <img src={cloudinaryImg(filtered[lightbox].src, 'full')} alt="" decoding="async" onClick={(e) => e.stopPropagation()} />
+          <button
+            type="button"
+            className="btn btn-sm lun-lb-shop"
+            onClick={(e) => { e.stopPropagation(); searchInShop(filtered[lightbox].cat) }}
+          >
+            <Icon name="search" size={15} color="var(--night, #2b1424)" /> Rechercher dans la boutique
+          </button>
           <button onClick={(e) => { e.stopPropagation(); setLightbox((lightbox + 1) % filtered.length) }} className="lun-lb-btn lun-lb-next">
             <Icon name="chevr" size={20} color="#fff" />
           </button>

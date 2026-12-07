@@ -20,10 +20,11 @@ const SORT_OPTIONS: { key: SortKey; label: string }[] = [
 
 export default function CataloguePage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const [search, setSearch] = useState('')
+  // ?q=… : recherche pré-remplie (ex. loupe d'une photo de la page Réalisations).
+  const [search, setSearch] = useState(() => searchParams.get('q') ?? '')
   // Valeur débouncée : la requête ne part qu'après 300 ms sans frappe, pour
   // chercher « au fur et à mesure » sans lancer une requête à chaque lettre.
-  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState(() => searchParams.get('q') ?? '')
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(search), 300)
     return () => clearTimeout(t)
@@ -43,6 +44,18 @@ export default function CataloguePage() {
     searchInputRef.current?.focus()
     const p = new URLSearchParams(searchParams)
     p.delete('focus')
+    setSearchParams(p, { replace: true })
+  }, [searchParams, setSearchParams])
+
+  // ?q=… arrivé dans l'URL alors que la page est déjà montée : on l'applique,
+  // puis on le retire (le champ de recherche reste la source de vérité).
+  useEffect(() => {
+    const q = searchParams.get('q')
+    if (q == null) return
+    setSearch(q)
+    setDebouncedSearch(q)
+    const p = new URLSearchParams(searchParams)
+    p.delete('q')
     setSearchParams(p, { replace: true })
   }, [searchParams, setSearchParams])
 

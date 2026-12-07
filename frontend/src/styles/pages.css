@@ -886,9 +886,17 @@
   align-items: center;
   justify-content: center;
   transform: scale(.8);
-  transition: transform .35s var(--ease);
+  transition: transform .35s var(--ease), background .15s;
+  cursor: pointer;
+  padding: 0;
 }
 .lun-gal-item:hover .lun-gal-zoom { transform: scale(1); }
+.lun-gal-zoom:hover, .lun-gal-zoom:focus-visible { background: rgba(255,255,255,.32); }
+.lun-gal-item:focus-within .lun-gal-overlay { opacity: 1; }
+/* Bouton « Rechercher dans la boutique » sous la photo agrandie */
+.lun-lb-shop { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+  background: #fff; color: var(--night, #2b1424); display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.lun-lb-shop:hover { transform: translateX(-50%) translateY(-1px); }
 /* Texte : léger glissement vers le haut à l'apparition */
 .lun-gal-text {
   transform: translateY(10px);
