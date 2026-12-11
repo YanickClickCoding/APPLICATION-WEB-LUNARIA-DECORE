@@ -55,10 +55,18 @@ export class PromosController {
     return this.promosService.create(data);
   }
 
+  // Actions groupées depuis la liste admin (codes cochés).
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @Post('bulk')
+  bulk(@Body() body: { ids?: unknown; action?: unknown }) {
+    return this.promosService.bulkAction(body?.ids, body?.action);
+  }
+
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   @Patch(':id')
-  update(@Param('id') id: string, @Body() data: object) {
+  update(@Param('id') id: string, @Body() data: Record<string, unknown>) {
     return this.promosService.update(id, data);
   }
 

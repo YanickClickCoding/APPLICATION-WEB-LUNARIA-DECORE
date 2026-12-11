@@ -2,11 +2,13 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import type { ClientSession } from 'mongoose';
 import { PromoCode, PromoCodeDocument } from '../common/schemas/promo.schema';
+import { parseBulkIds } from '../common/utils/bulk-ids';
 
 @Injectable()
 export class PromosService {
@@ -22,14 +24,84 @@ export class PromosService {
     return this.promoModel.create({ ...data, code: data.code?.toUpperCase() });
   }
 
-  async update(id: string, data: Partial<PromoCode>) {
-    const promo = await this.promoModel.findByIdAndUpdate(
-      id,
-      { $set: data },
-      { new: true },
+  /**
+   * Modification d'un code (formulaire admin). Seuls les champs éditables sont
+   * acceptés : le compteur d'utilisation et la liste des clients (usedCount,
+   * usedBy) ne se modifient jamais à la main. Un champ vidé (null / '') est
+   * retiré (ex. plus de date d'expiration, usages illimités).
+   */
+  async update(id: string, data: Record<string, unknown>) {
+    const EDITABLE = [
+      'code',
+      'description',
+      'type',
+      'value',
+      'minOrderAmount',
+      'maxUses',
+      'validFrom',
+      'validUntil',
+      'isActive',
+    ];
+    const $set: Record<string, unknown> = {};
+    const $unset: Record<string, ''> = {};
+    for (const k of EDITABLE) {
+      if (!(k in (data ?? {}))) continue;
+      const v = data[k];
+      if (v === null || v === '') {
+        if (k === 'code' || k === 'type' || k === 'value')
+          throw new BadRequestException(`Le champ ${k} est obligatoire.`);
+        $unset[k] = '';
+      } else
+        $set[k] =
+          k === 'code' && typeof v === 'string' ? v.trim().toUpperCase() : v;
+    }
+    if (
+      $set.type !== undefined &&
+      !['POURCENTAGE', 'MONTANT_FIXE'].includes($set.type as string)
+    )
+      throw new BadRequestException('Type de réduction invalide.');
+    if ($set.value !== undefined) {
+      const n = Number($set.value);
+      if (!Number.isFinite(n) || n <= 0)
+        throw new BadRequestException('La valeur doit être positive.');
+    }
+    try {
+      const promo = await this.promoModel.findByIdAndUpdate(
+        id,
+        {
+          ...(Object.keys($set).length ? { $set } : {}),
+          ...(Object.keys($unset).length ? { $unset } : {}),
+        },
+        { new: true, runValidators: true },
+      );
+      if (!promo) throw new NotFoundException();
+      return promo;
+    } catch (e) {
+      if ((e as { code?: number }).code === 11000)
+        throw new ConflictException('Ce code existe déjà.');
+      throw e;
+    }
+  }
+
+  /** Action groupée (sélection admin) : activer, désactiver ou supprimer. */
+  async bulkAction(rawIds: unknown, rawAction: unknown) {
+    const ids = parseBulkIds(rawIds);
+    if (rawAction === 'delete') {
+      const res = await this.promoModel.deleteMany({ _id: { $in: ids } });
+      return { action: 'delete', matched: res.deletedCount };
+    }
+    const isActive =
+      rawAction === 'activate'
+        ? true
+        : rawAction === 'deactivate'
+          ? false
+          : null;
+    if (isActive === null) throw new BadRequestException('Action inconnue.');
+    const res = await this.promoModel.updateMany(
+      { _id: { $in: ids } },
+      { $set: { isActive } },
     );
-    if (!promo) throw new NotFoundException();
-    return promo;
+    return { action: rawAction, matched: res.matchedCount };
   }
 
   async remove(id: string) {
