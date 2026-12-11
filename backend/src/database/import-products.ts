@@ -20,6 +20,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as dotenv from 'dotenv';
 import { v2 as cloudinary } from 'cloudinary';
+// .env.import (ignoré par git) : accès de PRODUCTION collés par l'admin, chargé
+// en premier pour primer sur .env (base locale de développement).
+dotenv.config({ path: path.join(__dirname, '..', '..', '.env.import') });
 dotenv.config();
 
 interface ImportProduct {
