@@ -90,6 +90,14 @@ export class ProductsController {
     return this.productsService.create(data);
   }
 
+  // Actions groupées depuis la liste admin (lignes cochées).
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @Post('bulk')
+  bulk(@Body() body: { ids?: unknown; action?: unknown }) {
+    return this.productsService.bulkAction(body?.ids, body?.action);
+  }
+
   // Recalcule le stock global (et par taille) de tous les produits ballon depuis
   // leur stockByColor — répare les totaux figés à 0 des anciens produits.
   @UseGuards(JwtAuthGuard, RolesGuard)

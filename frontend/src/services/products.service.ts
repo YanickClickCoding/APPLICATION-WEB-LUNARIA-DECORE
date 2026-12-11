@@ -1,6 +1,8 @@
 import api from './api'
 import type { Product, PaginatedResponse } from '@/types'
 
+export type BulkAction = 'available' | 'unavailable' | 'feature' | 'unfeature' | 'archive'
+
 export const productsService = {
   getAll: (params?: { category?: string; page?: number; limit?: number; search?: string; sort?: 'popular' | 'price-asc' | 'price-desc' | 'recent' }) =>
     api.get<PaginatedResponse<Product>>('/products', { params }),
@@ -43,4 +45,7 @@ export const productsService = {
   },
 
   delete: (id: string) => api.delete(`/products/${id}`),
+  /** Action groupée sur les produits cochés (admin). */
+  bulk: (ids: string[], action: BulkAction) =>
+    api.post<{ action: BulkAction; matched: number; modified: number }>('/products/bulk', { ids, action }),
 }

@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types, isValidObjectId } from 'mongoose';
 import { Product, ProductDocument } from '../common/schemas/product.schema';
@@ -247,6 +251,46 @@ export class ProductsService {
       fixed++;
     }
     return { fixed };
+  }
+
+  /**
+   * Action groupée sur plusieurs produits (sélection admin) : mise en vente /
+   * retrait, mise en avant / retrait, suppression (= archivage, comme la
+   * poubelle). Entrées non fiables : ids filtrés (ObjectId valides, max 200),
+   * action dans une liste fermée.
+   */
+  async bulkAction(rawIds: unknown, rawAction: unknown) {
+    const UPDATES: Record<string, Record<string, boolean>> = {
+      available: { isAvailable: true },
+      unavailable: { isAvailable: false },
+      feature: { isFeatured: true },
+      unfeature: { isFeatured: false },
+      archive: { isArchived: true },
+    };
+    const action = typeof rawAction === 'string' ? rawAction : '';
+    const update = UPDATES[action];
+    if (!update) throw new BadRequestException('Action inconnue.');
+    const ids = Array.isArray(rawIds)
+      ? [
+          ...new Set(
+            rawIds.filter(
+              (x): x is string => typeof x === 'string' && isValidObjectId(x),
+            ),
+          ),
+        ]
+      : [];
+    if (!ids.length)
+      throw new BadRequestException('Aucun produit sélectionné.');
+    if (ids.length > 200)
+      throw new BadRequestException('200 produits au maximum à la fois.');
+    const res = await this.productModel.updateMany(
+      {
+        _id: { $in: ids.map((id) => new Types.ObjectId(id)) },
+        isArchived: { $ne: true },
+      },
+      { $set: update },
+    );
+    return { action, matched: res.matchedCount, modified: res.modifiedCount };
   }
 
   async archive(id: string) {

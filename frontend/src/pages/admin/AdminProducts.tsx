@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import ConfirmDialog from '@/components/ui/ConfirmDialog'
-import { productsService } from '@/services/products.service'
+import { productsService, type BulkAction } from '@/services/products.service'
+import { useToastStore } from '@/stores/useToastStore'
 import api from '@/services/api'
 import { isBadImageUrl } from '@/utils/isImageUrl'
 import { useDebounce } from '@/hooks/useDebounce'
@@ -13,7 +14,10 @@ import { Champ, CheckRow, FormAlert, ReadOnly, Section, StatusPanel } from '@/co
 import { digitsOnly, grouped } from '@/utils/digits'
 import type { Category, Product } from '@/types'
 
-type ProductStatus = 'ACTIF' | 'RUPTURE' | 'BROUILLON'
+// Statut lisible : un produit disponible est EN VENTE (« EN AVANT » s'il est
+// aussi mis en avant sur l'accueil). L'ancien libellé « BROUILLON » désignait
+// à tort un produit en vente mais simplement pas mis en avant.
+type ProductStatus = 'EN AVANT' | 'EN VENTE' | 'RUPTURE' | 'MASQUÉ'
 
 type SortKey = 'recent' | 'price-asc' | 'price-desc' | 'popular'
 
@@ -29,17 +33,26 @@ const SORT_OPTIONS: { key: SortKey; label: string }[] = [
 ]
 
 function getStatus(p: Product): ProductStatus {
-  if (!p.isAvailable || p.stock <= 0) return 'RUPTURE'
-  // Produit "disponible" mais pas forcément publié/featured; on simplifie avec isFeatured.
-  if (p.isFeatured) return 'ACTIF'
-  return 'BROUILLON'
+  if (!p.isAvailable) return 'MASQUÉ'
+  if ((p.stock ?? 0) <= 0) return 'RUPTURE'
+  return p.isFeatured ? 'EN AVANT' : 'EN VENTE'
 }
 
 function statusColor(st: ProductStatus) {
-  if (st === 'ACTIF') return '#3ec47a'
+  if (st === 'EN AVANT') return 'var(--gold-deep, #b8862b)'
+  if (st === 'EN VENTE') return '#1a7a43'
   if (st === 'RUPTURE') return 'var(--coral)'
   return 'var(--muted)'
 }
+
+// Actions groupées proposées sur la sélection (libellé, action serveur, toast).
+const BULK_ACTIONS: { action: BulkAction; label: string; done: string; danger?: boolean }[] = [
+  { action: 'available', label: 'Mettre en vente', done: 'mis en vente' },
+  { action: 'unavailable', label: 'Masquer', done: 'masqué(s) de la boutique' },
+  { action: 'feature', label: 'Mettre en avant', done: 'mis en avant' },
+  { action: 'unfeature', label: 'Retirer la mise en avant', done: 'retiré(s) de la mise en avant' },
+  { action: 'archive', label: 'Supprimer', done: 'supprimé(s)', danger: true },
+]
 
 function fmtMoneyF(n: number) {
   // backend stocke price en number, on affiche FCFA
@@ -82,6 +95,11 @@ export default function AdminProducts() {
   // Arrivée depuis la recherche globale admin (?q=...) : pré-remplit le filtre texte.
   const [search, setSearch] = useState(searchParams.get('q') ?? '')
   const [toDelete, setToDelete] = useState<Product | null>(null)
+  // Sélection pour les actions groupées (ids des lignes cochées).
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [bulkBusy, setBulkBusy] = useState(false)
+  const [bulkConfirm, setBulkConfirm] = useState(false)
+  const toast = useToastStore()
   // Recherche « au fur et à mesure » : requête serveur 300 ms après la frappe.
   const debouncedSearch = useDebounce(search, 300)
 
@@ -181,6 +199,8 @@ export default function AdminProducts() {
       // Axios: res.data est déjà le payload
       const payload = res.data as any
       setProducts(payload?.data ?? [])
+      // Nouvelle page / filtre / recherche : la sélection ne vaut plus.
+      setSelected(new Set())
       setTotal(payload?.total ?? (payload?.data?.length ?? 0))
       setTotalPages(Math.max(1, payload?.totalPages ?? 1))
     } catch (e: any) {
@@ -560,6 +580,25 @@ export default function AdminProducts() {
     }
   }
 
+  const toggleOne = (id: string) =>
+    setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
+
+  const runBulk = async (action: BulkAction) => {
+    const ids = [...selected]
+    if (!ids.length) return
+    setBulkBusy(true)
+    try {
+      const { data } = await productsService.bulk(ids, action)
+      const label = BULK_ACTIONS.find((a) => a.action === action)?.done ?? 'modifié(s)'
+      toast.success(`${data.matched} produit${data.matched > 1 ? 's' : ''} ${label}`)
+      await load() // recharge la liste (et vide la sélection)
+    } catch (e: any) {
+      toast.error('Action impossible', e?.response?.data?.message ?? e?.message)
+    } finally {
+      setBulkBusy(false)
+    }
+  }
+
   // Liste affichée = page chargée filtrée par type (client).
   const visibleProducts = typeFilter
     ? products.filter((p) => (p.productType ?? 'STANDARD') === typeFilter)
@@ -671,11 +710,33 @@ export default function AdminProducts() {
         </div>
       )}
 
+      {/* Barre d'actions groupées : visible dès qu'une ligne est cochée */}
+      {selected.size > 0 && (
+        <div role="toolbar" aria-label="Actions sur la sélection"
+          style={{ position: 'sticky', top: 8, zIndex: 20, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, padding: '12px 16px', marginBottom: 12, background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-md)', boxShadow: 'var(--sh-md, 0 6px 20px rgba(43,20,36,.08))' }}>
+          <strong style={{ fontSize: 14, marginRight: 6 }}>
+            {selected.size} produit{selected.size > 1 ? 's' : ''} sélectionné{selected.size > 1 ? 's' : ''}
+          </strong>
+          {BULK_ACTIONS.map((a) => (
+            <button key={a.action} type="button" disabled={bulkBusy}
+              onClick={() => (a.danger ? setBulkConfirm(true) : runBulk(a.action))}
+              className="btn btn-ghost btn-sm"
+              style={a.danger ? { color: 'var(--coral-deep)', borderColor: 'rgba(255,45,142,.35)' } : undefined}>
+              {a.danger && <Icon name="trash" size={14} />} {a.label}
+            </button>
+          ))}
+          <button type="button" onClick={() => setSelected(new Set())} disabled={bulkBusy}
+            style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted)', fontSize: 13, fontWeight: 600 }}>
+            Annuler la sélection
+          </button>
+        </div>
+      )}
+
       <div className="lun-table" style={{ background: 'var(--paper)', border: '1px solid var(--line-2)', borderRadius: 'var(--r-lg)', overflow: 'hidden' }}>
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: '2fr 1.2fr 1fr 90px 110px 140px',
+            gridTemplateColumns: '36px 2fr 1.2fr 1fr 90px 120px 140px',
             padding: '14px 24px',
             fontSize: 11.5,
             fontWeight: 700,
@@ -685,6 +746,11 @@ export default function AdminProducts() {
             borderBottom: '1px solid var(--line-2)',
           }}
         >
+          <input type="checkbox" aria-label="Tout sélectionner sur cette page"
+            checked={visibleProducts.length > 0 && visibleProducts.every((p) => selected.has(p._id))}
+            ref={(el) => { if (el) el.indeterminate = selected.size > 0 && !visibleProducts.every((p) => selected.has(p._id)) }}
+            onChange={(e) => setSelected(e.target.checked ? new Set(visibleProducts.map((p) => p._id)) : new Set())}
+            style={{ width: 17, height: 17, accentColor: 'var(--coral)', cursor: 'pointer' }} />
           <span>Produit</span>
           <span>Catégorie</span>
           <span>Prix</span>
@@ -710,17 +776,20 @@ export default function AdminProducts() {
               ref={(el) => { rowRefs.current[p._id] = el }}
               style={{
                 display: 'grid',
-                gridTemplateColumns: '2fr 1.2fr 1fr 90px 110px 140px',
+                gridTemplateColumns: '36px 2fr 1.2fr 1fr 90px 120px 140px',
                 alignItems: 'center',
                 padding: '14px 24px',
                 borderBottom: i < visibleProducts.length - 1 ? '1px solid var(--line-2)' : 'none',
                 fontSize: 14,
                 // Mise en évidence à l'arrivée depuis le modal d'alerte de stock.
-                background: isHighlighted ? 'var(--coral-soft)' : 'transparent',
+                background: isHighlighted || selected.has(p._id) ? 'var(--coral-soft)' : 'transparent',
                 boxShadow: isHighlighted ? 'inset 3px 0 0 var(--coral)' : 'none',
                 transition: 'background .4s ease',
               }}
             >
+              <input type="checkbox" checked={selected.has(p._id)} onChange={() => toggleOne(p._id)}
+                aria-label={`Sélectionner ${p.name}`}
+                style={{ width: 17, height: 17, accentColor: 'var(--coral)', cursor: 'pointer' }} />
               <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
                 {p.images?.[0] ? (
                   <img src={p.images[0]} alt={p.name}
@@ -1006,6 +1075,16 @@ export default function AdminProducts() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={bulkConfirm}
+        title={`Supprimer ${selected.size} produit${selected.size > 1 ? 's' : ''} ?`}
+        message={`Les produits sélectionnés seront archivés et retirés de la boutique. Les commandes passées qui les contiennent restent intactes.`}
+        confirmLabel="Supprimer"
+        danger
+        onConfirm={() => { setBulkConfirm(false); runBulk('archive') }}
+        onCancel={() => setBulkConfirm(false)}
+      />
 
       <ConfirmDialog
         open={!!toDelete}
