@@ -1,0 +1,200 @@
+[
+  {
+    "name": "Guirlande ballons I LOVE YOU",
+    "shortDescription": "Lettres-ballons aluminium « I LOVE YOU » à suspendre, en doré ou en rouge.",
+    "description": "Des lettres-ballons en aluminium qui forment « I LOVE YOU », à fixer au mur ou à suspendre au-dessus du lit. Disponible en doré et en rouge.\n\nLe message d'amour qui habille une pièce en un clin d'œil, pour une Saint-Valentin, une demande ou un anniversaire de couple. Se gonfle à l'air, sans hélium.",
+    "price": 2500,
+    "categories": ["gonflage-a-l-helium-et-bouquets", "saint-valentin", "romantique", "deco-chambre"],
+    "tags": ["ballon", "guirlande", "lettres", "i love you", "saint-valentin", "aluminium"],
+    "images": ["Guirlande-ballons-I-LOVE-YOU-2.jpg", "Guirlande-ballons-I-LOVE-YOU-1.jpg"]
+  },
+  {
+    "name": "Pack ballons LOVE",
+    "shortDescription": "Bouquet prêt à poser : ballon « love », ballons rouges, confettis et cœurs.",
+    "description": "Une composition romantique clé en main à petit prix. Le pack contient :\n- 1 ballon « love »\n- 10 ballons rouges\n- 10 ballons confettis\n- 2 ballons cœurs\n- 1 ficelle\n\nTout ce qu'il faut pour une déco de couple réussie, sans rien acheter d'autre.",
+    "price": 3000,
+    "categories": ["saint-valentin", "romantique", "gonflage-a-l-helium-et-bouquets", "deco-chambre"],
+    "tags": ["pack", "ballons", "love", "saint-valentin", "kit"],
+    "images": ["Pack-ballons-LOVE.jpg"]
+  },
+  {
+    "name": "Pack déco I LOVE YOU",
+    "shortDescription": "Kit déco romantique complet : ballons, guirlande I LOVE YOU, pétales et colle.",
+    "description": "Le kit pour transformer une chambre en décor de Saint-Valentin. Il contient :\n- 10 ballons cœurs\n- 20 ballons rouges\n- 1 guirlande ballon « I LOVE YOU »\n- 1 sachet de pétales\n- 1 ficelle\n- 1 colle à ballon\n\nUne surprise complète, prête à installer.",
+    "price": 7000,
+    "categories": ["saint-valentin", "romantique", "deco-chambre", "gonflage-a-l-helium-et-bouquets"],
+    "tags": ["pack", "kit", "i love you", "ballons", "pétales", "saint-valentin"],
+    "images": ["Pack-deco-I-LOVE-YOU.jpg"]
+  },
+  {
+    "name": "Pack déco LOVE Luxe",
+    "shortDescription": "Notre kit romantique grand format : cœurs, guirlande I LOVE YOU, latex et confettis.",
+    "description": "Le kit romantique haut de gamme pour une surprise inoubliable. Il contient :\n- 12 ballons cœurs\n- 1 guirlande « I LOVE YOU »\n- 20 ballons latex rouges\n- 10 ballons confettis\n- 1 ficelle\n- 1 colle à ballon\n\nIdéal pour une Saint-Valentin, une demande en mariage ou un anniversaire de couple.",
+    "price": 8000,
+    "categories": ["saint-valentin", "romantique", "deco-chambre", "fiancailles"],
+    "tags": ["pack", "kit", "luxe", "love", "ballons", "saint-valentin"],
+    "images": ["Pack-deco-LOVE-Luxe-2.jpg", "Pack-deco-LOVE-Luxe.jpg"]
+  },
+  {
+    "name": "Guirlandes cœurs pailletés",
+    "shortDescription": "Sachet de ficelles à pampilles cœurs pailletés, à suspendre aux ballons ou au plafond.",
+    "description": "Des ficelles décoratives garnies de cœurs pailletés multicolores, livrées avec leurs attaches. À suspendre aux ballons ou au plafond pour un effet « pluie de cœurs » scintillant.\n\nVendu au sachet. Parfait pour la Saint-Valentin et les soirées à thème.",
+    "price": 1500,
+    "categories": ["saint-valentin", "deco-chambre", "romantique", "accessoires"],
+    "tags": ["guirlande", "cœurs", "paillettes", "plafond", "saint-valentin"],
+    "images": ["Guirlandes-coeurs-pailletes-kit-plafond-2.jpg", "Guirlandes-coeurs-pailletes-kit-plafond-1.jpg"]
+  },
+  {
+    "name": "Sac cadeau Saint-Valentin motifs cœurs",
+    "shortDescription": "Sac cadeau rouge à cœurs et paillettes dorées, avec poignées.",
+    "description": "Un sac cadeau rouge orné de cœurs et de paillettes dorées, avec poignées. Format moyen, idéal pour un parfum, un bijou ou des douceurs.\n\nLa touche romantique pour offrir à la Saint-Valentin ou lors d'une déclaration.",
+    "price": 100,
+    "categories": ["sac-cadeaux", "saint-valentin", "romantique"],
+    "tags": ["sac cadeau", "emballage", "cœurs", "saint-valentin"],
+    "images": ["Sac-cadeau-Saint-Valentin-motifs-coeurs.jpg"]
+  },
+  {
+    "name": "Parfum Meryam eau de parfum 30 ml",
+    "shortDescription": "Eau de parfum 30 ml en coffret, pour homme et pour femme.",
+    "description": "Une eau de parfum de 30 ml présentée dans son coffret, disponible en versions homme et femme. Un format pratique à glisser dans un sac.\n\nUne attention qui fait toujours plaisir, seule ou dans un coffret surprise.",
+    "price": 1500,
+    "categories": ["coffrets-et-surprises", "saint-valentin", "fete-des-meres", "fete-des-peres"],
+    "tags": ["parfum", "eau de parfum", "cadeau", "homme", "femme"],
+    "images": ["Parfum-Meryam-eau-de-parfum-30ml.jpg"]
+  },
+  {
+    "name": "Ballons double latex rouge (sachet de 10)",
+    "shortDescription": "10 ballons en double épaisseur de latex, rouge intense et brillant.",
+    "description": "Des ballons en double épaisseur de latex : plus résistants, plus opaques et d'un rouge intense et brillant. Existent en rond, en cœur ou avec confettis dorés.\n\nVendus par sachet de 10, pour des bouquets et des arches somptueux.",
+    "price": 1000,
+    "categories": ["gonflage-a-l-helium-et-bouquets", "saint-valentin", "romantique"],
+    "tags": ["ballons", "latex", "double latex", "rouge", "sachet"],
+    "images": ["Ballons-double-latex-rouge.jpg"]
+  },
+  {
+    "name": "Guirlande ballons Bride To Be",
+    "shortDescription": "Lettres-ballons rose gold « BRIDE TO BE » pour EVJF et fiançailles.",
+    "description": "Des lettres-ballons rose gold qui forment « BRIDE TO BE », pour un enterrement de vie de jeune fille, une bridal shower ou des fiançailles. Effet chic et festif garanti.\n\nSe gonfle à l'air et se suspend facilement.",
+    "price": 3000,
+    "categories": ["bridal-shower", "mariage", "fiancailles", "gonflage-a-l-helium-et-bouquets"],
+    "tags": ["ballon", "guirlande", "bride to be", "evjf", "rose gold"],
+    "images": ["Guirlande-ballons-Bride-To-Be.jpg", "Guirlande-ballons-Bride-To-Be-2.jpg"]
+  },
+  {
+    "name": "Set serre-tête et écharpe Happy Birthday",
+    "shortDescription": "Serre-tête et écharpe satinée « Happy Birthday » rose, pour la star du jour.",
+    "description": "Un ensemble serre-tête et écharpe satinée « Happy Birthday » en rose, pour mettre à l'honneur la personne fêtée.\n\nPhotogénique et facile à porter : la reine de la soirée, c'est elle.",
+    "price": 2500,
+    "categories": ["anniversaire", "accessoires"],
+    "tags": ["serre-tête", "écharpe", "happy birthday", "anniversaire", "rose"],
+    "images": ["Set-serre-tete-echarpe-Happy-Birthday.jpg", "Set-serre-tete-echarpe-Happy-Birthday-2.jpg"]
+  },
+  {
+    "name": "Écharpe Happy Birthday",
+    "shortDescription": "Écharpe satinée « Happy Birthday », en plusieurs couleurs.",
+    "description": "Une écharpe satinée « Happy Birthday » à porter en bandoulière pour l'anniversaire. Disponible en plusieurs couleurs : bleu, rouge, noir, rose, rose gold…\n\nL'accessoire simple qui fait de chaque photo un souvenir.",
+    "price": 1500,
+    "categories": ["anniversaire", "accessoires"],
+    "tags": ["écharpe", "happy birthday", "anniversaire", "satin"],
+    "images": ["Echarpe-Happy-Birthday-multicolore-1.jpg", "Echarpe-Happy-Birthday-multicolore-2.jpg", "Echarpe-Happy-Birthday-rose-gold-1.jpg"]
+  },
+  {
+    "name": "Tiges support pour ballons et fleurs",
+    "shortDescription": "Bâtonnets rigides pour tenir un ballon ou un petit bouquet à la verticale.",
+    "description": "Des tiges rigides pour porter un ballon ou un petit bouquet à la verticale, sans hélium. Pratiques pour créer des centres de table et des compositions qui tiennent droit.\n\nVendues par lot.",
+    "price": 500,
+    "categories": ["accessoires", "gonflage-a-l-helium-et-bouquets", "fleurs-synthetiques"],
+    "tags": ["tiges", "support", "ballons", "fleurs", "accessoire"],
+    "images": ["Tiges-support-pour-ballons-et-fleurs.jpg"]
+  },
+  {
+    "name": "Mousse florale oasis",
+    "shortDescription": "Bloc de mousse qui maintient les tiges en place dans vos compositions.",
+    "description": "Un bloc de mousse dense qui maintient tiges et fleurs en place dans vos arrangements et coffrets floraux. Se découpe à la taille voulue.\n\nLa base indispensable pour des compositions nettes et durables.",
+    "price": 1000,
+    "categories": ["fleurs-synthetiques", "accessoires"],
+    "tags": ["mousse florale", "oasis", "fleurs", "composition"],
+    "images": ["Mousse-florale-oasis-pour-compositions.jpg"]
+  },
+  {
+    "name": "Bougies d'anniversaire torsadées (6 pièces)",
+    "shortDescription": "Boîte de 6 longues bougies torsadées pour le gâteau d'anniversaire.",
+    "description": "Une boîte de 6 longues bougies torsadées, en teintes métallisées et pastel, pour un gâteau d'anniversaire élégant.\n\nElles donnent du relief au gâteau et rendent la photo du souffle des bougies encore plus belle.",
+    "price": 500,
+    "categories": ["anniversaire", "party-plates"],
+    "tags": ["bougies", "anniversaire", "gâteau", "torsadées"],
+    "images": ["Bougies-anniversaire-ondulees-6pcs-1.jpg", "Bougies-anniversaire-ondulees-6pcs-2.jpg"]
+  },
+  {
+    "name": "Cadre photo gonflable Happy Birthday",
+    "shortDescription": "Grand cadre gonflable « Happy Birthday » pour des photos de groupe joyeuses.",
+    "description": "Un grand cadre photo gonflable aux couleurs vives, avec l'inscription « Happy Birthday ». Les invités passent la tête dans le cadre pour des photos de groupe pleines de bonne humeur.\n\nLéger, réutilisable et facile à gonfler.",
+    "price": 3000,
+    "categories": ["anniversaire", "evenement"],
+    "tags": ["cadre photo", "gonflable", "happy birthday", "photobooth", "anniversaire"],
+    "images": ["Cadre-photo-gonflable-Happy-Birthday-1.jpg", "Cadre-photo-gonflable-Happy-Birthday-2.jpg"]
+  },
+  {
+    "name": "Canons à confettis",
+    "shortDescription": "Canons à confettis multicolores pour un moment fort de la fête.",
+    "description": "Des canons à confettis qui projettent une pluie de confettis multicolores. Parfaits pour l'entrée des mariés, l'arrivée d'un gâteau ou une révélation.\n\nSimples à utiliser : on tourne, et la fête éclate.",
+    "price": 1500,
+    "categories": ["anniversaire", "mariage", "evenement", "baby-shower"],
+    "tags": ["confettis", "canon", "fête", "mariage", "anniversaire"],
+    "images": ["Canons-a-confettis-1.jpg"]
+  },
+  {
+    "name": "Langues de belle-mère (lot)",
+    "shortDescription": "Lot de sifflets langues de belle-mère colorés pour animer la fête.",
+    "description": "Un lot de langues de belle-mère aux couleurs vives, qui se déroulent en sifflant. Les enfants les adorent, les grands aussi.\n\nL'accessoire classique pour mettre de l'ambiance à un anniversaire.",
+    "price": 500,
+    "categories": ["anniversaire", "accessoires"],
+    "tags": ["langues de belle-mère", "sifflets", "anniversaire", "enfants"],
+    "images": ["Langues-de-belle-mere-sifflets-1.jpg", "Langues-de-belle-mere-sifflets-2.jpg", "Langues-de-belle-mere-sifflets-3.jpg"]
+  },
+  {
+    "name": "Lunettes de fête Happy Birthday",
+    "shortDescription": "Lunettes rigolotes « Happy Birthday » pour des photos de fête.",
+    "description": "Des lunettes de fête colorées avec l'inscription « Happy Birthday », pour petits et grands.\n\nDe quoi faire sourire tout le monde sur les photos d'anniversaire.",
+    "price": 1000,
+    "categories": ["anniversaire", "accessoires"],
+    "tags": ["lunettes", "happy birthday", "anniversaire", "photo"],
+    "images": ["Lunettes-de-fete-Happy-Birthday-1.jpg", "Lunettes-de-fete-Happy-Birthday-2.jpg"]
+  },
+  {
+    "name": "Présentoir à cupcakes 3 étages",
+    "shortDescription": "Présentoir en carton 3 étages pour cupcakes et mignardises.",
+    "description": "Un présentoir à 3 étages pour mettre en valeur cupcakes, mignardises et petits gâteaux sur la table du buffet.\n\nSe monte en quelques secondes et donne tout de suite un air de fête.",
+    "price": 4000,
+    "categories": ["party-plates", "anniversaire", "baby-shower", "evenement"],
+    "tags": ["présentoir", "cupcakes", "buffet", "gâteau"],
+    "images": ["Presentoir-a-cupcakes-3-etages.jpg"]
+  },
+  {
+    "name": "Présentoir à gâteau festonné",
+    "shortDescription": "Plateau à gâteau à bord festonné, en plusieurs couleurs.",
+    "description": "Un plateau à gâteau au bord festonné doré, pour présenter le gâteau d'anniversaire ou de mariage. Disponible en rose, bleu, chocolat et blanc.\n\nUne présentation soignée en un geste.",
+    "price": 3000,
+    "categories": ["party-plates", "anniversaire", "mariage", "evenement"],
+    "tags": ["présentoir", "gâteau", "plateau", "buffet"],
+    "images": ["Presentoir-a-gateau-festonne-1.jpg"]
+  },
+  {
+    "name": "Rouleaux de ruban satin",
+    "shortDescription": "Ruban satiné en rouleau, nombreuses couleurs, pour emballages et déco.",
+    "description": "Des rouleaux de ruban satiné dans de nombreuses couleurs, pour fermer un paquet cadeau, nouer un bouquet ou décorer une table.\n\nLa finition élégante de tous vos emballages.",
+    "price": 500,
+    "categories": ["sac-cadeaux", "accessoires"],
+    "tags": ["ruban", "satin", "emballage", "cadeau"],
+    "images": ["Rouleaux-de-ruban-satin-1.jpg"]
+  },
+  {
+    "name": "Vaisselle jetable Happy Birthday",
+    "shortDescription": "Set assiettes, gobelets et serviettes « Happy Birthday » assortis.",
+    "description": "Un set de vaisselle jetable assortie aux couleurs « Happy Birthday » : assiettes, gobelets et serviettes.\n\nUne table d'anniversaire joyeuse et coordonnée, sans vaisselle à laver après la fête.",
+    "price": 3000,
+    "categories": ["party-plates", "anniversaire"],
+    "tags": ["vaisselle", "assiettes", "gobelets", "happy birthday", "anniversaire"],
+    "images": ["Vaisselle-jetable-Happy-Birthday-1.jpg", "Vaisselle-jetable-Happy-Birthday-2.jpg"]
+  }
+]

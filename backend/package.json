@@ -26,6 +26,7 @@
     "seed:zones": "ts-node -r tsconfig-paths/register src/database/seed-delivery-zones.ts",
     "seed:products": "ts-node -r tsconfig-paths/register src/database/seed-products.ts",
     "seed:content": "ts-node -r tsconfig-paths/register src/database/seed-content.ts",
+    "import:products": "ts-node -r tsconfig-paths/register src/database/import-products.ts",
     "promote:admin": "ts-node -r tsconfig-paths/register src/database/promote-admin.ts",
     "backfill:profit": "ts-node -r tsconfig-paths/register src/database/backfill-profit.ts"
   },
