@@ -319,7 +319,7 @@ export default function AdminProducts() {
       images: (p.images ?? []).join('\n'),
       productType: (p.productType as 'STANDARD' | 'BALLOON') ?? 'STANDARD',
       balloonColors: p.balloonColors ?? [],
-      balloonSizes: (p.balloonSizes ?? []).map((s) => ({ name: s.name, price: s.price, stock: s.stock, description: s.description ?? '', stockByColor: { ...(s.stockByColor ?? {}) }, packPrice: s.packPrice ?? 0, packSize: s.packSize ?? 0 })),
+      balloonSizes: (p.balloonSizes ?? []).map((s) => ({ name: s.name, price: s.price, stock: s.stock, description: s.description ?? '', stockByColor: { ...(s.stockByColor ?? {}) }, packPrice: s.packPrice ?? 0, packSize: s.packSize ?? 0, packs: (s.packs ?? []).map((p) => ({ price: p.price, count: p.count, colors: { ...p.colors } })) })),
     }
     setForm(initial)
     // Empreinte de l'état d'origine : « Enregistrer » reste grisé tant que le
@@ -388,6 +388,8 @@ export default function AdminProducts() {
                   // Achat par paquet → coût d'une douzaine (bénéfice par taille).
                   packPrice: Math.max(0, Math.trunc(Number(s.packPrice) || 0)),
                   packSize: Math.max(0, Math.trunc(Number(s.packSize) || 0)),
+                  // Paquets achetés (le serveur recalcule les totaux).
+                  packs: (s.packs ?? []).map((p) => ({ price: p.price, count: p.count, colors: { ...p.colors } })),
                 }
               })
           })()

@@ -46,6 +46,20 @@ export class Product {
         // internes, jamais exposées au client (cf. PUBLIC_EXCLUDE).
         packPrice: { type: Number, default: 0 },
         packSize: { type: Number, default: 0 },
+        // Paquets achetés pour cette taille : prix payé, nombre de ballons et
+        // répartition par couleur (1 couleur, ou plusieurs pour un paquet
+        // assorti). packPrice / packSize = leurs totaux (coût moyen pondéré).
+        packs: {
+          type: [
+            {
+              _id: false,
+              price: { type: Number, default: 0 },
+              count: { type: Number, default: 0 },
+              colors: { type: Object, default: {} },
+            },
+          ],
+          default: [],
+        },
       },
     ],
     default: [],
@@ -58,6 +72,7 @@ export class Product {
     stockByColor?: Record<string, number>;
     packPrice?: number;
     packSize?: number;
+    packs?: { price: number; count: number; colors: Record<string, number> }[];
   }[];
   // Catégorie principale (rétrocompat) + appartenance à plusieurs familles
   @Prop({ type: Types.ObjectId, ref: 'Category' }) category: Types.ObjectId;

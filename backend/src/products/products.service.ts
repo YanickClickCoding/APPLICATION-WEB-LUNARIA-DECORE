@@ -25,7 +25,7 @@ interface ProductFilter {
 // marge à n'importe quel visiteur — et à la concurrence. Les routes admin, qui
 // n'appliquent pas ce filtre, continuent de le voir.
 export const PUBLIC_EXCLUDE =
-  '-costPrice -balloonSizes.packPrice -balloonSizes.packSize';
+  '-costPrice -balloonSizes.packPrice -balloonSizes.packSize -balloonSizes.packs';
 
 const SORT_MAP: Record<SortKey, Record<string, 1 | -1>> = {
   popular: { isFeatured: -1, 'ratings.average': -1, createdAt: -1 },
@@ -205,12 +205,29 @@ export class ProductsService {
       );
       globalTotal += sizeTotal;
       const nonNeg = (v: unknown) => Math.max(0, Math.trunc(Number(v)) || 0);
-      return {
-        ...s,
-        stock: sizeTotal,
-        packPrice: nonNeg(s.packPrice),
-        packSize: nonNeg(s.packSize),
-      };
+      // Paquets achetés : répartition par couleur nettoyée, nombre de ballons
+      // = somme de la répartition (jamais un total incohérent).
+      const packs = (Array.isArray(s.packs) ? s.packs : [])
+        .slice(0, 500)
+        .map((p) => {
+          const colors: Record<string, number> = {};
+          for (const [c, n] of Object.entries(p?.colors ?? {})) {
+            const v = nonNeg(n);
+            if (v > 0 && typeof c === 'string' && c.length <= 60) colors[c] = v;
+          }
+          const count = Object.values(colors).reduce((a, b) => a + b, 0);
+          return { price: nonNeg(p?.price), count, colors };
+        })
+        .filter((p) => p.count > 0);
+      // Avec des paquets, le coût d'achat est leur total (moyenne pondérée) ;
+      // sinon on garde l'ancienne saisie unique prix / nombre.
+      const packPrice = packs.length
+        ? packs.reduce((a, p) => a + p.price, 0)
+        : nonNeg(s.packPrice);
+      const packSize = packs.length
+        ? packs.reduce((a, p) => a + p.count, 0)
+        : nonNeg(s.packSize);
+      return { ...s, stock: sizeTotal, packs, packPrice, packSize };
     });
     return { ...data, balloonSizes: sizes, stock: globalTotal };
   }
