@@ -461,7 +461,7 @@ export default function ProductPage() {
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: 14, fontWeight: 500 }}>{color}</div>
                           <div style={{ fontSize: 11.5, color: soldOut ? 'var(--coral)' : 'var(--muted)' }}>
-                            {soldOut ? 'Épuisée' : `${Math.floor(colorStock / 12)} dz dispo`}
+                            {soldOut ? 'Épuisée' : colorStock < 12 ? `${colorStock} ballon${colorStock > 1 ? 's' : ''} dispo` : `${Math.floor(colorStock / 12)} dz dispo`}
                           </div>
                         </div>
                         {/* Contrôles alignés, tous à la même hauteur : −12 · [− val +] · +12 */}

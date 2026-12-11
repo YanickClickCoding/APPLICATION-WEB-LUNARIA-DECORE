@@ -867,7 +867,7 @@ export default function AdminProducts() {
                         <BalloonColorsEditor value={form.balloonColors} onChange={(colors) => setForm((f) => ({ ...f, balloonColors: colors }))} />
                       </Champ>
                       <Champ label="Tailles" aide="prix par douzaine · stock par couleur" wide>
-                        <p className="pf-hint">Le prix dépend de la taille. Le stock se saisit en douzaines, par couleur (1 douzaine = 12 ballons).</p>
+                        <p className="pf-hint">Le prix dépend de la taille (vendu à la douzaine = 12 ballons). Le stock se saisit en ballons, par couleur.</p>
                         <BalloonSizesEditor colors={form.balloonColors} value={form.balloonSizes} onChange={(sizes) => setForm((f) => ({ ...f, balloonSizes: sizes }))} />
                       </Champ>
                     </>

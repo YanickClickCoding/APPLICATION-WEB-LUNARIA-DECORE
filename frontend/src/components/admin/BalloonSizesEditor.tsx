@@ -48,12 +48,12 @@ export default function BalloonSizesEditor({ value, onChange, colors }: Props) {
   const remove = (i: number) => onChange(value.filter((_, idx) => idx !== i))
   const add = () => onChange([...value, { name: '', price: 0, stock: 0, description: '', stockByColor: {}, packPrice: 0, packSize: 0 }])
 
-  // Met à jour le stock (douzaines → ballons) d'une couleur pour une taille, et
-  // recalcule le stock total de la taille.
-  const setColorStock = (i: number, color: string, dozens: number) => {
+  // Met à jour le stock d'une couleur (EN BALLONS : un paquet = 100 ballons
+  // d'une même couleur, pas un multiple de 12) et recalcule le total de la taille.
+  const setColorStock = (i: number, color: string, balloonsCount: number) => {
     const size = value[i]
     const sbc = { ...(size.stockByColor ?? {}) }
-    sbc[color] = Math.max(0, Math.trunc(dozens || 0)) * 12
+    sbc[color] = Math.max(0, Math.trunc(balloonsCount || 0))
     const total = Object.values(sbc).reduce((a, b) => a + (Number(b) || 0), 0)
     update(i, { stockByColor: sbc, stock: total })
   }
@@ -130,27 +130,42 @@ export default function BalloonSizesEditor({ value, onChange, colors }: Props) {
               </div>
             </div>
 
-            {/* Stock PAR COULEUR (en douzaines) */}
+            {/* Stock PAR COULEUR, en BALLONS restants (un paquet = une couleur) */}
             {colors.length > 0 && (
               <div>
                 <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.04em', marginBottom: 8 }}>
-                  Stock par couleur (douzaines) — total : {totalDozens} douzaine{totalDozens > 1 ? 's' : ''}
+                  Ballons restants par couleur — total : {balloons.toLocaleString('fr-FR')} ballon{balloons > 1 ? 's' : ''} · {totalDozens} douzaine{totalDozens > 1 ? 's' : ''} vendable{totalDozens > 1 ? 's' : ''}
                 </div>
                 <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: '0 0 8px', lineHeight: 1.5 }}>
-                  Tout ce que vous avez en réserve pour cette taille, tous paquets confondus.
-                  {balloons > 0 && <> Soit {balloons.toLocaleString('fr-FR')} ballons{packs != null && <> (environ {Math.round(packs * 10) / 10 === Math.round(packs) ? Math.round(packs) : (Math.round(packs * 10) / 10).toLocaleString('fr-FR')} paquet{packs > 1 ? 's' : ''} de {s.packSize})</>}.</>}
+                  Un paquet = une seule couleur. Saisissez les ballons de chaque couleur{(Number(s.packSize) || 0) > 0 && <> (ex. 3 paquets vert, jaune, rouge = {s.packSize} dans chaque couleur)</>}. Chaque douzaine vendue retire les ballons choisis par le client.
+                  {packs != null && balloons > 0 && <> Valeur du stock : environ {fmtF(Math.round(packs * (Number(s.packPrice) || 0)))}.</>}
                 </p>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8 }}>
-                  {colors.map((color) => (
-                    <label key={color} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 500 }}>
-                      <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{color}</span>
-                      <input type="number" min={0} inputMode="numeric"
-                        value={(Number(sbc[color]) || 0) === 0 ? '' : Math.floor((Number(sbc[color]) || 0) / 12)}
-                        placeholder="0"
-                        onChange={(e) => setColorStock(i, color, e.target.value === '' ? 0 : Number(e.target.value))}
-                        className="field" style={{ width: 70, textAlign: 'center' }} />
-                    </label>
-                  ))}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 10 }}>
+                  {colors.map((color) => {
+                    const n = Number(sbc[color]) || 0
+                    const pk = Number(s.packSize) || 0
+                    return (
+                      <div key={color} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 500 }}>
+                          <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{color}</span>
+                          <input type="number" min={0} inputMode="numeric" aria-label={`Ballons ${color} restants`}
+                            value={n === 0 ? '' : n}
+                            placeholder="0"
+                            onChange={(e) => setColorStock(i, color, e.target.value === '' ? 0 : Number(e.target.value))}
+                            className="field" style={{ width: 84, textAlign: 'center' }} />
+                        </label>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, fontSize: 11.5, color: 'var(--muted-2)' }}>
+                          <span>{n > 0 ? `${Math.floor(n / 12)} dz${n % 12 ? ` + ${n % 12}` : ''}` : 'épuisé'}</span>
+                          {pk > 0 && (
+                            <button type="button" onClick={() => setColorStock(i, color, n + pk)}
+                              style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--coral-deep)', fontWeight: 600, fontSize: 11.5 }}>
+                              + 1 paquet
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
                 </div>
               </div>
             )}
