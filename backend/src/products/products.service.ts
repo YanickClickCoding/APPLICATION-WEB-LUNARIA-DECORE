@@ -48,8 +48,8 @@ export class ProductsService {
 
   /**
    * @param isAdmin true depuis les routes admin : conserve `costPrice` dans la
-   * réponse et lève le filtre « disponible/non archivé » (l'admin doit voir et
-   * pouvoir rééditer ses produits masqués de la boutique).
+   * réponse et lève le filtre « disponible » (l'admin doit voir et pouvoir
+   * rééditer ses produits en rupture). Les archivés restent exclus.
    */
   async findAll(filter: ProductFilter = {}, isAdmin = false) {
     const { category, search, minPrice, maxPrice, sort = 'popular' } = filter;
@@ -58,10 +58,13 @@ export class ProductsService {
     // Le front pagine à partir de 0 ; on ramène tout à une base 1 côté skip.
     const page = Math.max(1, Number(filter.page) || 1);
     const limit = Math.min(100, Math.max(1, Number(filter.limit) || 12));
-    // La boutique ne montre que les produits en vente ; l'admin doit aussi voir
-    // les indisponibles (rupture) et les archivés pour les gérer.
+    // La boutique ne montre que les produits en vente ; l'admin voit aussi les
+    // indisponibles (rupture) pour les gérer. Les produits ARCHIVÉS (= supprimés
+    // via la poubelle) sont exclus partout : avant, l'admin les voyait encore,
+    // si bien que la suppression semblait ne rien faire. Ils restent en base
+    // pour l'historique des commandes.
     const query: Record<string, unknown> = isAdmin
-      ? {}
+      ? { isArchived: { $ne: true } }
       : { isArchived: false, isAvailable: true };
 
     if (category) {
