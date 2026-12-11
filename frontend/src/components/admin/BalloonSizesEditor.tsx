@@ -9,7 +9,22 @@ export interface BalloonSizeLine {
   description?: string
   /** Stock par couleur (en ballons) : { Or: 36, Bleu: 120 }. Source de vérité. */
   stockByColor?: Record<string, number>
+  /** Prix d'achat du paquet (FCFA) — la boutique achète par paquet. */
+  packPrice?: number
+  /** Nombre de ballons dans ce paquet. */
+  packSize?: number
 }
+
+/** Coût d'UNE douzaine : prix du paquet ÷ ballons du paquet × 12 (null si inconnu). */
+export function dozenCost(s: Pick<BalloonSizeLine, 'packPrice' | 'packSize'>): number | null {
+  const price = Number(s.packPrice) || 0
+  const count = Number(s.packSize) || 0
+  if (price <= 0 || count <= 0) return null
+  return Math.round((price / count) * 12)
+}
+
+const fmtF = (n: number) => n.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0') + '\u00a0F'
+const intOrZero = (v: string) => (v === '' ? 0 : Math.max(0, Math.trunc(Number(v) || 0)))
 
 interface Props {
   value: BalloonSizeLine[]
@@ -28,7 +43,7 @@ export default function BalloonSizesEditor({ value, onChange, colors }: Props) {
   const update = (i: number, patch: Partial<BalloonSizeLine>) =>
     onChange(value.map((s, idx) => (idx === i ? { ...s, ...patch } : s)))
   const remove = (i: number) => onChange(value.filter((_, idx) => idx !== i))
-  const add = () => onChange([...value, { name: '', price: 0, stock: 0, description: '', stockByColor: {} }])
+  const add = () => onChange([...value, { name: '', price: 0, stock: 0, description: '', stockByColor: {}, packPrice: 0, packSize: 0 }])
 
   // Met à jour le stock (douzaines → ballons) d'une couleur pour une taille, et
   // recalcule le stock total de la taille.
@@ -54,6 +69,9 @@ export default function BalloonSizesEditor({ value, onChange, colors }: Props) {
       {value.map((s, i) => {
         const sbc = s.stockByColor ?? {}
         const totalDozens = Math.floor((s.stock ?? 0) / 12)
+        const cost = dozenCost(s)
+        const sell = Number(s.price) || 0
+        const marge = cost != null && sell > 0 ? sell - cost : null
         return (
           <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, border: '1px solid var(--line-2)', borderRadius: 'var(--r-md)', background: 'var(--ivory)' }}>
             {/* Ligne 1 : nom + prix + suppression */}
@@ -70,6 +88,26 @@ export default function BalloonSizesEditor({ value, onChange, colors }: Props) {
             {/* Description propre à la taille */}
             <input value={s.description ?? ''} onChange={(e) => update(i, { description: e.target.value })} className="field"
               placeholder="Description de cette taille (optionnel) — ex. Ø 80 cm, effet waouh" style={{ fontSize: 13 }} />
+
+            {/* Achat PAR PAQUET → coût et bénéfice d'une douzaine */}
+            <div>
+              <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.04em', marginBottom: 8 }}>
+                Achat (jamais affiché au client)
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 8 }}>
+                <input type="number" min={0} inputMode="numeric" className="field" aria-label="Prix du paquet"
+                  value={(s.packPrice ?? 0) === 0 ? '' : s.packPrice} placeholder="Prix du paquet (ex. 1200)"
+                  onChange={(e) => update(i, { packPrice: intOrZero(e.target.value) })} />
+                <input type="number" min={0} inputMode="numeric" className="field" aria-label="Ballons par paquet"
+                  value={(s.packSize ?? 0) === 0 ? '' : s.packSize} placeholder="Ballons par paquet (ex. 100)"
+                  onChange={(e) => update(i, { packSize: intOrZero(e.target.value) })} />
+              </div>
+              <div style={{ fontSize: 12.5, marginTop: 6, color: marge != null && marge < 0 ? 'var(--coral-deep)' : 'var(--muted)' }}>
+                {cost == null
+                  ? 'Renseignez le prix et le nombre de ballons du paquet pour calculer le bénéfice.'
+                  : <>Coût : <strong>{fmtF(cost)}</strong> / douzaine{marge != null && <> · {marge < 0 ? 'Perte' : 'Bénéfice'} : <strong>{fmtF(Math.abs(marge))}</strong> / douzaine</>}</>}
+              </div>
+            </div>
 
             {/* Stock PAR COULEUR (en douzaines) */}
             {colors.length > 0 && (

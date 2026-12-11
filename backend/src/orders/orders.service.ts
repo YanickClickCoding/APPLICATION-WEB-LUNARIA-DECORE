@@ -109,9 +109,16 @@ export class OrdersService {
       price: number;
       stock: number;
       stockByColor?: Record<string, number>;
+      packPrice?: number;
+      packSize?: number;
     }[],
     quantity: number,
-  ): { price: number; size: string; cleaned: Record<string, number> } {
+  ): {
+    price: number;
+    size: string;
+    cleaned: Record<string, number>;
+    dozenCost: number | null;
+  } {
     const size = sizes.find((s) => s.name === sizeName);
     if (!size)
       throw new BadRequestException('Veuillez choisir une taille de ballon.');
@@ -146,7 +153,25 @@ export class OrdersService {
       throw new BadRequestException(
         `La répartition doit totaliser ${expected} ballon(s) (${quantity} douzaine(s)).`,
       );
-    return { price: Number(size.price) || 0, size: size.name, cleaned };
+    return {
+      price: Number(size.price) || 0,
+      size: size.name,
+      cleaned,
+      dozenCost: OrdersService.dozenCost(size),
+    };
+  }
+
+  /**
+   * Coût d'achat d'UNE douzaine d'une taille de ballon : la boutique achète
+   * par paquet (ex. 100 ballons pour 1 200 F) et revend à la douzaine, donc
+   * coût = prix du paquet / ballons du paquet × 12 (arrondi au franc).
+   * null si le paquet n'est pas renseigné (coût inconnu).
+   */
+  static dozenCost(size: { packPrice?: number; packSize?: number }) {
+    const price = Number(size.packPrice) || 0;
+    const count = Number(size.packSize) || 0;
+    if (price <= 0 || count <= 0) return null;
+    return Math.round((price / count) * OrdersService.BALLOONS_PER_DOZEN);
   }
 
   /** Quantités de ballons d'un article, par couleur (> 0 uniquement). */
@@ -422,6 +447,9 @@ export class OrdersService {
           let price = p.price;
           let balloonSize: string | undefined;
           let balloonBreakdown: Record<string, number> | undefined;
+          // Coût unitaire figé : prix d'achat du produit, ou pour un ballon le
+          // coût d'une douzaine de la taille vendue (achat par paquet).
+          let costPrice = Number(p.costPrice) || 0;
           if (p.productType === 'BALLOON') {
             const r = this.resolveBalloon(
               item.balloonSize,
@@ -433,6 +461,9 @@ export class OrdersService {
             price = r.price;
             balloonSize = r.size;
             balloonBreakdown = r.cleaned;
+            // Paquet non renseigné : on garde l'ancien prix d'achat global
+            // (produits créés avant l'achat par paquet).
+            if (r.dozenCost != null) costPrice = r.dozenCost;
           } else if ((Number(p.stock) || 0) < quantity) {
             // Message clair avant la réservation (qui re-vérifie à l'écriture).
             const left = Math.max(0, Number(p.stock) || 0);
@@ -447,7 +478,7 @@ export class OrdersService {
             name: p.name,
             price,
             // Coût d'achat FIGÉ au moment de la vente (cf. order.schema.ts).
-            costPrice: Number(p.costPrice) || 0,
+            costPrice,
             quantity,
             image: p.images?.[0],
             selectedOptions: item.selectedOptions ?? [],

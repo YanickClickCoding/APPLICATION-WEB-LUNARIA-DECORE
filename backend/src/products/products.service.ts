@@ -20,7 +20,8 @@ interface ProductFilter {
 // `costPrice` est une donnée commerciale interne : le diffuser révélerait la
 // marge à n'importe quel visiteur — et à la concurrence. Les routes admin, qui
 // n'appliquent pas ce filtre, continuent de le voir.
-const PUBLIC_EXCLUDE = '-costPrice';
+export const PUBLIC_EXCLUDE =
+  '-costPrice -balloonSizes.packPrice -balloonSizes.packSize';
 
 const SORT_MAP: Record<SortKey, Record<string, 1 | -1>> = {
   popular: { isFeatured: -1, 'ratings.average': -1, createdAt: -1 },
@@ -199,7 +200,13 @@ export class ProductsService {
         0,
       );
       globalTotal += sizeTotal;
-      return { ...s, stock: sizeTotal };
+      const nonNeg = (v: unknown) => Math.max(0, Math.trunc(Number(v)) || 0);
+      return {
+        ...s,
+        stock: sizeTotal,
+        packPrice: nonNeg(s.packPrice),
+        packSize: nonNeg(s.packSize),
+      };
     });
     return { ...data, balloonSizes: sizes, stock: globalTotal };
   }

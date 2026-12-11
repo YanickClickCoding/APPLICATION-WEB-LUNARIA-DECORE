@@ -41,6 +41,11 @@ export class Product {
         stock: { type: Number, default: 0 },
         description: String,
         stockByColor: { type: Object, default: {} },
+        // Achat PAR PAQUET (ex. 100 ballons pour 1 200 F), revente à la
+        // douzaine : coût d'une douzaine = packPrice / packSize × 12. Données
+        // internes, jamais exposées au client (cf. PUBLIC_EXCLUDE).
+        packPrice: { type: Number, default: 0 },
+        packSize: { type: Number, default: 0 },
       },
     ],
     default: [],
@@ -51,6 +56,8 @@ export class Product {
     stock: number;
     description?: string;
     stockByColor?: Record<string, number>;
+    packPrice?: number;
+    packSize?: number;
   }[];
   // Catégorie principale (rétrocompat) + appartenance à plusieurs familles
   @Prop({ type: Types.ObjectId, ref: 'Category' }) category: Types.ObjectId;

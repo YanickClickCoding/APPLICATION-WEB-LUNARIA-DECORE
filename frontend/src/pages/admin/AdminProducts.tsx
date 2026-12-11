@@ -8,7 +8,7 @@ import { isBadImageUrl } from '@/utils/isImageUrl'
 import { useDebounce } from '@/hooks/useDebounce'
 import Pagination from '@/components/admin/Pagination'
 import BalloonColorsEditor from '@/components/admin/BalloonColorsEditor'
-import BalloonSizesEditor, { type BalloonSizeLine } from '@/components/admin/BalloonSizesEditor'
+import BalloonSizesEditor, { dozenCost, type BalloonSizeLine } from '@/components/admin/BalloonSizesEditor'
 import { Champ, CheckRow, FormAlert, ReadOnly, Section, StatusPanel } from '@/components/admin/FormKit'
 import { digitsOnly, grouped } from '@/utils/digits'
 import type { Category, Product } from '@/types'
@@ -299,7 +299,7 @@ export default function AdminProducts() {
       images: (p.images ?? []).join('\n'),
       productType: (p.productType as 'STANDARD' | 'BALLOON') ?? 'STANDARD',
       balloonColors: p.balloonColors ?? [],
-      balloonSizes: (p.balloonSizes ?? []).map((s) => ({ name: s.name, price: s.price, stock: s.stock, description: s.description ?? '', stockByColor: { ...(s.stockByColor ?? {}) } })),
+      balloonSizes: (p.balloonSizes ?? []).map((s) => ({ name: s.name, price: s.price, stock: s.stock, description: s.description ?? '', stockByColor: { ...(s.stockByColor ?? {}) }, packPrice: s.packPrice ?? 0, packSize: s.packSize ?? 0 })),
     }
     setForm(initial)
     // Empreinte de l'état d'origine : « Enregistrer » reste grisé tant que le
@@ -365,6 +365,9 @@ export default function AdminProducts() {
                   stock: total,
                   description: (s.description ?? '').trim(),
                   stockByColor: sbc,
+                  // Achat par paquet → coût d'une douzaine (bénéfice par taille).
+                  packPrice: Math.max(0, Math.trunc(Number(s.packPrice) || 0)),
+                  packSize: Math.max(0, Math.trunc(Number(s.packSize) || 0)),
                 }
               })
           })()
@@ -476,6 +479,16 @@ export default function AdminProducts() {
       if (sizes.length) {
         const dz = Math.floor(balloonStock / 12)
         rows.push({ label: 'Disponibilité', value: balloonStock > 0 ? `En stock · ${dz} douzaine${dz > 1 ? 's' : ''}` : 'Rupture de stock', tone: balloonStock > 0 ? undefined : 'warn' })
+      }
+      // Marge par douzaine, taille par taille (achat par paquet).
+      for (const s of sizes) {
+        const cost = dozenCost(s)
+        const sell = Number(s.price) || 0
+        if (cost == null || sell <= 0) continue
+        const marge = sell - cost
+        rows.push(marge < 0
+          ? { label: `Marge ${s.name.trim()} (vous seul)`, value: `vente à perte de ${fmtMoneyF(-marge)} par douzaine`, tone: 'warn', total: true }
+          : { label: `Marge ${s.name.trim()} (vous seul)`, value: `${fmtMoneyF(marge)} par douzaine · ${Math.round((marge / sell) * 100)} %`, tone: 'good', total: true })
       }
       return { rows }
     }
@@ -837,9 +850,13 @@ export default function AdminProducts() {
                   )}
                   {/* Prix d'achat : un produit détaillé a aussi un coût. Jamais
                       visible côté client (le backend l'exclut des routes publiques). */}
-                  <Champ id="pf-cost" label="Prix d’achat" aide="jamais affiché au client" wide={isBalloon}>
-                    <input id="pf-cost" className="field" inputMode="numeric" value={grouped(form.costPrice)} onChange={(e) => setForm((f) => ({ ...f, costPrice: digitsOnly(e.target.value) }))} placeholder="Vide si inconnu" />
-                  </Champ>
+                  {/* Ballons : le prix d'achat se saisit PAR TAILLE (paquet acheté),
+                      dans l'éditeur des tailles ci-dessous. */}
+                  {!isBalloon && (
+                    <Champ id="pf-cost" label="Prix d’achat" aide="jamais affiché au client">
+                      <input id="pf-cost" className="field" inputMode="numeric" value={grouped(form.costPrice)} onChange={(e) => setForm((f) => ({ ...f, costPrice: digitsOnly(e.target.value) }))} placeholder="Vide si inconnu" />
+                    </Champ>
+                  )}
 
                   {isBalloon && (
                     <>

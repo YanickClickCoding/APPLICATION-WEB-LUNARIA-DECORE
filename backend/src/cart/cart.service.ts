@@ -9,6 +9,7 @@ import {
   DecorationServiceDocument,
 } from '../common/schemas/decoration-service.schema';
 import { CartItemDto } from './dto/cart-item.dto';
+import { PUBLIC_EXCLUDE } from '../products/products.service';
 import { UsersService } from '../users/users.service';
 import { MailService } from '../mail/mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -41,7 +42,7 @@ export class CartService {
   async getCart(userId: string) {
     let cart = await this.cartModel
       .findOne({ user: userId })
-      .populate('items.product')
+      .populate({ path: 'items.product', select: PUBLIC_EXCLUDE })
       .populate('items.service');
 
     if (!cart) {
@@ -158,7 +159,7 @@ export class CartService {
         abandonedNotifiedAt: null,
         updatedAt: { $lte: oneHourAgo, $gte: cutoff },
       })
-      .populate('items.product')
+      .populate({ path: 'items.product', select: PUBLIC_EXCLUDE })
       .populate('items.service')
       .limit(100); // garde-fou : on traite par lots
 
