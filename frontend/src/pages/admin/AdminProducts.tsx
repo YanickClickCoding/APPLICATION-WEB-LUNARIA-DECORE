@@ -853,7 +853,7 @@ export default function AdminProducts() {
                   {/* Ballons : le prix d'achat se saisit PAR TAILLE (paquet acheté),
                       dans l'éditeur des tailles ci-dessous. */}
                   {!isBalloon && (
-                    <Champ id="pf-cost" label="Prix d’achat" aide="jamais affiché au client">
+                    <Champ id="pf-cost" label="Prix d’achat">
                       <input id="pf-cost" className="field" inputMode="numeric" value={grouped(form.costPrice)} onChange={(e) => setForm((f) => ({ ...f, costPrice: digitsOnly(e.target.value) }))} placeholder="Vide si inconnu" />
                     </Champ>
                   )}

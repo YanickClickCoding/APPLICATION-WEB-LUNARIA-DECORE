@@ -24,6 +24,9 @@ export function dozenCost(s: Pick<BalloonSizeLine, 'packPrice' | 'packSize'>): n
 }
 
 const fmtF = (n: number) => n.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0') + '\u00a0F'
+// Petit libellé visible au-dessus d'un champ (le placeholder disparaît dès
+// qu'on tape : sans libellé, on ne sait plus ce que contient la case).
+const lbl: React.CSSProperties = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--muted)', marginBottom: 4 }
 const intOrZero = (v: string) => (v === '' ? 0 : Math.max(0, Math.trunc(Number(v) || 0)))
 
 interface Props {
@@ -72,15 +75,24 @@ export default function BalloonSizesEditor({ value, onChange, colors }: Props) {
         const cost = dozenCost(s)
         const sell = Number(s.price) || 0
         const marge = cost != null && sell > 0 ? sell - cost : null
+        const unitCost = cost != null ? (Number(s.packPrice) || 0) / (Number(s.packSize) || 1) : null
+        const balloons = s.stock ?? 0
+        const packs = (Number(s.packSize) || 0) > 0 ? balloons / (Number(s.packSize) || 1) : null
         return (
           <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, border: '1px solid var(--line-2)', borderRadius: 'var(--r-md)', background: 'var(--ivory)' }}>
             {/* Ligne 1 : nom + prix + suppression */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 150px 32px', gap: 10, alignItems: 'center' }}>
-              <input value={s.name} onChange={(e) => update(i, { name: e.target.value })} className="field" placeholder="Taille — ex. Grand" />
-              <input type="number" min={0} inputMode="numeric" value={s.price === 0 ? '' : s.price} placeholder="Prix / douzaine"
-                onChange={(e) => { const v = e.target.value; update(i, { price: v === '' ? 0 : Math.max(0, Math.trunc(Number(v) || 0)) }) }}
-                className="field" />
-              <button type="button" onClick={() => remove(i)} aria-label="Retirer la taille" style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', justifyContent: 'center', flexShrink: 0 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 190px 32px', gap: 10, alignItems: 'end' }}>
+              <label>
+                <span style={lbl}>Nom de la taille</span>
+                <input value={s.name} onChange={(e) => update(i, { name: e.target.value })} className="field" placeholder="ex. Grand" />
+              </label>
+              <label>
+                <span style={lbl}>Prix vente / douzaine</span>
+                <input type="number" min={0} inputMode="numeric" value={s.price === 0 ? '' : s.price} placeholder="Prix vente / douzaine"
+                  onChange={(e) => { const v = e.target.value; update(i, { price: v === '' ? 0 : Math.max(0, Math.trunc(Number(v) || 0)) }) }}
+                  className="field" />
+              </label>
+              <button type="button" onClick={() => remove(i)} aria-label="Retirer la taille" style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', justifyContent: 'center', flexShrink: 0, paddingBottom: 14 }}>
                 <Icon name="trash" size={16} color="var(--muted-2)" />
               </button>
             </div>
@@ -92,20 +104,29 @@ export default function BalloonSizesEditor({ value, onChange, colors }: Props) {
             {/* Achat PAR PAQUET → coût et bénéfice d'une douzaine */}
             <div>
               <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.04em', marginBottom: 8 }}>
-                Achat (jamais affiché au client)
+                Achat
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 8 }}>
-                <input type="number" min={0} inputMode="numeric" className="field" aria-label="Prix du paquet"
-                  value={(s.packPrice ?? 0) === 0 ? '' : s.packPrice} placeholder="Prix du paquet (ex. 1200)"
-                  onChange={(e) => update(i, { packPrice: intOrZero(e.target.value) })} />
-                <input type="number" min={0} inputMode="numeric" className="field" aria-label="Ballons par paquet"
-                  value={(s.packSize ?? 0) === 0 ? '' : s.packSize} placeholder="Ballons par paquet (ex. 100)"
-                  onChange={(e) => update(i, { packSize: intOrZero(e.target.value) })} />
+                <label>
+                  <span style={lbl}>Prix payé pour le paquet entier</span>
+                  <input type="number" min={0} inputMode="numeric" className="field"
+                    value={(s.packPrice ?? 0) === 0 ? '' : s.packPrice} placeholder="ex. 1200"
+                    onChange={(e) => update(i, { packPrice: intOrZero(e.target.value) })} />
+                </label>
+                <label>
+                  <span style={lbl}>Nombre de ballons dans ce paquet</span>
+                  <input type="number" min={0} inputMode="numeric" className="field"
+                    value={(s.packSize ?? 0) === 0 ? '' : s.packSize} placeholder="ex. 100"
+                    onChange={(e) => update(i, { packSize: intOrZero(e.target.value) })} />
+                </label>
               </div>
-              <div style={{ fontSize: 12.5, marginTop: 6, color: marge != null && marge < 0 ? 'var(--coral-deep)' : 'var(--muted)' }}>
-                {cost == null
+              <div style={{ fontSize: 12.5, marginTop: 8, lineHeight: 1.6, color: marge != null && marge < 0 ? 'var(--coral-deep)' : 'var(--muted)' }}>
+                {cost == null || unitCost == null
                   ? 'Renseignez le prix et le nombre de ballons du paquet pour calculer le bénéfice.'
-                  : <>Coût : <strong>{fmtF(cost)}</strong> / douzaine{marge != null && <> · {marge < 0 ? 'Perte' : 'Bénéfice'} : <strong>{fmtF(Math.abs(marge))}</strong> / douzaine</>}</>}
+                  : <>
+                      Paquet de {s.packSize} ballons à {fmtF(s.packPrice ?? 0)} → 1 ballon vous coûte {fmtF(Math.round(unitCost * 100) / 100)} → 1 douzaine vous coûte <strong>{fmtF(cost)}</strong>.
+                      {marge != null && <><br />Vendue {fmtF(sell)} la douzaine → {marge < 0 ? 'perte' : 'bénéfice'} de <strong>{fmtF(Math.abs(marge))}</strong> par douzaine vendue.</>}
+                    </>}
               </div>
             </div>
 
@@ -115,6 +136,10 @@ export default function BalloonSizesEditor({ value, onChange, colors }: Props) {
                 <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.04em', marginBottom: 8 }}>
                   Stock par couleur (douzaines) — total : {totalDozens} douzaine{totalDozens > 1 ? 's' : ''}
                 </div>
+                <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: '0 0 8px', lineHeight: 1.5 }}>
+                  Tout ce que vous avez en réserve pour cette taille, tous paquets confondus.
+                  {balloons > 0 && <> Soit {balloons.toLocaleString('fr-FR')} ballons{packs != null && <> (environ {Math.round(packs * 10) / 10 === Math.round(packs) ? Math.round(packs) : (Math.round(packs * 10) / 10).toLocaleString('fr-FR')} paquet{packs > 1 ? 's' : ''} de {s.packSize})</>}.</>}
+                </p>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8 }}>
                   {colors.map((color) => (
                     <label key={color} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 500 }}>
