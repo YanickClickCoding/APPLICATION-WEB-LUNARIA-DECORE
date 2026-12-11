@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
+import ZoomableImage from '@/components/ui/ZoomableImage'
 import PlanCTA from '@/components/ui/PlanCTA'
 import api from '@/services/api'
 import { productsService } from '@/services/products.service'
@@ -135,7 +136,7 @@ export default function GaleriePage() {
           <button onClick={(e) => { e.stopPropagation(); setLightbox((lightbox - 1 + filtered.length) % filtered.length) }} className="lun-lb-btn lun-lb-prev">
             <Icon name="chevl" size={20} color="#fff" />
           </button>
-          <img src={cloudinaryImg(filtered[lightbox].src, 'full')} alt="" decoding="async" onClick={(e) => e.stopPropagation()} />
+          <ZoomableImage src={cloudinaryImg(filtered[lightbox].src, 'full')} alt="Réalisation LUNARIA" />
           <button
             type="button"
             className="btn btn-sm lun-lb-shop"

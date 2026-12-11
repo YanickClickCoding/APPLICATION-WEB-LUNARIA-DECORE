@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
+import ZoomableImage from '@/components/ui/ZoomableImage'
 import PlanCTA from '@/components/ui/PlanCTA'
 import { productsService } from '@/services/products.service'
 import { reviewsService } from '@/services/reviews.service'
@@ -573,7 +574,7 @@ export default function ProductPage() {
               <Icon name="chevl" size={20} color="#fff" />
             </button>
           )}
-          <img src={cloudinaryImg(product.images[activeImg], 'full')} alt={product.name} decoding="async" onClick={(e) => e.stopPropagation()} />
+          <ZoomableImage src={cloudinaryImg(product.images[activeImg], 'full')} alt={product.name} />
           {product.images.length > 1 && (
             <>
               <button onClick={(e) => { e.stopPropagation(); setActiveImg((i) => (i + 1) % product.images.length) }}
