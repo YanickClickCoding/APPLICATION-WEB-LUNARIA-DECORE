@@ -31,12 +31,26 @@ async function refreshAccessToken(): Promise<string> {
   return data.accessToken as string
 }
 
+// Fin de session : le store d'authentification (persisté sous « lunaria-auth »)
+// s'enregistre ici pour se vider. Avant, seuls les jetons étaient effacés : le
+// profil persisté restait, le site semblait connecté (nom, favoris, panier)
+// mais chaque action était refusée (« Action impossible »). Pas d'import direct
+// du store : il importe déjà ce module (dépendance circulaire).
+let onSessionExpired: (() => boolean) | null = null
+export function setSessionExpiredHandler(fn: () => boolean) {
+  onSessionExpired = fn
+}
+
 function forceLogout() {
   localStorage.removeItem('accessToken')
   localStorage.removeItem('refreshToken')
+  // Vide le profil persisté ; le handler dit si une session était ouverte.
+  const hadSession = onSessionExpired?.() ?? false
+  if (!hadSession) return
   // Évite les redirections en boucle si on est déjà sur la page de connexion.
   if (!window.location.pathname.startsWith('/connexion')) {
-    window.location.href = '/connexion'
+    const next = encodeURIComponent(window.location.pathname + window.location.search)
+    window.location.href = `/connexion?expired=1&next=${next}`
   }
 }
 
@@ -60,6 +74,9 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && original && !original._retry && !isRefreshCall) {
       original._retry = true
       if (!localStorage.getItem('refreshToken')) {
+        // Plus de jeton mais un profil encore affiché comme connecté : session
+        // fantôme, on la ferme (sinon toutes les actions échouent sans fin).
+        forceLogout()
         return Promise.reject(error)
       }
       try {

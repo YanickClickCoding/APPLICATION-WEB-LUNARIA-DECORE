@@ -11,12 +11,18 @@ import Pagination from '@/components/admin/Pagination'
 
 export default function FavoritesPage() {
   const navigate = useNavigate()
-  const { user } = useAuthStore()
+  const { user, setUser } = useAuthStore()
   const { data: products, isLoading } = useQuery<Product[]>({
     queryKey: ['favorites', user?.favorites],
     queryFn: async () => {
-      if (!user?.favorites?.length) return []
-      const r = await Promise.all(user.favorites.map((id) => api.get<Product>(`/products/${id}`).then((x) => x.data).catch(() => null)))
+      if (!user) return []
+      // Source de vérité = le serveur (liste purgée des produits supprimés) :
+      // la copie locale peut être périmée (autre appareil, base recréée…).
+      const { data } = await api.get<{ favorites: string[] }>('/users/me/favorites')
+      const ids = data?.favorites ?? []
+      const local = user.favorites ?? []
+      if (ids.length !== local.length || ids.some((id) => !local.includes(id))) setUser({ ...user, favorites: ids })
+      const r = await Promise.all(ids.map((id) => api.get<Product>(`/products/${id}`).then((x) => x.data).catch(() => null)))
       return r.filter(Boolean) as Product[]
     },
     enabled: !!user,

@@ -4,6 +4,7 @@ import type { User } from '@/types'
 import { useCartStore } from './useCartStore'
 import { cartService } from '@/services/cart.service'
 import { authService } from '@/services/auth.service'
+import { setSessionExpiredHandler } from '@/services/api'
 
 interface AuthState {
   user: User | null
@@ -80,3 +81,12 @@ export const useAuthStore = create<AuthState>()(
     }
   )
 )
+
+// Session expirée ou compte introuvable côté serveur (refresh refusé, ou plus
+// aucun jeton) : on repasse en visiteur. Renvoie true si une session était
+// affichée comme ouverte (l'appelant redirige alors vers la connexion).
+setSessionExpiredHandler(() => {
+  const was = useAuthStore.getState().isAuthenticated
+  if (was) useAuthStore.getState().logout()
+  return was
+})

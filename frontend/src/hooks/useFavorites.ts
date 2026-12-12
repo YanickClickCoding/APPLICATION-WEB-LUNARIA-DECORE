@@ -87,8 +87,18 @@ export function useFavorites() {
       const newFavorites = res.data?.favorites ?? []
       setUser({ ...user, favorites: newFavorites })
       toast.success(currentlyFav ? 'Retiré des favoris' : 'Ajouté aux favoris')
-    } catch {
-      toast.error('Erreur', 'Action impossible pour le moment.')
+    } catch (e: any) {
+      const status = e?.response?.status
+      if (status === 404) {
+        // Produit supprimé depuis : on le retire de la liste locale.
+        setUser({ ...user, favorites: favorites.filter((id) => id !== productId) })
+        toast.error('Produit indisponible', 'Ce produit n’existe plus dans la boutique.')
+      } else if (status === 401) {
+        // Session expirée : l'intercepteur API déconnecte et redirige.
+        toast.error('Session expirée', 'Reconnectez-vous pour gérer vos favoris.')
+      } else {
+        toast.error('Erreur', 'Action impossible pour le moment.')
+      }
     } finally {
       setPending(null)
     }
