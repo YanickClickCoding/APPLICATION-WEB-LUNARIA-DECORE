@@ -17,7 +17,8 @@ interface Props {
 const lbl: React.CSSProperties = { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.04em', marginBottom: 6 }
 
 /**
- * Modification rapide (double-clic sur une ligne de la liste admin) : nom,
+ * Modification rapide (double-clic sur une ligne de la liste admin) : nom, prix
+ * avant promo, prix d'achat,
  * prix de vente et stock. Pour un ballon, prix et stock dépendent de la
  * taille et de la couleur : seul le nom se modifie ici, le reste passe par la
  * fiche complète. Entrée = enregistrer, Échap = fermer.
@@ -28,6 +29,9 @@ export default function QuickEditProduct({ product, onClose, onSaved, onOpenFull
   const [name, setName] = useState(product.name)
   const [price, setPrice] = useState(String(product.price ?? 0))
   const [stock, setStock] = useState(String(product.stock ?? 0))
+  // Vide = pas de promo / prix d'achat inconnu (même règle que la fiche complète).
+  const [compare, setCompare] = useState(product.comparePrice ? String(product.comparePrice) : '')
+  const [cost, setCost] = useState(product.costPrice ? String(product.costPrice) : '')
   const [saving, setSaving] = useState(false)
   const nameRef = useRef<HTMLInputElement>(null)
 
@@ -40,10 +44,20 @@ export default function QuickEditProduct({ product, onClose, onSaved, onOpenFull
 
   const nPrice = Number(price) || 0
   const nStock = Number(stock) || 0
+  const nCompare = Number(compare) || 0
+  const nCost = Number(cost) || 0
   const changed =
     name.trim() !== product.name ||
-    (!isBalloon && (nPrice !== (product.price ?? 0) || nStock !== (product.stock ?? 0)))
-  const valid = name.trim().length >= 2 && (isBalloon || nPrice > 0)
+    (!isBalloon && (
+      nPrice !== (product.price ?? 0) ||
+      nStock !== (product.stock ?? 0) ||
+      nCompare !== (product.comparePrice || 0) ||
+      nCost !== (product.costPrice || 0)
+    ))
+  // Un prix avant promo doit être plus élevé que le prix de vente.
+  const compareError = !isBalloon && nCompare > 0 && nCompare <= nPrice
+  const valid = name.trim().length >= 2 && (isBalloon || nPrice > 0) && !compareError
+  const marge = !isBalloon && nCost > 0 && nPrice > 0 ? nPrice - nCost : null
 
   const save = async () => {
     if (!changed || !valid || saving) return
@@ -53,6 +67,8 @@ export default function QuickEditProduct({ product, onClose, onSaved, onOpenFull
       if (!isBalloon) {
         data.price = nPrice
         data.stock = nStock
+        data.comparePrice = nCompare > 0 ? nCompare : null
+        data.costPrice = nCost
       }
       await productsService.updateJson(product._id, data)
       toast.success('Produit modifié')
@@ -97,6 +113,23 @@ export default function QuickEditProduct({ product, onClose, onSaved, onOpenFull
                 <span style={lbl}>Stock (unités)</span>
                 <input className="field" inputMode="numeric" value={stock} onChange={(e) => setStock(digitsOnly(e.target.value))} />
               </label>
+              <label>
+                <span style={lbl}>Prix avant promo (F)</span>
+                <input className="field" inputMode="numeric" value={grouped(compare)} placeholder="Vide si pas de promo"
+                  onChange={(e) => setCompare(digitsOnly(e.target.value))} />
+              </label>
+              <label>
+                <span style={lbl}>Prix d'achat (F)</span>
+                <input className="field" inputMode="numeric" value={grouped(cost)} placeholder="Vide si inconnu"
+                  onChange={(e) => setCost(digitsOnly(e.target.value))} />
+              </label>
+              {(compareError || marge != null) && (
+                <div style={{ gridColumn: '1 / -1', fontSize: 12.5, color: compareError || (marge ?? 0) < 0 ? 'var(--coral-deep)' : 'var(--muted)' }}>
+                  {compareError
+                    ? 'Le prix avant promo doit être plus élevé que le prix de vente.'
+                    : `${(marge ?? 0) < 0 ? 'Perte' : 'Bénéfice'} : ${Math.abs(marge ?? 0).toLocaleString('fr-FR')} F par unité vendue.`}
+                </div>
+              )}
             </div>
           )}
         </div>
