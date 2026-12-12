@@ -153,7 +153,7 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: Mode
                   <h1 className="display" style={{ fontSize: 34, margin: '6px 0 18px' }}>Bon retour</h1>
                   {searchParams.get('expired') === '1' && (
                     <div role="status" style={{ background: 'var(--coral-soft)', border: '1px solid rgba(255,45,142,.25)', color: 'var(--night)', padding: '10px 14px', borderRadius: 'var(--r-md)', fontSize: 13.5, marginBottom: 16 }}>
-                      Votre session a expiré. Reconnectez-vous pour retrouver vos favoris, votre panier et vos commandes.
+                      Votre session a expiré, reconnectez-vous.
                     </div>
                   )}
 
