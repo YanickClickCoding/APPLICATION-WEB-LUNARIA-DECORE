@@ -4,6 +4,7 @@ import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useQuery } from '@tanstack/react-query'
 import Icon from '@/components/ui/Icon'
+import DragMarquee from '@/components/ui/DragMarquee'
 import Stars from '@/components/ui/Stars'
 import WhatsAppFab from '@/components/ui/WhatsAppFab'
 import ImageCarousel from '@/components/ui/ImageCarousel'
@@ -270,27 +271,27 @@ export default function HomePage() {
             <Link to="/catalogue" className="link-inline">Tout voir <Icon name="arrowsm" size={16} color="var(--coral)" /></Link>
           </div>
         </div>
-        {/* Rangées qui défilent en sens opposés (boucle sans couture : la piste
-            contient sa moitié ×2 et se translate de -50 %). Pause au survol ou
-            au focus clavier ; chaque tuile ouvre sa catégorie. */}
+        {/* Rangées qui défilent en sens opposés, en boucle sans couture. On peut
+            les faire glisser (souris ou doigt) pour revoir les catégories déjà
+            passées. Pause au survol ou au focus clavier ; chaque tuile ouvre
+            sa catégorie. */}
         <div className="lun-cat-marquee" aria-label="Catégories">
-          {catRows.map((row, ri) => (
-            <div key={ri} className="lun-cat-track-wrap">
-              <div className={`lun-cat-track${ri % 2 === 1 ? ' is-reverse' : ''}`} style={{ animationDuration: `${row.length * 5}s` }}>
-                {[...row, ...row].map((c, i) => {
-                  const dup = i >= row.length || row.indexOf(c) !== i
-                  return (
-                    <Link key={`${c._id}-${i}`} to={`/catalogue?category=${c._id}`} className="tile lun-cat-tile"
-                      aria-hidden={dup || undefined} tabIndex={dup ? -1 : undefined}>
-                      <img src={c.image || productImageByCategory.get(c._id) || categoryFallback(c.slug)} alt={dup ? '' : c.name} loading="lazy" draggable={false}
-                        onError={(e) => { const img = e.currentTarget; const fb = categoryFallback(c.slug); if (!img.src.endsWith(fb)) img.src = fb }} />
-                      <div className="tile-overlay"><span className="tile-label">{c.name}</span></div>
-                    </Link>
-                  )
-                })}
-              </div>
-            </div>
-          ))}
+          {catRows.map((row, ri) => {
+            const tile = (c: (typeof row)[number], dup: boolean) => (
+              <Link key={`${c._id}-${dup ? 'd' : 'o'}`} to={`/catalogue?category=${c._id}`} className="tile lun-cat-tile" draggable={false}
+                aria-hidden={dup || undefined} tabIndex={dup ? -1 : undefined}>
+                <img src={c.image || productImageByCategory.get(c._id) || categoryFallback(c.slug)} alt={dup ? '' : c.name} loading="lazy" draggable={false}
+                  onError={(e) => { const img = e.currentTarget; const fb = categoryFallback(c.slug); if (!img.src.endsWith(fb)) img.src = fb }} />
+                <div className="tile-overlay"><span className="tile-label">{c.name}</span></div>
+              </Link>
+            )
+            return (
+              <DragMarquee key={ri} className="lun-cat-track-wrap" trackClassName="lun-cat-track" reverse={ri % 2 === 1} duration={row.length * 5}
+                duplicate={row.map((c) => tile(c, true))}>
+                {row.map((c) => tile(c, false))}
+              </DragMarquee>
+            )
+          })}
         </div>
       </div>
 

@@ -8,6 +8,7 @@ import api from '@/services/api'
 import { isBadImageUrl } from '@/utils/isImageUrl'
 import { useDebounce } from '@/hooks/useDebounce'
 import Pagination from '@/components/admin/Pagination'
+import QuickEditProduct from '@/components/admin/QuickEditProduct'
 import BalloonColorsEditor from '@/components/admin/BalloonColorsEditor'
 import BalloonSizesEditor, { dozenCost, type BalloonSizeLine } from '@/components/admin/BalloonSizesEditor'
 import { Champ, CheckRow, FormAlert, ReadOnly, Section, StatusPanel } from '@/components/admin/FormKit'
@@ -97,6 +98,8 @@ export default function AdminProducts() {
   const [toDelete, setToDelete] = useState<Product | null>(null)
   // Sélection pour les actions groupées (ids des lignes cochées).
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  // Modification rapide (double-clic sur une ligne).
+  const [quickEdit, setQuickEdit] = useState<Product | null>(null)
   const [bulkBusy, setBulkBusy] = useState(false)
   const [bulkConfirm, setBulkConfirm] = useState(false)
   const toast = useToastStore()
@@ -776,7 +779,15 @@ export default function AdminProducts() {
             <div
               key={p._id}
               ref={(el) => { rowRefs.current[p._id] = el }}
+              title="Double-clic : modification rapide (nom, prix, stock)"
+              // Double-clic sur la ligne (hors cases, boutons, liens) → popup rapide.
+              onMouseDown={(e) => { if (e.detail > 1) e.preventDefault() }}
+              onDoubleClick={(e) => {
+                if ((e.target as HTMLElement).closest('button, input, a, select, label')) return
+                setQuickEdit(p)
+              }}
               style={{
+                cursor: 'default',
                 display: 'grid',
                 gridTemplateColumns: '36px 2fr 1.2fr 1fr 90px 120px 140px',
                 alignItems: 'center',
@@ -1097,6 +1108,10 @@ export default function AdminProducts() {
         onConfirm={() => { if (toDelete) { onDelete(toDelete); setToDelete(null) } }}
         onCancel={() => setToDelete(null)}
       />
+      {quickEdit && (
+        <QuickEditProduct product={quickEdit} onClose={() => setQuickEdit(null)} onSaved={() => { load() }}
+          onOpenFull={() => { const p = quickEdit; setQuickEdit(null); openEdit(p) }} />
+      )}
     </div>
   )
 }
