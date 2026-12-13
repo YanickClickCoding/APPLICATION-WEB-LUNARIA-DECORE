@@ -617,14 +617,21 @@ export class PaymentsService {
     headers: { signature?: string; timestamp?: string },
     body: { event?: string; data?: { id?: string } },
   ) {
-    if (
-      !this.saspay.verifyWebhook(rawBody, headers.signature, headers.timestamp)
-    )
-      throw new UnauthorizedException('Signature invalide');
     const event = String(body?.event ?? '');
     const id = body?.data?.id;
+    const signed = this.saspay.verifyWebhook(
+      rawBody,
+      headers.signature,
+      headers.timestamp,
+    );
+    // Événement sans effet chez nous (webhook.test, vérification lancée par
+    // SasPay à la réactivation, retraits…) : on répond 200 même si la
+    // signature ne correspond pas, pour que l'adresse soit jugée « en ligne ».
+    // Aucune action n'est faite : seuls les événements transaction.* avec une
+    // signature valide touchent aux paiements.
     if (!event.startsWith('transaction.') || typeof id !== 'string' || !id)
       return { ok: true };
+    if (!signed) throw new UnauthorizedException('Signature invalide');
     // Accusé de réception IMMÉDIAT : SasPay coupe chaque livraison au bout de
     // 15 s et désactive le webhook après des échecs répétés. Or la
     // synchronisation interroge SasPay (jusqu'à 5 tentatives, 20 s chacune
