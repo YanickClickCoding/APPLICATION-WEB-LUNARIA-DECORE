@@ -453,13 +453,20 @@ describe(
           assert.equal(await statusOf(Payment, p.paymentId), 'EN_ATTENTE');
 
           // Webhook authentique : le statut est relu chez SasPay puis confirmé.
+          // Le webhook est acquitté tout de suite (SasPay coupe à 15 s) ; la
+          // confirmation suit en arrière-plan : on l'attend (5 s max).
           const ok = await signedWebhook(body);
           assert.equal(ok.status, 200);
+          for (let k = 0; k < 50; k++) {
+            if ((await statusOf(Payment, p.paymentId)) === 'CONFIRME') break;
+            await new Promise((r) => setTimeout(r, 100));
+          }
           assert.equal(await statusOf(Payment, p.paymentId), 'CONFIRME');
           assert.equal(await statusOf(Order, o._id), 'CONFIRME');
 
           // Relivraison du même webhook : sans effet (idempotent).
           assert.equal((await signedWebhook(body)).status, 200);
+          await new Promise((r) => setTimeout(r, 800)); // traitement différé
           assert.equal(
             historyCount(await Order.findById(o._id), 'CONFIRME'),
             1,

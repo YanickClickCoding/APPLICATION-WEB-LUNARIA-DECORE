@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   ServiceUnavailableException,
   UnauthorizedException,
+  Logger,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ConfigService } from '@nestjs/config';
@@ -75,6 +76,7 @@ function makeRef(prefix: string) {
 
 @Injectable()
 export class PaymentsService {
+  private readonly logger = new Logger('Paiements');
   constructor(
     @InjectModel(Payment.name) private paymentModel: Model<PaymentDocument>,
     @InjectModel(DecorationPlanning.name)
@@ -610,7 +612,7 @@ export class PaymentsService {
    * l'envoi (jamais deviné) puis son statut est RELU auprès de SasPay.
    * Une erreur technique remonte en 5xx pour que SasPay relivre plus tard.
    */
-  async handleSaspayWebhook(
+  handleSaspayWebhook(
     rawBody: Buffer | undefined,
     headers: { signature?: string; timestamp?: string },
     body: { event?: string; data?: { id?: string } },
@@ -623,13 +625,28 @@ export class PaymentsService {
     const id = body?.data?.id;
     if (!event.startsWith('transaction.') || typeof id !== 'string' || !id)
       return { ok: true };
+    // Accusé de réception IMMÉDIAT : SasPay coupe chaque livraison au bout de
+    // 15 s et désactive le webhook après des échecs répétés. Or la
+    // synchronisation interroge SasPay (jusqu'à 5 tentatives, 20 s chacune
+    // au pire). Elle se fait donc après la réponse ; si elle échoue, le
+    // suivi de la page de paiement (polling) prend le relais.
+    setImmediate(() => {
+      void this.processSaspayWebhook(id).catch((err: unknown) =>
+        this.logger.error(
+          `Webhook SasPay ${event} ${id} : ${err instanceof Error ? err.message : String(err)}`,
+        ),
+      );
+    });
+    return { ok: true };
+  }
+
+  private async processSaspayWebhook(id: string) {
     const payment = await this.paymentModel.findOne({
       providerRefs: id,
       method: 'SASPAY',
     });
-    if (!payment) return { ok: true };
+    if (!payment) return;
     await this.syncSaspay(payment);
-    return { ok: true };
   }
 
   /**

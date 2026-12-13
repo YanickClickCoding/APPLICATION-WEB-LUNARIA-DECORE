@@ -225,17 +225,35 @@ export class SaspayClient {
     signature: string | undefined,
     timestamp: string | undefined,
   ): boolean {
-    const secret = this.config.get<string>('SASPAY_WEBHOOK_SECRET');
-    if (!secret || !rawBody || !signature || !timestamp) return false;
+    // Chaque refus est journalisé avec sa raison (jamais le secret ni la
+    // signature) : sans ça, un secret mal recopié sur Railway ne se voit que
+    // lorsque SasPay désactive le webhook.
+    const reject = (reason: string) => {
+      this.log.warn(`Webhook refusé : ${reason}`);
+      return false;
+    };
+    const secret = this.config.get<string>('SASPAY_WEBHOOK_SECRET')?.trim();
+    if (!secret) return reject('SASPAY_WEBHOOK_SECRET absent sur le serveur');
+    if (!rawBody) return reject('corps brut indisponible');
+    if (!signature || !timestamp)
+      return reject(
+        'en-têtes X-Webhook-Signature / X-Webhook-Timestamp manquants',
+      );
     const ts = Number(timestamp);
-    if (!Number.isFinite(ts)) return false;
-    if (Math.abs(Date.now() / 1000 - ts) > WEBHOOK_TOLERANCE_S) return false;
+    if (!Number.isFinite(ts)) return reject('horodatage illisible');
+    const skew = Math.abs(Date.now() / 1000 - ts);
+    if (skew > WEBHOOK_TOLERANCE_S)
+      return reject(`horodatage trop ancien ou décalé (${Math.round(skew)} s)`);
     const expected = createHmac('sha256', secret)
       .update(`${timestamp}.`)
       .update(rawBody)
       .digest('hex');
     const a = Buffer.from(expected, 'utf8');
     const b = Buffer.from(signature.trim().toLowerCase(), 'utf8');
-    return a.length === b.length && timingSafeEqual(a, b);
+    if (a.length !== b.length || !timingSafeEqual(a, b))
+      return reject(
+        'signature différente : le secret sur Railway ne correspond pas à celui du webhook SasPay',
+      );
+    return true;
   }
 }
